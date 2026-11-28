@@ -25,6 +25,15 @@ r = await scan(E, 'benign.exe', a.bytes, 'deep'); ok(!ids(r).some((i) => /^net_i
 const many = []; for (let i = 0; i < 30; i++) many.push({ name: 'M' + i, fat: true, il: () => [0x24, 0x24, 0x24, 0x24, 0x2a] });
 many.push({ name: 'Ok', il: () => [...IL.ret] }); a = buildNet({ methods: many });
 r = await scan(E, 'garbled.exe', a.bytes, 'deep'); ok(ids(r).includes('net_il_garbled') && r.info.netil.bad >= 30, 'geçersiz opcode’lu gövdeler: net_il_garbled, okunamayan=' + (r.info.netil && r.info.netil.bad));
+// 4b) korumali + ag erisimi: koruyucu adi bulgulara islenir, net_il_blind uretilir
+const prot = []; for (let i = 0; i < 30; i++) prot.push({ name: 'P' + i, fat: true, il: () => [0x24, 0x24, 0x24, 0x24, 0x2a] });
+prot.push({ name: 'Ok', il: (t) => { t.mr('ConfusedByAttribute', '.ctor'); t.mr(WC, 'DownloadString'); return [...IL.ret]; } });
+r = await scan(E, 'prot.exe', buildNet({ methods: prot }).bytes, 'deep'); const g = r.findings.find((f) => f.id === 'net_il_garbled');
+ok(g && /ConfuserEx/.test(g.title) && g.ev.some((e) => /koruyucu: ConfuserEx/.test(e)), 'koruyucu adı (ConfuserEx) bulguda görünüyor: ' + (g && g.title));
+ok(ids(r).includes('net_il_blind'), 'korumalı + ağ erişimi: net_il_blind');
+// 4c) korumali ama ag/surec/bellek erisimi YOK: yalniz garbled, blind yok
+const quiet = []; for (let i = 0; i < 30; i++) quiet.push({ name: 'Q' + i, fat: true, il: () => [0x24, 0x24, 0x24, 0x24, 0x2a] }); quiet.push({ name: 'Ok', il: () => [...IL.ret] });
+r = await scan(E, 'quiet.exe', buildNet({ methods: quiet }).bytes, 'deep'); ok(ids(r).includes('net_il_garbled') && !ids(r).includes('net_il_blind'), 'ağ/süreç erişimi olmayan korumalı dosya: net_il_blind yok');
 // 5) hizasiz #US dizesi: duz UTF-16 tarayici (cift hizali) kacirabilir; #US yoluyla yakalanmali
 const hook = 'https://discord.com/api/webhooks/123456789012345678/' + 'A'.repeat(68);
 let found = null; for (const padUs of [0, 1, 2, 3]) { const b = buildNet({ padUs, methods: [{ name: 'Main', il: (t) => [...IL.ldstr(t.us(hook)), ...IL.pop, ...IL.ret] }] }); const off = b.usOffset(hook) + (hook.length * 2 + 1 >= 128 ? 2 : 1); if (off % 2 === 1) { found = { b, off }; break; } }
