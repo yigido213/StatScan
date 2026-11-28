@@ -49,6 +49,8 @@ function parseNet(u8, p) {
   let weird = 0, total = 0; for (const t of [2, 6, 4]) for (let i = 1; i <= Math.min(rows[t] || 0, 4000); i++) { const nm = str(cell(t, i, t === 2 ? 1 : (t === 6 ? 3 : 1))); if (!nm || nm === '<Module>') continue; total++; if (/[^\x20-\x7e]/.test(nm) || /^[A-Za-z]{1,2}$/.test(nm)) weird++; }
   out.names = { total, weird }; out.typeRefs = typeRefs; out.memberRefs = memberRefs; out.pinvoke = pinvoke; out.asmRefs = asmRefs; out.resources = resources;
   out.ilonly = !!(flags & 1); out.strongName = !!(flags & 8); out.us = sm['#US'] ? sm['#US'].n : 0;
+  /* IL tarayici icin (21-netil.js): tablo okuyucular ve akis konumlari */
+  out.h = { cell, rows, str, coded, typeName, usSeg: sm['#US'] || null, memberRefs };
   return out;
 }
 async function netAnalyze(u8, p, info, F, children, st, depth, name, apis, text) {
@@ -56,7 +58,8 @@ async function netAnalyze(u8, p, info, F, children, st, depth, name, apis, text)
   if (!n) { L.push(led('net', '.NET meta veri (tablolar, P/Invoke, kaynaklar)', 'partial', 'CLR üstbilgisi var ama meta veri okunamadı')); return L; }
   info.net = { runtime: n.runtime, asm: n.asm || null, module: n.module || null, counts: n.counts, ilonly: n.ilonly, strongName: n.strongName, asmRefs: (n.asmRefs || []).slice(0, 30), pinvoke: (n.pinvoke || []).slice(0, 60), resources: (n.resources || []).slice(0, 30).map((r) => ({ name: r.name, size: r.size })), names: n.names, partial: n.partial || null, typeRefs: (n.typeRefs || []).length, memberRefs: (n.memberRefs || []).length };
   if (n.partial) { L.push(led('net', '.NET meta veri (tablolar, P/Invoke, kaynaklar)', 'partial', n.partial)); return L; }
-  L.push(led('net', '.NET meta veri (tablolar, P/Invoke, kaynaklar)', 'done', 'IL gövdeleri çözümlenmez'));
+  L.push(led('net', '.NET meta veri (tablolar, P/Invoke, kaynaklar)', 'done', 'IL gövdeleri aşağıdaki IL denetiminde'));
+  try { await netIlAnalyze(u8, p, n, info, F, st, L); } catch (e) { L.push(led('net_il', '.NET IL gövde denetimi', 'partial', 'IL denetimi hata verdi: ' + String(e && e.message || e).slice(0, 80))); }
   for (const x of n.pinvoke) if (x.fn) apis.add(x.fn.toLowerCase());
   const mr = new Set(n.memberRefs), mrHas = (re) => n.memberRefs.some((s) => re.test(s)), trHas = (re) => n.typeRefs.some((s) => re.test(s)); const pi = (re) => n.pinvoke.filter((x) => re.test(x.fn)).map((x) => x.fn);
   const shown = (a) => [...new Set(a)].slice(0, 6);

@@ -178,6 +178,8 @@ async function peExtra(u8, p, info, F, children, st, depth, name, apis, text) {
       } else if (ok.kind === 'nsis' || ok.kind === 'inno') F.push(mk('pe_installer', 'info', 0, ok.label, 'Dosya bir kurulum paketi (' + ok.kind.toUpperCase() + '). Paketin içi bu araçla açılmaz; yalnızca dış kabuk incelenir.', 'Gerekirse 7-Zip ile aç ve içindekileri ayrıca tara.', ['ofset 0x' + start.toString(16)], 'arch', { basis: 'fact' }));
     }
   }
+  /* ---- .NET tek dosya paketi / duz overlay icindeki gomulu PE-ZIP (22-bundle.js) ---- */
+  if (p.overlay > 0) { try { let bl = null; if (!p.clr) bl = await netBundleAnalyze(u8, info, F, children, st, depth, name); if (bl) L.push(bl); else { const s2 = u8.length - p.overlay; const k2 = overlayKind(u8, s2, p.certOff, p.certSize); if (k2.len > 0 && (k2.kind === 'data' || k2.kind === 'pe')) await overlayCarve(u8, s2, k2.len, F, children, st, depth, name); } } catch (e) { /* yoksay: ek analiz taramayi durdurmaz */ } }
   /* ---- surucu (kernel) ---- */
   const isDrv = p.subsystem === 1 || [...p.imports.keys()].some((d) => DRV_DLLS.test(d)); if (isDrv) {
     info.driver = true;

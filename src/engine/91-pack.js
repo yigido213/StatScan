@@ -22,7 +22,7 @@ function pyiParse(u8) {
 }
 async function pyiData(u8, pk, e, cap) { if (e.pos < 0 || e.pos + e.csz > u8.length) throw new Error('girdi sınır dışı'); const raw = u8.subarray(e.pos, e.pos + e.csz); if (e.flag === 1) { const d = await inflateAny(raw, 'deflate', cap || 40e6); if (!d.length && e.usz > 0) throw new Error('zlib açılamadı'); return d; } return raw; }
 /* marshal alt kumesi: yalnizca PYZ icindekileri okumak icin (kod nesnesi calistirilmaz/yorumlanmaz) */
-function pyMarshalRead(u8, pos) {
+function pyMarshalRead(u8, pos, minor) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let p = pos; const refs = []; let nodes = 0; const END = {};
   const need = (n) => { if (p + n > u8.length) throw new Error('marshal: veri bitti'); };
   const str = (n, enc) => { need(n); const s = enc === 'u' ? td8.decode(u8.subarray(p, p + n)) : String.fromCharCode.apply(null, u8.subarray(p, p + n)); p += n; return s; };
@@ -42,6 +42,11 @@ function pyMarshalRead(u8, pos) {
       case '(': case '[': case '<': case '>': { need(4); const n = dv.getUint32(p, true); p += 4; if (n > 100000) throw new Error('marshal: büyük kapsayıcı'); const ri = reserve(); const a = []; for (let i = 0; i < n; i++) a.push(rd()); return fin(ri, a); }
       case ')': { need(1); const n = u8[p++]; const ri = reserve(); const a = []; for (let i = 0; i < n; i++) a.push(rd()); return fin(ri, a); }
       case '{': { const ri = reserve(); const m = new Map(); for (;;) { const k = rd(); if (k === END) break; const val = rd(); m.set(k, val); if (m.size > 100000) throw new Error('marshal: büyük sözlük'); } return fin(ri, m); }
+      case 'y': need(16); p += 16; v = 0; break; case 'S': v = null; break;
+      case 'c': { /* kod nesnesi (3.8-3.13): yalnizca ad/sabit/isim alanlari okunur, bayt kodu yorumlanmaz */
+        const m = minor || 0; if (m < 8 || m > 13) throw new Error('marshal: kod nesnesi sürümü desteklenmiyor'); const ri = reserve(); const i32 = () => { need(4); const x = dv.getInt32(p, true); p += 4; return x; };
+        i32(); i32(); i32(); if (m < 11) i32(); i32(); i32(); const co = { code: true }; co.bytecode = rd(); co.consts = rd(); co.names = rd(); if (m < 11) { rd(); rd(); rd(); } else { rd(); rd(); }
+        co.filename = rd(); co.name = rd(); if (m >= 11) rd(); i32(); rd(); if (m >= 11) rd(); return fin(ri, co); }
       default: throw new Error('marshal: desteklenmeyen tür ' + c);
     }
     if (fl) refs.push(v); return v;
@@ -102,7 +107,8 @@ async function analyzePyInstaller(u8, name, st, depth) {
     if (f.lib) continue; if (f.kind === 'binary' && f.bytes.length > 6e6) continue; if (f.kind === 'data' && f.bytes.length > 1e6) continue; if (depth + 1 > st.cfg.depth + 2) continue;
     n++; const isCode = f.kind === 'script' || f.kind === 'module'; const kr = await scanBuffer(isCode ? new TextEncoder().encode(pyConstText(f.raw).join('\n')) : f.bytes, name + ' › ' + f.path + (isCode ? ' [sabit dizeler]' : ''), st, depth + 1); kids.push(kr);
   }
-  return { findings: F, children: kids, info: { pyinstaller: { py: info.py, scripts: info.scripts, own: info.ownMods, lib: info.libMods, encrypted: info.encrypted } }, extracted: ex };
+  let codeObjs = 0; try { const mm = /(\d+)\.(\d+)/.exec(info.py || ''); codeObjs = pycFuncFindings(own, mm ? +mm[2] : 0, F).objs || 0; } catch (e) { /* yoksay */ }
+  return { findings: F, children: kids, info: { pyinstaller: { py: info.py, scripts: info.scripts, own: info.ownMods, lib: info.libMods, encrypted: info.encrypted, codeObjs } }, extracted: ex };
 }
 /* ---- Electron asar ---- */
 function isAsar(u8) { if (!u8 || u8.length < 24) return false; const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); if (dv.getUint32(0, true) !== 4) return false; const jl = dv.getUint32(12, true); return jl > 2 && 16 + jl <= u8.length && ascii(u8, 16, 25) === '{"files":' && dv.getUint32(4, true) >= jl + 4; }
