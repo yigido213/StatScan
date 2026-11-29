@@ -107,6 +107,42 @@ async function run() {
     assert.ok(fs.existsSync(marker));
     assert.equal(manuallyClosed.state, 'done');
     assert.equal(active, null);
+
+    fs.unlinkSync(path.join(base, 'panel-done.flag'));
+    fs.writeFileSync(path.join(base, 'status.json'), JSON.stringify({ phase: 'running', rootPid: 7 }));
+    const noise = JSON.stringify({ ...sampleEvent, pid: 99 }) + '\n';
+    fs.writeFileSync(log, noise.repeat(120000));
+    let appended = false;
+    let reads = 0;
+    const fullLog = createManager({ base, checkStorage: () => '',
+      prepareSession: (_dir, job) => { job.logs = base; return '<test/>'; },
+      run: async ([action, , id]) => {
+        if (action === 'list') return JSON.stringify({ WindowsSandboxEnvironments: active ? [{ Id: active }] : [] });
+        if (action === 'start') { active = id; return JSON.stringify({ Id: active }); }
+        if (action === 'stop') { assert.equal(id, active); active = null; }
+        return '';
+      },
+      sleep: async () => {
+        assert.ok(++reads <= 100, 'Sandbox could not retain 120,000 events');
+        const job = fullLog.get(active);
+        if (job.events.length < 120000) return;
+        if (!appended) {
+          assert.equal(job.coverageLimited, undefined);
+          fs.appendFileSync(log, noise + JSON.stringify(sampleEvent) + '\n');
+          appended = true;
+        } else {
+          assert.equal(job.coverageLimited, true);
+          assert.equal(job.events[0].sequence, 1);
+          assert.equal(job.events.at(-1).pid, 7);
+          fs.writeFileSync(path.join(base, 'panel-done.flag'), 'done');
+        }
+      },
+    });
+    const fullJob = fullLog.get(fullLog.start(testFile));
+    await fullJob.settled;
+    assert.equal(fullJob.state, 'done');
+    assert.equal(fullJob.events.length, 120000);
+    assert.equal(buildReport(fullJob).score, 30);
     console.log('Sandbox log bounds, report escaping, ancestry, scoring and teardown passed.');
   } finally {
     for (const name of fs.readdirSync(base)) fs.unlinkSync(path.join(base, name));

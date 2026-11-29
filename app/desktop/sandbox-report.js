@@ -19,13 +19,15 @@ function liveFindings(job) {
   const pids = new Set(root ? [root] : []);
   const parentOf = new Map((job.trace?.processes || []).map(p => [p.pid, p.ppid]));
   const runtimeAt = job.rootStartedAt || 0;
-  const ordered = [...job.events].sort((a, b) => a.time.localeCompare(b.time));
-  for (const event of ordered) if (event.action === 'process-start' && Date.parse(event.time) >= runtimeAt) parentOf.set(event.pid, event.parent);
+  const starts = job.events.filter(event => event.action === 'process-start' && Date.parse(event.time) >= runtimeAt);
+  starts.sort((a, b) => a.time.localeCompare(b.time));
+  for (const event of starts) parentOf.set(event.pid, event.parent);
   for (let pass = 0; pass < 12; pass++) {
     const count = pids.size;
     for (const [pid, parent] of parentOf) if (pid && pids.has(parent)) pids.add(pid);
     if (pids.size === count) break;
   }
+  const ordered = job.events.filter(event => pids.has(event.pid)).sort((a, b) => a.time.localeCompare(b.time));
   const names = new Map(ordered.filter(event => event.pid && event.image).map(event => [event.pid, event.image]));
   const rules = [
     ['injection','Uzak süreçte iş parçacığı başlattı','T1055',30,e=>e.action==='remote-thread' && e.targetPid && e.targetPid!==e.pid],
@@ -43,7 +45,7 @@ function liveFindings(job) {
   const rows = [], seen = new Set();
   let score = 0;
   for (const event of ordered) {
-    if (!pids.has(event.pid) || Date.parse(event.time) < runtimeAt) continue;
+    if (Date.parse(event.time) < runtimeAt) continue;
     const ruleIndex = rules.findIndex(rule => rule[4](event));
     if (ruleIndex < 0) continue;
     const [topic, title, mitre, weight] = rules[ruleIndex];

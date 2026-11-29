@@ -8948,7 +8948,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const divider = h('div', { class: 'sb-split', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': 'Şüpheli hareketler panel yüksekliği' });
       let chosen = '', id = null, next = 0, group = 'all', rootPid = 0, busy = false, polling = false, pollTimer;
       let supported = !!api?.sandboxPick, toolsReady = !api?.sandboxTools, installing = false;
-      let rows = [], activity = null, stopping = false;
+      const recentByGroup = new Map(), procs = new Map();
+      let activity = null, stopping = false;
       let riskSignature = '';
       function renderRisk() {
         const max = 180;
@@ -9000,11 +9001,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       });
       const buttons = {};
       const noData = () => h('p', { class: 'cv-live' }, id ? 'Bu kategoride henüz olay yok.' : 'Kayıtlar analiz başladığında burada görünür.');
-      const processMap = () => new Map(rows.filter(row => row.category === 'process' && row.pid).map(row => [row.pid, row]));
+      function receiveRows(rows) {
+        const batch = new Map([['all', rows]]);
+        for (const row of rows) {
+          if (row.category === 'process' && row.pid) procs.set(row.pid, row);
+          if (!Object.hasOwn(categories, row.category) || row.category === 'all') continue;
+          if (!batch.has(row.category)) batch.set(row.category, []);
+          batch.get(row.category).push(row);
+        }
+        for (const [category, incoming] of batch) {
+          const merged = [...(recentByGroup.get(category) || []), ...incoming];
+          merged.sort((a, b) => a.time.localeCompare(b.time));
+          recentByGroup.set(category, merged.slice(-240));
+        }
+      }
       function render(fresh = false) {
         const bottom = record.scrollHeight - record.clientHeight - record.scrollTop < 24;
         const scroll = record.scrollTop;
-        const procs = processMap();
         function processDepth(row) {
           if (row.category !== 'process') return 0;
           let parent = row.parent, depth = 0;
@@ -9012,7 +9025,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           return depth;
         }
         const now = Date.now();
-        let shown = rows.filter(row => group === 'all' || row.category === group).sort((a, b) => a.time.localeCompare(b.time)).slice(-240);
+        let shown = recentByGroup.get(group) || [];
         if (group === 'process' && rootPid && !shown.some(row => row.pid === rootPid)) {
           shown = [{ category: 'process', source: 'collector', action: 'process-start', pid: rootPid, image: chosen, time: '' }, ...shown];
         }
@@ -9057,12 +9070,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           const view = await api.sandboxRead(id, next);
           const changed = view.rows.length || view.rootPid !== rootPid;
           rootPid = view.rootPid;
-          next = view.next; rows.push(...view.rows);
-          if (rows.length > 12000) {
-            let excess = rows.length - 12000;
-            rows = rows.filter(row => { if (excess && !row.sample) { excess--; return false; } return true; });
-            if (excess) rows = rows.slice(excess);
-          }
+          next = view.next;
+          if (view.rows.length) receiveRows(view.rows);
           if (changed) render(true);
           activity = view.activity; renderRisk();
           clock.textContent = String(Math.floor(view.elapsed / 60)).padStart(2, '0') + ':' + String(view.elapsed % 60).padStart(2, '0');
@@ -9081,7 +9090,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         catch (error) { status.textContent = String(error.message || error); }
       });
       start.addEventListener('click', async () => {
-        busy = true; stopping = false; id = null; next = 0; rows = []; rootPid = 0; activity = null;
+        busy = true; stopping = false; id = null; next = 0; recentByGroup.clear(); procs.clear(); rootPid = 0; activity = null;
         clock.textContent = '00:00'; warning.hidden = true; summary.replaceChildren(); controls(); render(); renderRisk();
         try { id = await api.sandboxStart(); if (id) { controls(); poll(); return; } }
         catch (error) { status.textContent = String(error.message || error); }
