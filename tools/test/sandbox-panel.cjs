@@ -6,7 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { createManager } = require('../../app/desktop/malware-sandbox');
 const { readEvents, readBounded } = require('../../app/desktop/sandbox-log-reader');
-const { buildReport, toHtml } = require('../../app/desktop/sandbox-report');
+const { buildReport, liveFindings, toHtml } = require('../../app/desktop/sandbox-report');
 const { sanitizeTrace } = require('../../app/dyn/statscan-dyn');
 
 async function run() {
@@ -36,6 +36,14 @@ async function run() {
     const vmReport = buildReport({ name: 'fixture', trace: sanitizeTrace(raw), events: [vmQuery] });
     assert.equal(vmReport.score, 5);
     assert.match(vmReport.vmWarning, /fark etmiş olabilir/);
+    const liveActivity = liveFindings({ rootPid: 7, rootStartedAt: Date.parse('2026-11-29T01:02:00Z'), events: [
+      { ...sampleEvent, time: '2026-11-29T01:01:59Z', pid: 7, image: 'svchost.exe' },
+      { ...sampleEvent, action: 'process-start', pid: 9, parent: 7, image: 'child.exe' },
+      { ...sampleEvent, pid: 9, category: 'file', action: 'file-create', target: 'C:\\temp\\test.cmd' },
+      { ...sampleEvent, pid: 99, category: 'network', action: 'socket', image: 'msedge.exe' },
+    ] });
+    assert.equal(liveActivity.score, 12);
+    assert.deepEqual(liveActivity.rows.map(row => row.process), ['child.exe', 'child.exe']);
 
     const testFile = path.join(base, 'fixture.exe');
     fs.writeFileSync(testFile, 'fixture');
@@ -56,12 +64,50 @@ async function run() {
         throw new Error('Unexpected command: ' + args[0]);
       },
     });
-    const id = manager.start(testFile, 10);
+    const id = manager.start(testFile);
     await manager.get(id).settled;
     assert.equal(manager.get(id).state, 'timeout');
     assert.equal(active, null);
-    assert.deepEqual(calls.map(args => args[0]), ['list', 'list', 'start', 'connect', 'stop', 'list']);
-    console.log('Sandbox log reader, report escaping, evidence scoring and timeout teardown passed.');
+    assert.deepEqual(calls.map(args => args[0]), ['list', 'list', 'start', 'connect', 'list', 'stop', 'list']);
+    const storageLimit = createManager({ base, checkStorage: () => 'Storage limit',
+      prepareSession: (_dir, job) => { job.logs = base; return '<test/>'; },
+      run: async ([action, , id]) => {
+        if (action === 'list') return JSON.stringify({ WindowsSandboxEnvironments: active ? [{ Id: active }] : [] });
+        if (action === 'start') { active = id; return JSON.stringify({ Id: id }); }
+        if (action === 'stop') { assert.equal(id, active); active = null; }
+        return '';
+      },
+    });
+    const limited = storageLimit.get(storageLimit.start(testFile));
+    await limited.settled;
+    assert.equal(limited.state, 'storage-limit');
+    assert.equal(limited.warning, 'Storage limit');
+    assert.ok(limited.partial && buildReport(limited));
+    assert.equal(active, null);
+    const marker = path.join(base, 'finish-analysis.flag');
+    let checks = 0;
+    const closedWindow = createManager({ base, checkInterval: 0, checkStorage: () => '', windowOpen: async () => ++checks === 1,
+      prepareSession: (_dir, job) => { job.logs = base; job.finishFlag = marker; return '<test/>'; },
+      run: async ([action, , id]) => {
+        if (action === 'list') return JSON.stringify({ WindowsSandboxEnvironments: active ? [{ Id: active }] : [] });
+        if (action === 'start') { active = id; return JSON.stringify({ Id: id }); }
+        if (action === 'stop') { assert.equal(id, active); active = null; }
+        return '';
+      },
+      sleep: async () => {
+        if (checks > 6) throw new Error('Sandbox window close did not trigger cleanup.');
+        if (fs.existsSync(marker)) {
+          fs.writeFileSync(path.join(base, 'result.json'), JSON.stringify(raw));
+          fs.writeFileSync(path.join(base, 'panel-done.flag'), 'done');
+        }
+      },
+    });
+    const manuallyClosed = closedWindow.get(closedWindow.start(testFile));
+    await manuallyClosed.settled;
+    assert.ok(fs.existsSync(marker));
+    assert.equal(manuallyClosed.state, 'done');
+    assert.equal(active, null);
+    console.log('Sandbox log bounds, report escaping, ancestry, scoring and teardown passed.');
   } finally {
     for (const name of fs.readdirSync(base)) fs.unlinkSync(path.join(base, name));
     fs.rmdirSync(base);

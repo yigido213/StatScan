@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   sandboxPick: () => call('sandbox:pick'),
   sandboxTools: () => call('sandbox:tools'),
   sandboxInstall: () => call('sandbox:install'),
-  sandboxStart: duration => call('sandbox:start', Number(duration)),
+  sandboxStart: () => call('sandbox:start'),
   sandboxRead: (id, offset) => call('sandbox:read', String(id), Number(offset)),
   sandboxStop: id => call('sandbox:stop', String(id)),
   sandboxReport: id => call('sandbox:report', String(id)),

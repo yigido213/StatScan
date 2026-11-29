@@ -24,6 +24,14 @@ try {
     $routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
     $ipv6 = @(Get-NetRoute -DestinationPrefix '::/0' -ErrorAction SilentlyContinue)
     if ($routes.Count -or $ipv6.Count) { throw 'Unexpected default network route in guest.' }
+    try {
+        Set-NetFirewallProfile -Profile Domain,Private,Public -NotifyOnListen False
+        $fakeImage = 'C:\KovanTelemetry\FakeNet\fakenet.exe'
+        foreach ($direction in 'Inbound','Outbound') {
+            New-NetFirewallRule -Name ('KovanGuestFakeNet'+$direction) -DisplayName ('Kovan guest FakeNet '+$direction) -Program $fakeImage -Direction $direction -Action Allow -Profile Domain,Private,Public | Out-Null
+        }
+        Write-ToolStatus 'fakenet-firewall' 'Guest-only FakeNet program rules enabled, listen notifications disabled.'
+    } catch { Write-ToolStatus 'fakenet-firewall-incomplete' $_.Exception.Message }
 
     try {
         $loopback = Join-Path $scratch 'loopback.exe'
@@ -92,9 +100,9 @@ try {
         $encoding = New-Object Text.UTF8Encoding($false)
         $categories = @{1='process';3='network';8='behavior';10='behavior';11='file';12='registry';13='registry';14='registry';22='network';25='behavior';26='file'}
         $actions = @{1='process-start';3='socket';8='remote-thread';10='process-access';11='file-create';12='registry-object';13='registry-value';14='registry-rename';22='dns-query';25='process-tamper';26='file-delete'}
-        $seen = 0L; $sent = 0; $fakeReader = $null
+        $seen = 0L; $fakeReader = $null
         try {
-            while ($sent -lt 18000) {
+            while ($true) {
                 $batch = New-Object 'Collections.Generic.List[string]'
                 $query = "*[System[EventRecordID > $seen]]"
                 $rows = Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -FilterXPath $query -Oldest -MaxEvents 320 -ErrorAction SilentlyContinue
@@ -129,7 +137,6 @@ try {
                 }
                 if ($batch.Count) {
                     [IO.File]::AppendAllText($destination, (($batch -join "`r`n")+"`r`n"), $encoding)
-                    $sent += $batch.Count
                 }
                 Start-Sleep -Milliseconds 170
             }

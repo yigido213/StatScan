@@ -368,7 +368,9 @@ try {
     $keepWatching = ($rootProc -ne $null)
     if (-not $keepWatching) { $endAt = (Get-Date).AddSeconds(2) }
 
-    while ((Get-Date) -lt $endAt) {
+    $stopPanel = 'C:\KovanTools\finish-analysis.flag'
+    while (($Panel -and $keepWatching -and -not (Test-Path -LiteralPath $stopPanel)) -or
+           ((-not $Panel -or -not $keepWatching) -and (Get-Date) -lt $endAt)) {
         Start-Sleep -Milliseconds 500
         $cycle++
         $now = Get-Date

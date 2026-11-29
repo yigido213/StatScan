@@ -8515,7 +8515,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.31';
+  const KOVAN_VER = 'beta 0.1.32';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -8923,14 +8923,81 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const install = h('button', { type: 'button', class: 'cv-btn', hidden: true }, 'Sandbox araçlarını kur');
       const start = h('button', { type: 'button', class: 'cv-btn cv-primary' }, 'Analizi başlat');
       const stop = h('button', { type: 'button', class: 'cv-btn' }, 'Durdur');
-      const seconds = h('input', { type: 'number', min: '10', max: '300', step: '1', value: '60', 'aria-label': 'Analiz süresi (saniye)' });
-      const meter = h('progress', { class: 'sb-progress', value: '0', max: '60', 'aria-label': 'Analiz ilerlemesi' });
+      style.append(document.createTextNode(`
+        body:has(#app-malware-sandbox:not([hidden])){overflow:hidden}
+        #app-malware-sandbox:not([hidden]){display:grid;grid-template-rows:auto auto minmax(0,1fr) 12px minmax(0,min(72%,var(--sb-risk-height,37%)));height:calc(100dvh - 95px);min-height:0;overflow:hidden}
+        #app-malware-sandbox>.kv-back{grid-row:1;margin-bottom:2px}#app-malware-sandbox>.sb-head{grid-row:2}#app-malware-sandbox>.sb-middle{grid-row:3}#app-malware-sandbox>.sb-split{grid-row:4}#app-malware-sandbox>.sb-bottom{grid-row:5}
+        #app-malware-sandbox .sb-head{margin:0 0 8px}#app-malware-sandbox .sb-head h2{margin:0;font-size:1.35rem}
+        #app-malware-sandbox .sb-bar,#app-malware-sandbox .sb-tabs{margin:4px 0;gap:6px}
+        #app-malware-sandbox .sb-middle,#app-malware-sandbox .sb-bottom{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px;overflow:hidden}
+        #app-malware-sandbox .sb-feed{max-height:none;min-height:0;overflow:auto;scrollbar-gutter:stable}
+        .sb-split{cursor:row-resize;touch-action:none;display:grid;place-items:center}.sb-split:after{content:'';width:45px;height:3px;background:var(--muted);border-radius:5px}
+        .sb-risk-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0}.sb-risk-title h3{margin:0}
+        .sb-risk-entry{border-inline-start:3px solid #6e94ba}.sb-risk-entry[data-level=high]{border-color:#f76d74}.sb-risk-entry[data-level=medium]{border-color:#e4a252}
+        .sb-risk-entry pre{white-space:pre-wrap;font-size:.75rem}.sb-danger{color:#ff6572;font-weight:700;margin:2px 0}
+        @media(max-width:760px){#app-malware-sandbox:not([hidden]){height:calc(100dvh - 130px)}.sb-risk-title{flex-wrap:wrap}#app-malware-sandbox .sb-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}}
+      `));
+      const clock = h('span', { 'aria-label': 'Geçen süre' }, '00:00');
+      const warning = h('p', { class: 'sb-danger', role: 'alert', hidden: true });
       const record = h('div', { class: 'sb-feed', tabindex: '0', 'aria-label': 'Sandbox olayları' });
       const summary = h('div', { class: 'sb-bar' });
       const tabs = h('div', { class: 'sb-tabs', 'aria-label': 'Olay kategorileri' });
+      const riskFeed = h('div', { class: 'sb-feed', tabindex: '0', 'aria-label': 'Şüpheli hareketler olayları' });
+      const score = h('strong', { 'aria-label': 'Canlı toplam skor' }, '0/100');
+      const topic = h('select', { 'aria-label': 'Şüpheli hareket kategorisi' }, Object.entries({ all: 'Tümü', network: 'Ağ', injection: 'Process injection', persistence: 'Kalıcılık', files: 'Dosya düşürme / indirme', credentials: 'Kimlik bilgisi erişimi', antivm: 'Anti-VM / anti-debug', encryption: 'Şifreleme', other: 'Diğer' }).map(([value, name]) => h('option', { value }, name)));
+      const divider = h('div', { class: 'sb-split', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-label': 'Şüpheli hareketler panel yüksekliği' });
       let chosen = '', id = null, next = 0, group = 'all', rootPid = 0, busy = false, polling = false, pollTimer;
       let supported = !!api?.sandboxPick, toolsReady = !api?.sandboxTools, installing = false;
-      let rows = [];
+      let rows = [], activity = null, stopping = false;
+      let riskSignature = '';
+      function renderRisk() {
+        const max = 180;
+        const data = (activity?.rows || []).filter(entry => topic.value === 'all' || entry.topic === topic.value).slice(0, max);
+        score.textContent = (activity?.score || 0) + '/100';
+        const signature = topic.value + ':' + data.map(entry => entry.event.sequence + '/' + entry.points).join(',');
+        if (signature === riskSignature) return;
+        riskSignature = signature;
+        const entries = [...riskFeed.querySelectorAll('[data-risk-id]')];
+        const start = riskFeed.getBoundingClientRect().top;
+        const anchor = riskFeed.scrollTop > 20 && entries.find(entry => entry.getBoundingClientRect().bottom > start);
+        const anchorOffset = anchor ? anchor.getBoundingClientRect().top - start : 0;
+        const open = new Set(entries.filter(entry => entry.querySelector('details[open]')).map(entry => entry.dataset.riskId));
+        const report = summary.parentElement === riskFeed ? summary : null;
+        riskFeed.replaceChildren(...(data.length ? data.map(entry => {
+          const e = entry.event, key = String(e.sequence);
+          const level = { high: 'Yüksek', medium: 'Orta', info: 'Bilgi' }[entry.severity];
+          const subject = e.target || e.host || (e.address ? e.address + (e.port ? ':' + e.port : '') : '');
+          return h('article', { class: 'sb-entry sb-risk-entry', 'data-level': entry.severity, 'data-risk-id': key },
+            h('div', {}, h('time', { datetime: e.time }, new Date(e.time).toLocaleTimeString()), h('div', { class: 'sb-level' }, level)),
+            h('div', {}, h('strong', {}, entry.title + (subject ? ' · ' + subject : '')),
+              h('div', {}, [entry.process, 'PID ' + e.pid, entry.mitre, 'Bu olay skora +' + entry.points + ' ekledi'].filter(Boolean).join(' · ')),
+              h('details', { open: open.has(key) ? '' : null }, h('summary', {}, 'Kanıt'), h('pre', {}, JSON.stringify(e, null, 2)))));
+        }) : [h('p', { class: 'cv-live' }, 'Örneğe bağlı olay henüz yok.')]), ...(report ? [report] : []));
+        if (anchor) {
+          const same = [...riskFeed.querySelectorAll('[data-risk-id]')].find(entry => entry.dataset.riskId === anchor.dataset.riskId);
+          if (same) riskFeed.scrollTop += same.getBoundingClientRect().top - start - anchorOffset;
+        }
+      }
+      topic.addEventListener('change', renderRisk);
+      function resizeRisk(size) {
+        const bottom = riskFeed.parentElement.offsetHeight;
+        const middle = record.parentElement.offsetHeight;
+        const max = Math.max(0, bottom + middle - 100);
+        root.style.setProperty('--sb-risk-height', Math.round(Math.min(max, Math.max(105, size))) + 'px');
+      }
+      let drag;
+      divider.addEventListener('pointerdown', e => {
+        drag = { y: e.clientY, size: riskFeed.parentElement.offsetHeight };
+        divider.setPointerCapture(e.pointerId);
+      });
+      divider.addEventListener('pointermove', e => {
+        if (drag && divider.hasPointerCapture(e.pointerId)) resizeRisk(drag.size + drag.y - e.clientY);
+      });
+      divider.addEventListener('lostpointercapture', () => { drag = null; });
+      divider.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault(); resizeRisk(riskFeed.parentElement.offsetHeight + (e.key === 'ArrowUp' ? 20 : -20));
+      });
       const buttons = {};
       const noData = () => h('p', { class: 'cv-live' }, id ? 'Bu kategoride henüz olay yok.' : 'Kayıtlar analiz başladığında burada görünür.');
       const processMap = () => new Map(rows.filter(row => row.category === 'process' && row.pid).map(row => [row.pid, row]));
@@ -8970,8 +9037,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       function controls() {
         pick.disabled = busy || !supported;
         start.disabled = busy || !chosen || !toolsReady;
-        seconds.disabled = busy;
-        stop.disabled = !busy || !id;
+        stop.disabled = !busy || !id || stopping;
         install.hidden = !supported || toolsReady || !api?.sandboxInstall;
         install.disabled = installing || busy;
       }
@@ -8992,13 +9058,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           const changed = view.rows.length || view.rootPid !== rootPid;
           rootPid = view.rootPid;
           next = view.next; rows.push(...view.rows);
+          if (rows.length > 12000) {
+            let excess = rows.length - 12000;
+            rows = rows.filter(row => { if (excess && !row.sample) { excess--; return false; } return true; });
+            if (excess) rows = rows.slice(excess);
+          }
           if (changed) render(true);
-          meter.max = view.duration; meter.value = view.elapsed;
+          activity = view.activity; renderRisk();
+          clock.textContent = String(Math.floor(view.elapsed / 60)).padStart(2, '0') + ':' + String(view.elapsed % 60).padStart(2, '0');
+          warning.hidden = !view.warning; warning.textContent = view.warning || '';
           const label = stages[view.phase] || 'Bekleniyor';
-          const states = { done: 'Analiz tamamlandı', error: 'Analiz durdu', timeout: 'Zaman aşımı', cancelled: 'Analiz durduruldu', 'close-error': 'Oturumu kapatma doğrulanamadı' };
-          status.textContent = (states[view.state] || label) + ' · ' + view.elapsed + '/' + view.duration + ' sn · ' + view.total + ' olay' + (view.error ? ' · ' + view.error : '') + (view.coverageLimited ? ' · Olay sınırı doldu' : '');
+          const states = { done: 'Analiz tamamlandı', error: 'Analiz durdu', timeout: 'Sandbox açılışı başarısız', cancelled: 'Analiz durduruldu', 'close-error': 'Oturumu kapatma doğrulanamadı', 'storage-limit': 'Depolama sınırı' };
+          status.textContent = (states[view.state] || label) + ' · ' + view.total + ' olay' + (view.error ? ' · ' + view.error : '') + (view.coverageLimited ? ' · Olay sınırı doldu' : '');
           if (view.state === 'running' || next < view.total) { schedulePoll(); return; }
-          busy = view.state === 'close-error'; controls();
+          busy = view.state === 'close-error'; stopping = false; controls();
           if (view.reportReady && api.sandboxReport) await showReport(id);
         } catch (error) { status.textContent = String(error.message || error); busy = false; controls(); }
         finally { polling = false; }
@@ -9008,15 +9081,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         catch (error) { status.textContent = String(error.message || error); }
       });
       start.addEventListener('click', async () => {
-        busy = true; id = null; next = 0; rows = []; rootPid = 0; summary.replaceChildren(); controls(); render();
-        try { id = await api.sandboxStart(Number(seconds.value)); if (id) { controls(); poll(); return; } }
+        busy = true; stopping = false; id = null; next = 0; rows = []; rootPid = 0; activity = null;
+        clock.textContent = '00:00'; warning.hidden = true; summary.replaceChildren(); controls(); render(); renderRisk();
+        try { id = await api.sandboxStart(); if (id) { controls(); poll(); return; } }
         catch (error) { status.textContent = String(error.message || error); }
         busy = false; controls();
       });
       stop.addEventListener('click', async () => {
-        stop.disabled = true;
+        stopping = true; controls();
         try { await api.sandboxStop(id); }
-        catch (error) { status.textContent = String(error.message || error); }
+        catch (error) { stopping = false; status.textContent = String(error.message || error); }
         controls(); if (busy) schedulePoll();
       });
       async function showReport(jobId) {
@@ -9036,9 +9110,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           details('Dosya yolu ve SHA-256', report.files.map(file => file.path + ' · ' + (file.sha256 || 'SHA-256 alınamadı'))),
           details('Görünürlük sınırları', report.limits)));
       }
-      root.append(style, h('header', { class: 'cv-head' }, pageHeading('Malware Sandbox', 'Güvenlik')),
-        h('div', { class: 'sb-bar' }, pick, h('label', {}, 'Süre (sn) ', seconds), start, stop, install), status, meter, tabs, record, summary);
-      controls(); render();
+      root.append(style, h('header', { class: 'sb-head' }, h('h2', {}, 'Malware Sandbox'),
+        h('div', { class: 'sb-bar' }, pick, start, stop, install, clock, status), warning),
+        h('div', { class: 'sb-middle' }, tabs, record), divider,
+        h('div', { class: 'sb-bottom' }, h('div', { class: 'sb-risk-title' }, h('h3', {}, 'Şüpheli hareketler'), topic, score), riskFeed));
+      controls(); render(); renderRisk(); riskFeed.append(summary);
       if (api?.sandboxTools) api.sandboxTools().then(result => {
         supported = result.supported; toolsReady = result.ready;
         if (!supported) status.textContent = 'Bu araç Windows masaüstü sürümünde çalışır.';

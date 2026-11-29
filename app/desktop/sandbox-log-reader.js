@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const MiB = 1024 * 1024;
-const LIMITS = Object.freeze({ 'events.ndjson': 12 * MiB, 'result.json': 10 * MiB, 'status.json': 4096, 'panel-done.flag': 16 });
+const LIMITS = Object.freeze({ 'events.ndjson': 2048 * MiB, 'result.json': 10 * MiB, 'status.json': 4096, 'panel-done.flag': 16 });
 const CATEGORIES = new Set(['status', 'process', 'network', 'file', 'registry', 'behavior']);
 const SOURCES = new Set(['bootstrap', 'sysmon', 'fakenet', 'procmon']);
 
@@ -37,7 +37,7 @@ function readBounded(dir, name, offset = 0, chunkSize) {
       }
       const cap = LIMITS[name];
       if (opened.size > BigInt(cap)) throw new Error('Sandbox logu boyut sınırını aştı.');
-      const length = Math.min(Math.max(0, Number(opened.size) - offset), chunkSize ?? cap);
+      const length = Math.min(Math.max(0, Number(opened.size) - offset), chunkSize ?? Math.min(cap, 10 * MiB));
       const data = Buffer.alloc(length);
       const bytes = length ? fs.readSync(fd, data, 0, length, offset) : 0;
       return data.subarray(0, bytes);
