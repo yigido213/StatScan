@@ -1,0 +1,71 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { createManager } = require('../../app/desktop/malware-sandbox');
+const { readEvents, readBounded } = require('../../app/desktop/sandbox-log-reader');
+const { buildReport, toHtml } = require('../../app/desktop/sandbox-report');
+const { sanitizeTrace } = require('../../app/dyn/statscan-dyn');
+
+async function run() {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'sandbox-panel-'));
+  try {
+    const log = path.join(base, 'events.ndjson');
+    const sampleEvent = { source: 'sysmon', category: 'behavior', action: 'remote-thread', time: '2026-11-29T01:02:03Z', pid: 7, targetPid: 10, detail: '<img src=x>' };
+    fs.writeFileSync(log, JSON.stringify(sampleEvent) + '\n{bad}\n' + JSON.stringify({ ...sampleEvent, pid: 9 }));
+    const live = readEvents(base, 0);
+    assert.equal(live.rows.length, 1);
+    assert.equal(live.rows[0].detail, '<img src=x>');
+    fs.appendFileSync(log, '\n');
+    assert.equal(readEvents(base, live.offset).rows[0].pid, 9);
+    assert.throws(() => readBounded(base, '../secret.txt'));
+    fs.linkSync(log, path.join(base, 'alternate-link'));
+    assert.throws(() => readEvents(base, 0), /normal/);
+    fs.unlinkSync(path.join(base, 'alternate-link'));
+
+    const raw = { sample: { rootPid: 7 }, processes: { poll: [{ pid: 9, ppid: 7 }] } };
+    const report = buildReport({ name: '<script>unsafe</script>', trace: sanitizeTrace(raw), events: [sampleEvent, { ...sampleEvent, pid: 99 }] });
+    assert.equal(report.score, 30);
+    assert.equal(report.findings[0].points, 30);
+    assert.equal(report.findings[0].evidence.length, 1);
+    assert.ok(toHtml(report).includes('&lt;script&gt;unsafe'));
+    assert.ok(!toHtml(report).includes('<img src=x>'));
+    const vmQuery = { ...sampleEvent, source: 'procmon', action: 'registry-query', target: 'HKLM\\SOFTWARE\\Microsoft\\Virtual Machine\\Guest\\Parameters' };
+    const vmReport = buildReport({ name: 'fixture', trace: sanitizeTrace(raw), events: [vmQuery] });
+    assert.equal(vmReport.score, 5);
+    assert.match(vmReport.vmWarning, /fark etmiş olabilir/);
+
+    const testFile = path.join(base, 'fixture.exe');
+    fs.writeFileSync(testFile, 'fixture');
+    const calls = [];
+    let active;
+    let transientListError = true;
+    const manager = createManager({ base, readyTimeout: 18, prepareSession: (_dir, job) => { job.logs = base; return '<test/>'; },
+      sleep: () => new Promise(resolve => setTimeout(resolve, 5)),
+      run: async (args) => {
+        calls.push(args);
+        if (args[0] === 'list') {
+          if (transientListError) { transientListError = false; throw new Error('Unable to establish HTTP/2 connection.'); }
+          return JSON.stringify({ WindowsSandboxEnvironments: active ? [{ Id: active }] : [] });
+        }
+        if (args[0] === 'start') { active = args[2]; return JSON.stringify({ Id: active }); }
+        if (args[0] === 'connect') return '';
+        if (args[0] === 'stop') { assert.equal(args[2], active); active = null; return ''; }
+        throw new Error('Unexpected command: ' + args[0]);
+      },
+    });
+    const id = manager.start(testFile, 10);
+    await manager.get(id).settled;
+    assert.equal(manager.get(id).state, 'timeout');
+    assert.equal(active, null);
+    assert.deepEqual(calls.map(args => args[0]), ['list', 'list', 'start', 'connect', 'stop', 'list']);
+    console.log('Sandbox log reader, report escaping, evidence scoring and timeout teardown passed.');
+  } finally {
+    for (const name of fs.readdirSync(base)) fs.unlinkSync(path.join(base, name));
+    fs.rmdirSync(base);
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

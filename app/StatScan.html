@@ -1451,6 +1451,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-imza" class="kv" aria-label="İmza ve Sertifika Denetçisi" hidden></section>
 <section id="app-paketleyici" class="kv" aria-label="Paketleyici / Obfuscation Dedektörü" hidden></section>
 <section id="app-exedump" class="kv" aria-label="EXE Dumper" hidden></section>
+<section id="app-malware-sandbox" class="kv kv-wide" aria-label="Malware Sandbox" hidden></section>
 <section id="app-xorcozucu" class="kv" aria-label="XOR Çözücü" hidden></section>
 <section id="app-ioc" class="kv" aria-label="IOC Çıkarıcı" hidden></section>
 <section id="app-taskmgr" class="kv kv-wide" aria-label="Görev Yöneticisi" hidden></section>
@@ -8514,7 +8515,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.30';
+  const KOVAN_VER = 'beta 0.1.31';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -8908,6 +8909,142 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       input.addEventListener('change', () => { load(input.files); input.value = ''; }); go.addEventListener('click', run);
       for (const ev of ['dragenter', 'dragover']) zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('over'); }); for (const ev of ['dragleave', 'drop']) zone.addEventListener(ev, () => zone.classList.remove('over'));
       zone.addEventListener('drop', (e) => { e.preventDefault(); const fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) load(fs); });
+    })();
+    /*#ui-malware-sandbox*/
+    (function malwareSandboxUI() {
+      const root = $('#app-malware-sandbox');
+      const api = window.statscanHost;
+      const stages = { prepare: 'Hazırlanıyor', boot: 'Windows Sandbox başlatılıyor', launch: 'EXE başlatılıyor', running: 'İzleniyor', collect: 'Sonuçlar toplanıyor', done: 'Sonuçlar hazır', closing: 'Sandbox kapatılıyor' };
+      const categories = { all: 'Zaman çizelgesi', network: 'Ağ', process: 'Süreçler', file: 'Dosyalar', registry: 'Registry', behavior: 'Davranış' };
+      const actionLabel = { 'connection-attempt': 'Bağlantı girişimi', 'simulated-response': 'Sahte yanıt', 'dns-query': 'DNS sorgusu', 'process-start': 'Süreç başladı', 'file-create': 'Dosya oluşturuldu', 'file-delete': 'Dosya silindi', 'registry-value': 'Registry değeri', 'remote-thread': 'Uzak iş parçacığı', 'process-access': 'Süreç erişimi', 'process-tamper': 'Süreç değişikliği' };
+      const status = h('p', { class: 'cv-live', role: 'status' }, api?.sandboxPick ? 'Bir Windows EXE seç.' : 'Bu araç Windows masaüstü sürümünde çalışır.');
+      const style = h('style', {}, '.sb-bar,.sb-tabs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}.sb-tabs button[aria-pressed=true]{border-color:var(--accent);font-weight:700}.sb-feed{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}.sb-entry{display:grid;grid-template-columns:minmax(78px,auto) minmax(0,1fr);gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.sb-entry time,.sb-entry small{opacity:.73}.sb-entry[data-kind=behavior]{border-inline-start:3px solid #f76d74}.sb-entry[data-kind=network]{border-inline-start:3px solid #66a6f7}.sb-entry[data-new=true]{animation:sb-arrive .55s ease-out}@keyframes sb-arrive{from{background:#5797dc38}to{background:transparent}}@media(prefers-reduced-motion:reduce){.sb-entry[data-new=true]{animation:none}}.sb-progress{max-width:360px;width:100%;accent-color:var(--accent)}');
+      const pick = h('button', { type: 'button', class: 'cv-btn' }, 'EXE seç');
+      const install = h('button', { type: 'button', class: 'cv-btn', hidden: true }, 'Sandbox araçlarını kur');
+      const start = h('button', { type: 'button', class: 'cv-btn cv-primary' }, 'Analizi başlat');
+      const stop = h('button', { type: 'button', class: 'cv-btn' }, 'Durdur');
+      const seconds = h('input', { type: 'number', min: '10', max: '300', step: '1', value: '60', 'aria-label': 'Analiz süresi (saniye)' });
+      const meter = h('progress', { class: 'sb-progress', value: '0', max: '60', 'aria-label': 'Analiz ilerlemesi' });
+      const record = h('div', { class: 'sb-feed', tabindex: '0', 'aria-label': 'Sandbox olayları' });
+      const summary = h('div', { class: 'sb-bar' });
+      const tabs = h('div', { class: 'sb-tabs', 'aria-label': 'Olay kategorileri' });
+      let chosen = '', id = null, next = 0, group = 'all', rootPid = 0, busy = false, polling = false, pollTimer;
+      let supported = !!api?.sandboxPick, toolsReady = !api?.sandboxTools, installing = false;
+      let rows = [];
+      const buttons = {};
+      const noData = () => h('p', { class: 'cv-live' }, id ? 'Bu kategoride henüz olay yok.' : 'Kayıtlar analiz başladığında burada görünür.');
+      const processMap = () => new Map(rows.filter(row => row.category === 'process' && row.pid).map(row => [row.pid, row]));
+      function render(fresh = false) {
+        const bottom = record.scrollHeight - record.clientHeight - record.scrollTop < 24;
+        const scroll = record.scrollTop;
+        const procs = processMap();
+        function processDepth(row) {
+          if (row.category !== 'process') return 0;
+          let parent = row.parent, depth = 0;
+          while (parent && parent !== row.pid && procs.has(parent) && depth < 6) { depth++; parent = procs.get(parent).parent; }
+          return depth;
+        }
+        const now = Date.now();
+        let shown = rows.filter(row => group === 'all' || row.category === group).sort((a, b) => a.time.localeCompare(b.time)).slice(-240);
+        if (group === 'process' && rootPid && !shown.some(row => row.pid === rootPid)) {
+          shown = [{ category: 'process', source: 'collector', action: 'process-start', pid: rootPid, image: chosen, time: '' }, ...shown];
+        }
+        record.replaceChildren(...(shown.length ? shown.map(row => {
+          const from = row.sourceIP ? row.sourceIP + (row.sourcePort ? ':' + row.sourcePort : '') : '';
+          const to = row.address ? row.address + (row.port ? ':' + row.port : '') : '';
+          const net = from && to ? from + ' → ' + to : to;
+          const info = [row.protocol, net, row.host, row.image, row.target, row.pid && 'PID ' + row.pid, row.parent && 'üst PID ' + row.parent].filter(Boolean).join(' · ');
+          const depth = processDepth(row);
+          const body = h('div', {}, h('strong', {}, (depth ? '↳ '.repeat(depth) : '') + (actionLabel[row.action] || row.action)),
+            info ? h('div', {}, info) : null, row.detail ? h('small', {}, row.detail) : null);
+          return h('article', { class: 'sb-entry', 'data-kind': row.category, 'data-new': fresh && now - row.seenAt < 650 ? 'true' : 'false' },
+            h('time', { datetime: row.time || null }, row.time ? new Date(row.time).toLocaleTimeString() : '—'), body);
+        }) : [noData()]));
+        record.scrollTop = bottom ? record.scrollHeight : scroll;
+      }
+      for (const [key, label] of Object.entries(categories)) {
+        const btn = h('button', { class: 'cv-btn', type: 'button', 'aria-pressed': key === group ? 'true' : 'false' }, label);
+        btn.addEventListener('click', () => { group = key; for (const [k, b] of Object.entries(buttons)) b.setAttribute('aria-pressed', String(k === key)); render(); });
+        buttons[key] = btn; tabs.append(btn);
+      }
+      function controls() {
+        pick.disabled = busy || !supported;
+        start.disabled = busy || !chosen || !toolsReady;
+        seconds.disabled = busy;
+        stop.disabled = !busy || !id;
+        install.hidden = !supported || toolsReady || !api?.sandboxInstall;
+        install.disabled = installing || busy;
+      }
+      install.addEventListener('click', async () => {
+        installing = true; controls(); status.textContent = 'Sandbox araçları hazırlanıyor…';
+        try {
+          toolsReady = await api.sandboxInstall();
+          status.textContent = toolsReady ? (chosen || 'Bir Windows EXE seç.') : 'Araç kurulumu tamamlanmadı.';
+        } catch (error) { status.textContent = String(error.message || error); }
+        finally { installing = false; controls(); }
+      });
+      function schedulePoll() { clearTimeout(pollTimer); pollTimer = setTimeout(poll, 200); }
+      async function poll() {
+        if (!id || polling) return;
+        polling = true;
+        try {
+          const view = await api.sandboxRead(id, next);
+          const changed = view.rows.length || view.rootPid !== rootPid;
+          rootPid = view.rootPid;
+          next = view.next; rows.push(...view.rows);
+          if (changed) render(true);
+          meter.max = view.duration; meter.value = view.elapsed;
+          const label = stages[view.phase] || 'Bekleniyor';
+          const states = { done: 'Analiz tamamlandı', error: 'Analiz durdu', timeout: 'Zaman aşımı', cancelled: 'Analiz durduruldu', 'close-error': 'Oturumu kapatma doğrulanamadı' };
+          status.textContent = (states[view.state] || label) + ' · ' + view.elapsed + '/' + view.duration + ' sn · ' + view.total + ' olay' + (view.error ? ' · ' + view.error : '') + (view.coverageLimited ? ' · Olay sınırı doldu' : '');
+          if (view.state === 'running' || next < view.total) { schedulePoll(); return; }
+          busy = view.state === 'close-error'; controls();
+          if (view.reportReady && api.sandboxReport) await showReport(id);
+        } catch (error) { status.textContent = String(error.message || error); busy = false; controls(); }
+        finally { polling = false; }
+      }
+      pick.addEventListener('click', async () => {
+        try { const name = await api.sandboxPick(); if (name) { chosen = name; status.textContent = name; controls(); } }
+        catch (error) { status.textContent = String(error.message || error); }
+      });
+      start.addEventListener('click', async () => {
+        busy = true; id = null; next = 0; rows = []; rootPid = 0; summary.replaceChildren(); controls(); render();
+        try { id = await api.sandboxStart(Number(seconds.value)); if (id) { controls(); poll(); return; } }
+        catch (error) { status.textContent = String(error.message || error); }
+        busy = false; controls();
+      });
+      stop.addEventListener('click', async () => {
+        stop.disabled = true;
+        try { await api.sandboxStop(id); }
+        catch (error) { status.textContent = String(error.message || error); }
+        controls(); if (busy) schedulePoll();
+      });
+      async function showReport(jobId) {
+        const report = await api.sandboxReport(jobId);
+        if (id !== jobId) return;
+        const exportButton = (format) => h('button', { type: 'button', class: 'cv-btn', onclick: async () => {
+          try { if (await api.sandboxExport(jobId, format)) toast('Rapor kaydedildi.'); }
+          catch (error) { status.textContent = String(error.message || error); }
+        } }, format.toUpperCase() + ' kaydet');
+        const details = (label, entries) => h('details', { class: 'cover' }, h('summary', {}, label), h('ul', {}, entries.map(row => h('li', {}, row))));
+        summary.replaceChildren(h('div', { class: 'sc-res' }, h('h2', {}, 'Analiz raporu'), h('h3', {}, report.score + '/100'),
+          h('p', {}, report.attribution), report.vmWarning ? h('p', { class: 'warn' }, report.vmWarning) : null,
+          report.summary?.launchError ? h('p', { class: 'warn' }, report.summary.launchError) : null,
+          h('div', { class: 'sb-bar' }, exportButton('json'), exportButton('html')),
+          details('Kanıt ve puan dökümü', report.findings.length ? report.findings.map(f => '+' + f.points + ' · ' + f.title + ' · ' + f.mitre) : ['Puanlanan davranış gözlenmedi.']),
+          report.iocs ? details('IOC’ler', Object.values(report.iocs).flat()) : null,
+          details('Dosya yolu ve SHA-256', report.files.map(file => file.path + ' · ' + (file.sha256 || 'SHA-256 alınamadı'))),
+          details('Görünürlük sınırları', report.limits)));
+      }
+      root.append(style, h('header', { class: 'cv-head' }, pageHeading('Malware Sandbox', 'Güvenlik')),
+        h('div', { class: 'sb-bar' }, pick, h('label', {}, 'Süre (sn) ', seconds), start, stop, install), status, meter, tabs, record, summary);
+      controls(); render();
+      if (api?.sandboxTools) api.sandboxTools().then(result => {
+        supported = result.supported; toolsReady = result.ready;
+        if (!supported) status.textContent = 'Bu araç Windows masaüstü sürümünde çalışır.';
+        else if (!toolsReady) status.textContent = 'Analizden önce Sandbox araçlarını kur.';
+        controls();
+      }).catch(error => { status.textContent = String(error.message || error); });
     })();
         /*#ui-sectools*/
     /* ---- Guvenlik araclari: Imza ve Sertifika Denetcisi, Paketleyici/Obfuscation Dedektoru, IOC Cikaricisi.
@@ -11099,6 +11236,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     /* Kategoriler: kenar cubugu ve Home bu sirayla gruplar. Yeni arac: MODULES girdisine cat: 'guvenlik' | 'windows' | 'minecraft' | 'kodlama' ekle. */
     const CATS = [['guvenlik', 'Güvenlik', 'shield', 'Dosya, arşiv ve betik inceleme araçları.'], ['windows', 'Windows', 'winlogo', 'Sistem izleme ve bellek analizi araçları.'], ['oyun', 'Oyun', 'gamepad', 'League of Legends asistanı Blitz.'], ['minecraft', 'Minecraft', 'cube', 'Doku paketi ve mod araçları.'], ['kodlama', 'Kodlama', 'code', 'Derleme ve kaynak kod araçları.']];
     const MODULES = [{ id: 'statscan', cat: 'guvenlik', name: 'StatScan', icon: 'shield', desc: 'JAR, EXE/DLL, betik ve arşivleri çalıştırmadan inceler; skor, kanıt ve rapor üretir. İsteğe bağlı Windows Sandbox analizi ve masaüstü araç köprüsü içerir.', beta: false, actions: [{ label: 'StatScan: Bilgi sekmesini aç', run: () => { go('statscan'); $('#tab-info').click(); } }, { label: 'StatScan: Tarama sekmesini aç', run: () => { go('statscan'); $('#tab-scan').click(); } }] },
+      { id: 'malware-sandbox', cat: 'guvenlik', name: 'Malware Sandbox', icon: 'monitor', beta: true, desc: 'Windows EXE’lerini çevrimdışı Sandbox oturumunda incele ve gözlenen davranışları canlı izle.', actions: [] },
       { id: 'imza', cat: 'guvenlik', name: 'İmza ve Sertifika Denetçisi', icon: 'key', beta: true, desc: 'Dijital imzayı açar: kim imzalamış, sertifika zinciri, süre, zaman damgası, imza matematiği ve sahte/taklit yayıncı adı. Dosya çalıştırılmaz, ağa bağlanılmaz; kök güveni ve iptal durumu doğrulanmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'paketleyici', cat: 'guvenlik', name: 'Paketleyici / Obfuscation Dedektörü', icon: 'puzzle', beta: true, desc: 'Dosyanın UPX, VMProtect, Themida gibi bir paketleyici/koruyucuyla sarılıp sarılmadığını, .NET veya Java obfuscator izlerini bölüm adı, entropi, giriş noktası ve import kalıplarından çıkarır. Paketli olmak tek başına zararlı demek değildir. Dosya çalıştırılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'ioc', cat: 'guvenlik', name: 'IOC Çıkarıcı', icon: 'note', beta: true, desc: 'Dosyadaki URL, IP, alan adı, Discord webhook, Telegram bot, e-posta, cüzdan, kayıt defteri ve yol göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır. Token’lar maskelenir. Hiçbir adrese bağlanılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },

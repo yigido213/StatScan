@@ -2,6 +2,12 @@
 
 Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavraması içindir. **Önce `CLAUDE.md` (kurallar + çalışma günlüğü), sonra bu dosya.** Günlük "ne zaman neyi yaptık" der; bu dosya "kod nerede, nasıl çalışır" der. Bir şeyi değiştirince bu dosyayı da güncelle (ilgili satırı).
 
+## Malware Sandbox (Electron)
+
+- Güvenlik menüsünde StatScan’in hemen yanında. `app/desktop/malware-sandbox.js` dosya seçimini, Windows onayını, `wsb` oturum kimliğini, zaman aşımını ve rapor dışa aktarımını yönetir. Yapılandırma `malware-sandbox-config.js` içinde üretilir. Sandbox ağ erişimi kapalıdır. Tools ile Sample salt okunur ve Logs yazılabilir tek paylaşımdır.
+- `app/desktop/sandbox-setup.ps1` araçları yerelde kurar. Eksik araçlar için panel onaylı indirme sunar. FakeNet-NG arşivi v3.5 etiketindeki yerel SHA-256 ile sabitlenmiştir. `app/dyn/sandbox-bootstrap.ps1` gözlem araçlarını geçici konuğun içinde başlatır. `collector.ps1` başlangıç ve bitiş farklarını çıkarır. Bu akışta bırakılan dosyalar için yalnızca yol ve hash raporlanır.
+- `sandbox-log-reader.js` beklenen metin/JSON kayıtlarını sınırlandırır. `sandbox-report.js` gözlenip örnek süreç ağacına bağlanan olayların puanlarını ve veri sınırlarını raporlar. `node tools/test/sandbox-panel.cjs` log okuyucuyu, HTML kaçışını, puanlamayı ve zaman aşımını test eder.
+
 ## Tauri v2 ana menü kabuğu
 
 - `rust/kovan-tauri/` bağımsız Cargo projesi, mevcut `statscan-core` kütüphanesine yol bağımlılığıyla bağlanır. Yerel derleme: `cargo build --release --manifest-path rust/kovan-tauri/Cargo.toml --features custom-protocol`. Yerel çalıştırma: `cargo run --manifest-path rust/kovan-tauri/Cargo.toml --features custom-protocol`.

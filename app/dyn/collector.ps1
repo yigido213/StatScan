@@ -1,12 +1,16 @@
 # StatScan dinamik analiz toplayicisi
 # Windows Sandbox ICINDE calisir; ana sistemde asla calistirilmaz.
 # Yalnizca Windows PowerShell 5.1 ozellikleri kullanilir. Dosya bilerek yalnizca ASCII karakter icerir.
+param([scriptblock]$BeforeSample, [scriptblock]$AfterSample)
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
 $InDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Base   = Split-Path -Parent $InDir
 $OutDir = Join-Path $Base 'out'
+$Panel = $env:KOVAN_SANDBOX_PANEL -eq '1' -and $InDir -eq 'C:\KovanTools'
+$SampleDir = $InDir
+if ($Panel) { $OutDir = 'C:\KovanLogs'; $SampleDir = 'C:\KovanSample' }
 $RunDir = 'C:\ssrun'
 $Utf8   = New-Object System.Text.UTF8Encoding($false)
 $ScriptStart     = Get-Date
@@ -27,6 +31,7 @@ function Write-OutText([string]$name, [string]$text) {
 function Set-Status([string]$phase, [int]$elapsed, [int]$total) {
     try {
         $o = @{ phase = $phase; t = [int]((Get-Date) - $ScriptStart).TotalSeconds; elapsed = $elapsed; total = $total }
+        if ($Panel -and $script:PanelRootPid) { $o.rootPid = $script:PanelRootPid; $o.rootStartedAt = $script:PanelRootStartedAt }
         Write-OutText 'status.json' (ConvertTo-Json -InputObject $o -Compress)
     } catch { }
 }
@@ -57,8 +62,8 @@ $Cfg = $null
 try { $Cfg = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $InDir 'run.json') | ConvertFrom-Json } catch { }
 if (-not $Cfg) {
     try { Write-OutText 'result.json' (ConvertTo-Json -InputObject @{ schema = 1; fatal = 'run.json okunamadi' } -Compress); Write-OutText 'done.flag' 'ok' } catch { }
-    shutdown.exe /s /t 3 /f
-    exit 1
+    if (-not $Panel) { shutdown.exe /s /t 3 /f; exit 1 }
+    return
 }
 
 $Plan = [int]$Cfg.durationSec
@@ -107,7 +112,7 @@ try {
 
     # --- Calistirma klasorune ornegi kopyala ---
     New-Item -ItemType Directory -Force -Path $RunDir | Out-Null
-    Copy-Item -LiteralPath (Join-Path $InDir 'sample.dat') -Destination $SamplePath -Force
+    Copy-Item -LiteralPath (Join-Path $SampleDir 'sample.dat') -Destination $SamplePath -Force
     $sha0 = Get-Sha256Stream $SamplePath
     Start-Sleep -Milliseconds 1500
     $existsBefore = Test-Path -LiteralPath $SamplePath
@@ -335,8 +340,14 @@ try {
             $sp = @{ FilePath = $prog; WorkingDirectory = $RunDir; PassThru = $true; ErrorAction = 'Stop' }
             if ($argList.Count -gt 0) { $sp['ArgumentList'] = $launchedArgs }
             Set-Status 'launch' 0 $Plan
+            if ($Panel -and $BeforeSample) { & $BeforeSample }
             $LaunchAt = Get-Date
             $rootProc = Start-Process @sp
+            if ($Panel) {
+                $script:PanelRootPid = $rootProc.Id
+                $script:PanelRootStartedAt = $LaunchAt.ToUniversalTime().ToString('o')
+                Set-Status 'running' 0 $Plan
+            }
         } catch { $launchErr = 'Baslatilamadi: ' + $_.Exception.Message; Add-Err 'launch' $_ }
     }
 
@@ -424,6 +435,7 @@ try {
         try { $rootProc.Refresh(); $aliveEnd = (-not $rootProc.HasExited); if ($aliveEnd) { $cpuSec = [math]::Round($rootProc.TotalProcessorTime.TotalSeconds, 2) } else { if (-not $rootExited) { $rootExited = $true; try { $exitCode = $rootProc.ExitCode } catch { } } } } catch { }
     }
 
+    if ($Panel -and $AfterSample) { & $AfterSample }
     Set-Status 'collect' $elapsed $Plan
     foreach ($s in @($Cfg.postSteps)) { if ($s) { try { Invoke-Expression ([string]$s) } catch { Add-Err 'postStep' $_ } } }
 
@@ -589,10 +601,11 @@ try {
             $mz = ($head.Length -ge 2 -and $head[0] -eq 0x4D -and $head[1] -eq 0x5A)
             $zip = ($head.Length -ge 4 -and $head[0] -eq 0x50 -and $head[1] -eq 0x4B -and $head[2] -eq 3 -and $head[3] -eq 4)
             $extOk = ($p -match $execExt)
-            if (-not ($mz -or $zip -or $extOk)) { continue }
+            if (-not $Panel -and -not ($mz -or $zip -or $extOk)) { continue }
+            if ($Panel -and ($fi.Length -gt 20MB -or ($fi.Attributes -band [IO.FileAttributes]::ReparsePoint))) { continue }
             $sha = Get-Sha256Stream $p
             $row = @{ path = [string]$p; size = [int64]$fi.Length; sha256 = $sha; mz = $mz; zip = $zip; sameAsSample = ($sha -and $sha -eq $sha0); copied = $false }
-            if ($sha -and -not $row.sameAsSample -and $copied -lt $maxN -and $fi.Length -le ($maxB) -and ($copiedBytes + $fi.Length) -le ($maxB * 4)) {
+            if (-not $Panel -and $sha -and -not $row.sameAsSample -and $copied -lt $maxN -and $fi.Length -le ($maxB) -and ($copiedBytes + $fi.Length) -le ($maxB * 4)) {
                 try {
                     New-Item -ItemType Directory -Force -Path $dropDir | Out-Null
                     $dst = Join-Path $dropDir ($sha + '.bin')
@@ -648,5 +661,4 @@ try {
 }
 Set-Status 'done' 0 $Plan
 try { Write-OutText 'done.flag' 'ok' } catch { }
-Start-Sleep -Seconds 1
-& shutdown.exe /s /t 2 /f
+if (-not $Panel) { Start-Sleep -Seconds 1; & shutdown.exe /s /t 2 /f }

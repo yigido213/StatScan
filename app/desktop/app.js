@@ -298,6 +298,8 @@ function start(ctx) {
     }, 5000);
   }
   app.on('before-quit', () => { try { closeGold(); } catch (e) { /* yoksay */ } });
+  let closeSandbox = null;
+  let sandboxQuit = false;
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
@@ -323,6 +325,9 @@ function start(ctx) {
     require('./process-dump.js').register({
       ipcMain, dialog, window: () => win, pageURL: require('node:url').pathToFileURL(HTML).href
     });
+    closeSandbox = require('./malware-sandbox.js').register({
+      ipcMain, dialog, window: () => win, pageURL: require('node:url').pathToFileURL(HTML).href
+    });
     try { startOverlay(); } catch (e) { /* bindirme acilmadi: ozellik devre disi */ }
     try { startGold(); } catch (e) { /* altin bindirmesi acilmadi: ozellik devre disi */ }
     try { host.access && host.access.start(); } catch (e) { /* engelli liste denetimi acilmadi: engel uygulanmaz */ }
@@ -332,7 +337,15 @@ function start(ctx) {
     const cfg = appConfig(); if (cfg.repo) { if (cfg.auto) setTimeout(() => checkRepo(false), 10000); } else if (cfg.feedUrl && cfg.auto) setTimeout(() => checkFeed(false), 10000);
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
-  app.on('before-quit', () => { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } });
+  app.on('before-quit', event => {
+    try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ }
+    if (sandboxQuit) return;
+    const pending = closeSandbox?.();
+    if (pending) {
+      event.preventDefault(); sandboxQuit = true;
+      pending.catch(() => {}).finally(() => app.quit());
+    }
+  });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }
 module.exports = { start };

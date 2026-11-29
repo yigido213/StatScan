@@ -1,0 +1,79 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+internal static class SandboxLoopbackFixture
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DeviceInfo
+    {
+        public int Size;
+        public Guid ClassGuid;
+        public uint Instance;
+        public IntPtr Reserved;
+    }
+
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern IntPtr SetupDiCreateDeviceInfoList(ref Guid deviceClass, IntPtr parent);
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetupDiCreateDeviceInfo(IntPtr handle, string name, ref Guid deviceClass,
+        string description, IntPtr parent, uint flags, ref DeviceInfo device);
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetupDiSetDeviceRegistryProperty(IntPtr handle, ref DeviceInfo device,
+        uint property, byte[] value, int size);
+
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiCallClassInstaller(uint function, IntPtr handle, ref DeviceInfo device);
+
+    [DllImport("setupapi.dll")]
+    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr handle);
+
+    [DllImport("newdev.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool UpdateDriverForPlugAndPlayDevices(IntPtr parent, string hardwareId,
+        string inf, uint flags, out bool rebootRequired);
+
+    private static void Check(bool ok, string action)
+    {
+        if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error(), action);
+    }
+
+    private static int Main()
+    {
+        if (!Environment.UserName.Equals("WDAGUtilityAccount", StringComparison.OrdinalIgnoreCase) ||
+            !Directory.Exists(@"C:\KovanTools") || !Directory.Exists(@"C:\KovanLogs"))
+        {
+            Console.WriteLine("Refused to run outside the Windows Sandbox fixture.");
+            return 2;
+        }
+
+        var deviceClass = new Guid("4d36e972-e325-11ce-bfc1-08002be10318");
+        var set = SetupDiCreateDeviceInfoList(ref deviceClass, IntPtr.Zero);
+        try
+        {
+            Check(set != new IntPtr(-1), "Create device info list");
+            var device = new DeviceInfo { Size = Marshal.SizeOf(typeof(DeviceInfo)) };
+            Check(SetupDiCreateDeviceInfo(set, "Net", ref deviceClass, null, IntPtr.Zero, 1, ref device), "Create root network device");
+            var hardwareId = Encoding.Unicode.GetBytes("*MSLOOP\0\0");
+            Check(SetupDiSetDeviceRegistryProperty(set, ref device, 1, hardwareId, hardwareId.Length), "Set hardware ID");
+            Check(SetupDiCallClassInstaller(0x19, set, ref device), "Register root network device");
+            var inf = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"INF\netloop.inf");
+            bool restart;
+            Check(UpdateDriverForPlugAndPlayDevices(IntPtr.Zero, "*MSLOOP", inf, 4, out restart), "Install Microsoft inbox loopback driver");
+            Console.WriteLine("KM-TEST installed in guest; restartRequired={0}", restart);
+            return restart ? 3 : 0;
+        }
+        catch (Win32Exception error)
+        {
+            Console.WriteLine("KM-TEST install failed at {0}; code {1}", error.Message, error.NativeErrorCode);
+            return 1;
+        }
+        finally
+        {
+            if (set != new IntPtr(-1)) SetupDiDestroyDeviceInfoList(set);
+        }
+    }
+}
