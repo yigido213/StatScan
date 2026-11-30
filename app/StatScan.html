@@ -1162,51 +1162,37 @@ html:not([data-fx="off"]).kfade, html:not([data-fx="off"]) .kfade *, html:not([d
 #blocked { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg) 92%, var(--shadow)); }
 .bk-card { max-width: 520px; display: grid; gap: 12px; padding: 28px; border: 1px solid var(--s3); border-radius: 20px; background: var(--surface); box-shadow: 0 30px 80px -20px color-mix(in srgb, var(--shadow) 70%, transparent); } .bk-card h1 { margin: 0; font-size: 24px; } .bk-card p { margin: 0; color: var(--muted); line-height: 1.5; } .bk-notice { color: var(--ink) !important; font-weight: 600; } .bk-idrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .bk-act { display: flex; flex-wrap: wrap; gap: 8px; } .bk-small { font-size: 12.5px; }
 @media (max-width: 899px) { .nt { grid-template-columns: 1fr; } .nt-list { max-height: 30vh; } .nt-toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } .ad-list li { grid-template-columns: 1fr auto; } }
-/* ---- Uygulama Akisi: sag kenarda yukaridan asagi akan, dongusel uygulama sutunu (kovanFlow) ---- */
-.flow { position: fixed; top: 0; right: 0; bottom: 0; width: 96px; z-index: 20; display: none; flex-direction: column; align-items: center; padding: 10px 0 12px; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 90%, var(--bg)); }
-@media (min-width: 1100px) { .app.has-flow { padding-right: 96px; } .app.has-flow .flow { display: flex; } }
-.flow::after { content: ''; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; pointer-events: none; opacity: .55; background: linear-gradient(to bottom, transparent 0, var(--accent) 50%, transparent 100%) 0 0 / 100% 240px repeat-y; animation: flow-stream 11s ease-in-out infinite alternate; }
-@keyframes flow-stream { from { opacity: .23; } to { opacity: .55; } }
-.flow-lane { position: relative; flex: 1; width: 100%; min-height: 0; overflow: hidden; overflow: clip; -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--shadow) 14%, var(--shadow) 86%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, var(--shadow) 14%, var(--shadow) 86%, transparent 100%); }
-.flow-lane::before { content: ''; position: absolute; inset: 18% -30% 18% -30%; pointer-events: none; background: radial-gradient(closest-side, var(--glow), transparent); opacity: .9; }
-.flow-item { position: absolute; left: 50%; top: 0; width: 80px; margin-left: -40px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; display: grid; justify-items: center; gap: 6px; font: 600 10.5px/1.2 var(--f-body); will-change: transform, opacity; -webkit-tap-highlight-color: transparent; }
-.flow-item:focus-visible { outline: none; }
-.flow-tile { position: relative; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; overflow: hidden; background: var(--surface2); border: 1px solid var(--line); box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--shadow) 75%, transparent), inset 0 1px 0 color-mix(in srgb, var(--paper) 7%, transparent); transition: transform .3s var(--spring), box-shadow .3s var(--ease), border-color .25s; }
-.flow-tile img { width: 34px; height: 34px; object-fit: contain; -webkit-user-drag: none; user-select: none; }
-.flow-tile .fl { font: 800 21px/1 var(--f-body); color: var(--paper); text-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 35%, transparent); }
-.flow-tile.hue { border-color: transparent; }
-.flow-item .nm { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); transition: color .2s; }
-.flow-item:hover .flow-tile, .flow-item:focus-visible .flow-tile { transform: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 28px -6px var(--accent), 0 14px 26px -14px color-mix(in srgb, var(--shadow) 80%, transparent); }
-.flow-item:hover .nm, .flow-item:focus-visible .nm { color: var(--ink); }
-.flow-item:focus-visible .flow-tile { outline: 2px solid var(--accent); outline-offset: 3px; }
-.flow-item::after { content: ''; position: absolute; top: 0; left: 14px; width: 52px; height: 52px; border-radius: 16px; border: 2px solid var(--accent); opacity: 0; pointer-events: none; }
-.flow-item.go .flow-tile { animation: flow-pop .6s var(--spring); }
-.flow-item.go::after { animation: flow-ring .75s var(--ease); }
-.flow-item.err .flow-tile { border-color: var(--s3); animation: flow-shake .45s; }
-.flow-item.err .nm { color: var(--s3); }
-.flow-item.miss .flow-tile { filter: grayscale(1); opacity: .5; }
-.flow.enter .flow-tile { animation: flow-in .7s var(--spring) backwards; animation-delay: calc(var(--k, 0) * 55ms); }
-@keyframes flow-pop { 0% { transform: scale(1); } 35% { transform: scale(1.26); } 100% { transform: scale(1.13); } }
-@keyframes flow-ring { 0% { opacity: .75; transform: scale(.7); } 100% { opacity: 0; transform: scale(2.2); } }
-@keyframes flow-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
-@keyframes flow-in { from { opacity: 0; transform: translateY(-14px) scale(.55) rotate(-10deg); } }
-.flow-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 0 6px; text-align: center; color: var(--muted); font: 500 11px/1.35 var(--f-body); }
-.flow-empty button { width: 52px; height: 52px; border-radius: 16px; border: 1.5px dashed var(--line); background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; animation: flow-breathe 3.2s ease-in-out infinite; }
-.flow-empty button:hover, .flow-empty button:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
-.flow-empty svg, .flow-manage svg { width: 22px; height: 22px; }
-@keyframes flow-breathe { 0%, 100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.07); opacity: 1; } }
-.flow-manage { flex: none; width: 38px; height: 38px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: color .2s, border-color .2s, transform .3s var(--spring); }
-.flow-manage:hover, .flow-manage:focus-visible { color: var(--accent); border-color: var(--accent); transform: none; outline: none; }
-.flow-discord { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-top: 8px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); color: var(--ink); text-decoration: none; font: 600 12px var(--f-body); }
-.flow-discord svg { width: 17px; height: 17px; flex: none; color: var(--accent); }
-.flow-discord:hover, .flow-discord:focus-visible { border-color: var(--accent); }
-.flow-discord:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* hareket kapali: akis yerine sabit, kaydirilabilir liste */
-.flow.still .flow-lane { overflow-y: auto; overflow-x: hidden; -webkit-mask-image: none; mask-image: none; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px 0; scrollbar-width: none; }
-.flow.still .flow-lane::before { display: none; }
-.flow.still .flow-item { position: relative; left: auto; top: auto; margin: 0; transform: none !important; opacity: 1 !important; flex: none; }
-html[data-fx="off"] .flow *, html[data-fx="off"] .flow *::after, html[data-fx="off"] .flow::after { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .flow *, .flow *::after, .flow::after { animation: none !important; transition: none !important; } }
+
+/* Assistant panel */
+.assist-toggle, .assist-pane { position: fixed; z-index: 24; }
+.assist-toggle { top: 64px; right: 0; display: grid; place-items: center; width: 38px; height: 42px; padding: 0; border: 1px solid var(--line); border-right: 0; border-radius: 12px 0 0 12px; background: var(--surface2); color: var(--accent); cursor: pointer; }
+.assist-toggle svg { width: 20px; height: 20px; }
+.assist-toggle[aria-expanded="true"] { right: var(--assist-width); }
+.assist-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.assist-toggle:hover { border-color: var(--accent); }
+.assist-pane { inset: 0 0 0 auto; display: flex; flex-direction: column; width: var(--assist-width); color: var(--ink); background: var(--surface); border-left: 1px solid var(--line); }
+.assist-pane[hidden] { display: none; }
+.assist-header { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
+.assist-header h2 { margin: 0; font-size: 15px; }
+.assist-model { color: var(--muted); font-size: 12px; }
+.assist-grip { position: absolute; inset: 0 auto 0 -5px; width: 10px; cursor: ew-resize; touch-action: none; }
+.assist-grip:hover, .assist-grip:focus-visible, .app.assist-resizing .assist-grip { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.app.assist-resizing { user-select: none; cursor: ew-resize; }
+.assist-messages { flex: 1 1 auto; overflow: auto; min-height: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+.assist-message { margin: 0; padding: 10px 12px; align-self: flex-start; max-width: 100%; background: var(--surface2); border-radius: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.assist-message[data-role="user"] { align-self: flex-end; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.assist-form { display: grid; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+.assist-form textarea { width: 100%; min-height: 64px; max-height: 150px; resize: vertical; padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); color: var(--ink); font: inherit; user-select: text; }
+.assist-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.assist-actions label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.assist-actions input { accent-color: var(--accent); }
+.assist-status { margin: 0; color: var(--muted); font-size: 12px; }
+.assist-status:empty { display: none; }
+.assist-toggle:focus-visible, .assist-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (min-width: 1000px) { .app.assist-open { padding-right: var(--assist-width); } }
+@media (min-width: 1100px) { .app.assist-open :is(.upd-bar, .upd-pop, .upd-notice) { right: calc(var(--assist-width) + 14px); } }
+.flow-row button.ic { width: 36px; height: 36px; }
+
 /* yonetim penceresi */
 .flow-dlg { width: min(560px, calc(100vw - 24px)); }
 .flow-dlg-body { overflow-y: auto; padding: 6px 20px 20px; display: grid; gap: 14px; }
@@ -1228,9 +1214,8 @@ html[data-fx="off"] .flow *, html[data-fx="off"] .flow *::after, html[data-fx="o
 .upd-bar:hover svg, .upd-bar[aria-expanded="true"] svg { transform: none; }
 .upd-bar .dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--honey); box-shadow: 0 0 0 3px color-mix(in srgb, var(--honey) 30%, transparent); }
 .upd-bar.has-up .dot { display: block; }
-@media (min-width: 1100px) { .app .upd-bar { display: inline-flex; } .app.has-flow .upd-bar { right: 110px; } }
+@media (min-width: 1100px) { .app .upd-bar { display: inline-flex; } }
 .upd-pop { position: fixed; top: 52px; right: 14px; z-index: 30; width: min(368px, calc(100vw - 24px)); max-height: calc(100vh - 70px); display: none; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 30px 70px -24px color-mix(in srgb, var(--shadow) 75%, transparent); overflow: hidden; }
-.app.has-flow .upd-pop { right: 110px; }
 .upd-pop.on { display: flex; animation: upd-in .28s var(--spring) both; }
 @keyframes upd-in { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
 .upd-hd { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; } .upd-hd h2 { margin: 0; flex: 1; font: 650 14px var(--f-body); }
@@ -1253,8 +1238,6 @@ html[data-fx="off"] .flow *, html[data-fx="off"] .flow *::after, html[data-fx="o
 .upd-interval { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px 2px; color: var(--muted); font: 500 12.5px var(--f-body); }
 .upd-interval select { padding: 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface2); color: var(--ink); font: inherit; }
 .upd-notice { position: fixed; right: 14px; bottom: 18px; z-index: 31; width: min(340px, calc(100vw - 28px)); padding: 0 0 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 15px 45px -12px var(--shadow); }
-.app.has-flow .upd-notice { right: 110px; }
-@media (max-width: 1099px) { .app.has-flow .upd-notice, .app.has-flow .upd-pop { right: 14px; } }
 .upd-notice[hidden] { display: none; }
 .upd-announcement { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .upd-notice-list { margin: 0 10px; padding: 0; list-style: none; max-height: min(45vh, 280px); overflow-y: auto; }
@@ -8253,6 +8236,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Rakip dayanıklı; suikastçıya karşı güçlü": "Opponent is durable; strong against assassins",
       "Rakibin büyü hasarı dayanıklı seçimlere karşı iyi": "Opponent’s magic damage is good against durable picks",
       "Tüm şampiyonlar (rol filtresi yok)": "All champions (no role filter)",
+      "Kovan Asistanı": "Kovan Assistant",
+      "Düşünme modu": "Thinking mode",
+      "Asistanı aç": "Open assistant",
+      "Asistanı kapat": "Close assistant",
+      "Asistan paneli genişliği": "Assistant panel width",
+      "Sohbet": "Chat",
+      "Mesaj yaz…": "Write a message…",
+      "Gönder": "Send",
+      "Sohbeti kullanmak için Kovan masaüstü uygulamasını güncelle.": "Update the Kovan desktop app to use chat.",
+      "Ollama’ya bağlanılamadı. Ollama’yı başlatıp tekrar dene.": "Could not reach Ollama. Start Ollama and try again.",
+      "Ollama modeli eksik. Çalıştır: ollama pull qwen3.5:9b-q4_K_M": "Ollama model missing. Run: ollama pull qwen3.5:9b-q4_K_M",
+      "Asistan şu anda başka bir yanıt hazırlıyor.": "The assistant is preparing another reply.",
+      "Yanıt hazırlanıyor…": "Preparing reply…",
+      "Yanıt alınamadı. Tekrar dene.": "Could not get a reply. Try again.",
       'Uygulama Akışı': 'App Flow',
       "Bu özellik için Kovan’ı tamamen kapatıp yeniden aç (güncelleme yeni kuruldu).": "Fully close and reopen Kovan for this feature (the update was just installed).",
       "Uygulamalar aranıyor…": "Searching for apps…",
@@ -8515,7 +8512,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.32';
+  const KOVAN_VER = 'beta 0.1.33';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10928,106 +10925,186 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
      Yalniz masaustu uygulamasinda ve >=1100 px genislikte gorunur. Uygulama yolu/adresi bu dosyada tutulmaz: host kimlik + ad + ikon verir, acmayi kimlikle yapar.
      Hareket: rAF ile tek dongu; her oge (L = dongu uzunlugu) boyunca kayar, alttan cikan ustten girer. Uzerine gelince/odaklaninca yavasca durur (tiklamak kolay olsun).
      "Arayuz animasyonlari" kapaliysa veya sistem "hareketi azalt" aciksa akis yerine sabit liste gosterilir. */
+  (function kovanAssistant() {
+    const host = window.statscanHost;
+    if (!host?.desktop) return;
+    const app = $('#app');
+    const title = 'Kovan Asistanı';
+    const labels = ['Asistanı aç', 'Asistanı kapat'];
+    const toggle = h('button', { type: 'button', class: 'assist-toggle', 'aria-controls': 'kv-assist', 'aria-expanded': 'false' });
+    toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+    const grip = h('div', { class: 'assist-grip', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': KT('Asistan paneli genişliği'), 'aria-controls': 'kv-assist' });
+    const messages = h('div', { class: 'assist-messages', role: 'log', 'aria-label': KT('Sohbet') });
+    const input = h('textarea', { rows: '2', maxlength: '4000', placeholder: KT('Mesaj yaz…'), 'aria-label': KT('Mesaj yaz…') });
+    const send = h('button', { type: 'submit', class: 'cv-btn' }, KT('Gönder'));
+    const status = h('p', { class: 'assist-status', role: 'status' });
+    const think = h('input', { type: 'checkbox' });
+    const actions = h('div', { class: 'assist-actions' }, h('label', {}, think, KT('Düşünme modu')), send);
+    const form = h('form', { class: 'assist-form' }, status, input, actions);
+    const pane = h('aside', { id: 'kv-assist', class: 'assist-pane', 'aria-labelledby': 'kv-assist-title', hidden: true },
+      grip, h('header', { class: 'assist-header' }, h('h2', { id: 'kv-assist-title' }, KT(title)),
+        h('span', { class: 'assist-model' }, 'Qwen3.5 · 9B Q4_K_M')), messages, form);
+    app.append(toggle, pane);
+    const storageKey = 'kovan.assist.width';
+    let preferred = 420;
+    try { preferred = Number(localStorage.getItem(storageKey)) || preferred; } catch (_) { /* session only */ }
+    let width, drag = null, current = null;
+    const history = [];
+    function size(value, remember = false) {
+      const narrow = innerWidth < 1000;
+      const max = Math.max(0, Math.min(narrow ? innerWidth - 42 : innerWidth - 420, 960));
+      const min = Math.min(280, max);
+      width = Math.round(Math.max(min, Math.min(value, max)));
+      app.style.setProperty('--assist-width', width + 'px');
+      grip.setAttribute('aria-valuemin', min);
+      grip.setAttribute('aria-valuemax', max);
+      grip.setAttribute('aria-valuenow', width);
+      if (remember) {
+        preferred = width;
+        try { localStorage.setItem(storageKey, width); } catch (_) { /* session only */ }
+      }
+    }
+    function setOpen(open) {
+      if (!open && drag) endDrag(drag.id);
+      pane.hidden = !open;
+      app.classList.toggle('assist-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      const label = KT(labels[Number(open)]);
+      toggle.setAttribute('aria-label', label);
+      toggle.title = label;
+    }
+    size(preferred);
+    setOpen(false);
+    toggle.addEventListener('click', () => {
+      setOpen(pane.hidden);
+      if (!pane.hidden) input.focus({ preventScroll: true });
+    });
+    pane.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.stopPropagation();
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    window.addEventListener('resize', () => size(preferred));
+    grip.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || drag) return;
+      drag = { id: event.pointerId, x: event.clientX, width };
+      grip.setPointerCapture(drag.id);
+      app.classList.add('assist-resizing');
+      event.preventDefault();
+    });
+    grip.addEventListener('pointermove', (event) => {
+      if (drag?.id === event.pointerId) size(drag.width + drag.x - event.clientX);
+    });
+    function endDrag(id) {
+      if (drag?.id !== id) return;
+      drag = null;
+      app.classList.remove('assist-resizing');
+      if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+      size(width, true);
+    }
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      grip.addEventListener(name, (event) => endDrag(event.pointerId));
+    }
+    grip.addEventListener('keydown', (event) => {
+      const sizes = { ArrowLeft: width + 24, ArrowRight: width - 24, Home: 0, End: Infinity };
+      if (!Object.hasOwn(sizes, event.key)) return;
+      event.preventDefault();
+      size(sizes[event.key], true);
+    });
+    function append(role, text) {
+      const entry = h('p', { class: 'assist-message', 'data-role': role }, text);
+      messages.append(entry);
+      messages.scrollTop = messages.scrollHeight;
+      return entry;
+    }
+    function unavailable() {
+      status.textContent = KT('Sohbeti kullanmak için Kovan masaüstü uygulamasını güncelle.');
+      input.disabled = send.disabled = think.disabled = true;
+    }
+    if (!host.assistChat || !host.onAssistText) { unavailable(); return; }
+    host.onAssistText((delta) => {
+      if (!current || typeof delta !== 'string') return;
+      const follow = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40;
+      current.entry.hidden = false;
+      current.entry.textContent += delta;
+      if (follow) messages.scrollTop = messages.scrollHeight;
+    });
+    const errors = {
+      offline: 'Ollama’ya bağlanılamadı. Ollama’yı başlatıp tekrar dene.',
+      model: 'Ollama modeli eksik. Çalıştır: ollama pull qwen3.5:9b-q4_K_M',
+      blocked: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.',
+      busy: 'Asistan şu anda başka bir yanıt hazırlıyor.'
+    };
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const content = input.value.trim();
+      if (!content || current) return;
+      const user = append('user', content);
+      current = { entry: append('assistant', '') };
+      current.entry.hidden = true;
+      input.value = '';
+      send.disabled = true;
+      status.textContent = KT('Yanıt hazırlanıyor…');
+      try {
+        const turn = { role: 'user', content };
+        const result = await host.assistChat([...history.slice(-8), turn], think.checked);
+        if (result?.ok && typeof result.answer === 'string') {
+          current.entry.hidden = false;
+          current.entry.textContent = result.answer;
+        }
+        if (!result?.ok || !current.entry.textContent) {
+          status.textContent = KT(errors[result?.error] || 'Yanıt alınamadı. Tekrar dene.');
+          if (!current.entry.textContent) {
+            user.remove();
+            current.entry.remove();
+            if (!input.value) input.value = content;
+          }
+          return;
+        }
+        history.push(turn, { role: 'assistant', content: current.entry.textContent.slice(0, 4000) });
+        if (history.length > 8) history.splice(0, history.length - 8);
+        status.textContent = '';
+      } catch (_) {
+        current.entry.remove();
+        user.remove();
+        if (!input.value) input.value = content;
+        status.textContent = KT('Yanıt alınamadı. Tekrar dene.');
+      } finally {
+        current = null;
+        send.disabled = false;
+      }
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+  })();
+
   (function kovanFlow() {
     const Hh = window.statscanHost; const supported = !!(Hh && Hh.desktop && typeof Hh.flowList === 'function');
-    const FS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* depolama yok: yalnizca bu oturum */ } } };
-    let hiddenMem = false; const listeners = [];
-    const api = { supported, visible: () => supported && !(FS.get('kovan.flow') === '0' || hiddenMem), setVisible: () => {}, openManage: () => {}, onChange: (fn) => listeners.push(fn) };
+    const api = { supported, openManage: () => {} };
     window.KovanFlow = api;
     if (!supported) return;
-    const STEP = 96, SPEED = 16, MAXAPPS_FALLBACK = 24; const appEl = $('#app');
-    const mod = (a, n) => ((a % n) + n) % n;
-    const svgI = (d) => { const w = document.createElement('span'); w.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; return w.firstChild; };
-    const ICO = { sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', plus: '<path d="M12 5v14M5 12h14"/>' };
     const hueOf = (s) => { let x = 7; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
     const letterBg = (name) => 'linear-gradient(' + hueOf(name) + 'deg, var(--bronze), var(--umber))';
     const call = async (fn, ...a) => { try { return await Hh[fn](...a); } catch (e) { return { error: 'flow', message: String((e && e.message) || e) }; } };
     const hostMsg = (m) => { m = String(m || ''); const mm = /^En fazla (\d+) uygulama eklenebilir\.$/.exec(m); return mm ? KT('En fazla {0} uygulama eklenebilir.', mm[1]) : KT(m); };
-    const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.getAttribute('data-fx') === 'off';
-
-    let apps = [], maxApps = MAXAPPS_FALLBACK, slots = [], L = 0, gap = 0, laneH = 0, offset = 0, vel = 0, goal = null, raf = 0, last = 0, hov = false, foc = false, dlgOpen = false, enterT = 0, rz = 0;
-    const rail = h('aside', { class: 'flow', id: 'kv-flow', 'aria-label': KT('Uygulama Akışı') });
-    const lane = h('div', { class: 'flow-lane', id: 'kv-flow-lane' });
-    const manageBtn = h('button', { type: 'button', class: 'flow-manage', id: 'kv-flow-manage', 'aria-label': KT('Uygulamaları düzenle'), title: KT('Uygulamaları düzenle'), 'aria-haspopup': 'dialog' }, svgI(ICO.sliders));
-    const discord = h('a', { id: 'kv-flow-discord', class: 'flow-discord',
-      href: 'https://discord.gg/gZEU6B8PG6', target: '_blank', rel: 'noopener noreferrer'
-    }, svgI('<path fill="currentColor" stroke="none" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>'), 'Discord');
-    rail.append(lane, manageBtn, discord); appEl.append(rail);
-
-    function tileOf(a, cls) {
-      const t = h('span', { class: cls || 'flow-tile' });
-      if (a.icon) t.append(h('img', { src: a.icon, alt: '', draggable: 'false' }));
-      else { if (!cls) t.classList.add('hue'); t.style.background = letterBg(a.name); t.append(h('span', { class: 'fl' }, [...a.name][0].toLocaleUpperCase('tr'))); }
-      return t;
+    let apps = [];
+    function apply(result) {
+      if (!result || result.error) { say(hostMsg(result?.message || 'İşlem başarısız.'), true); return false; }
+      if (result.canceled) return false;
+      apps = Array.isArray(result.apps) ? result.apps : [];
+      if (dlg?.open) { renderRows(); markSugg(); }
+      return true;
     }
-    function mkItem(a, k, clone) {
-      const nm = h('span', { class: 'nm' }, a.name);
-      const b = h('button', { type: 'button', class: 'flow-item' + (a.missing ? ' miss' : ''), 'data-id': a.id, title: a.name + (a.missing ? ' — ' + KT('Bulunamadı') : ''), 'aria-label': KT('{0} uygulamasını aç', a.name) }, tileOf(a), nm);
-      if (clone) { b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1; }
-      b.style.setProperty('--k', String(k)); b.addEventListener('click', () => launch(a, b, nm)); return b;
+    async function refresh() {
+      const result = await call('flowList');
+      if (result && !result.error) apply(result);
     }
-    function emptyEl() {
-      const b = h('button', { type: 'button', 'aria-label': KT('Uygulama ekle'), title: KT('Uygulama ekle') }, svgI(ICO.plus)); b.addEventListener('click', () => api.openManage());
-      return h('div', { class: 'flow-empty' }, b, h('span', {}, KT('Uygulama ekle')));
-    }
-    const holdOn = () => hov || foc || dlgOpen;
-
-    function paint() {
-      for (let k = 0; k < slots.length; k++) {
-        const y = mod(k * gap + offset, L) - STEP; const c = (y + 36) / laneH; const cc = c < 0 ? 0 : c > 1 ? 1 : c; const bell = Math.sin(Math.PI * cc);
-        const s = 0.72 + 0.28 * Math.pow(bell, 0.7); const o = Math.min(1, 0.25 + bell * 1.1); const sway = Math.sin(c * 6.2 + k * 1.7) * 3; const el = slots[k];
-        el.style.transform = 'translate3d(' + sway.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) scale(' + s.toFixed(3) + ')'; el.style.opacity = o.toFixed(3); el.style.pointerEvents = bell < 0.18 ? 'none' : '';
-      }
-    }
-    function frame(ts) {
-      raf = 0; if (!slots.length || document.hidden || !document.hasFocus()) { last = 0; return; }
-      const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016; last = ts;
-      const target = holdOn() || goal !== null ? 0 : SPEED; vel += (target - vel) * Math.min(1, dt * 5);
-      offset = mod(offset + vel * dt, L);
-      if (goal !== null) { const d = mod(goal - offset + L / 2, L) - L / 2; offset = mod(offset + d * Math.min(1, dt * 9), L); if (Math.abs(d) < 0.4) goal = null; }
-      paint();
-      if (target === 0 && goal === null && Math.abs(vel) < 0.05) { vel = 0; last = 0; return; } /* durdu: bosta islemci kullanma */
-      raf = requestAnimationFrame(frame);
-    }
-    const start = () => { if (!raf && slots.length && !document.hidden && document.hasFocus()) { last = 0; raf = requestAnimationFrame(frame); } };
-
-    window.addEventListener('focus', start);
-    function render(enter) {
-      lane.replaceChildren(); slots = []; const still = isStill(); rail.classList.toggle('still', still); laneH = lane.clientHeight;
-      if (!apps.length) { lane.append(emptyEl()); return; }
-      if (enter) { rail.classList.add('enter'); clearTimeout(enterT); enterT = setTimeout(() => rail.classList.remove('enter'), 1800); }
-      if (still) { apps.forEach((a, i) => lane.append(mkItem(a, i, false))); return; }
-      if (!laneH) return; /* gizli (dar pencere / kapali): ResizeObserver gorununce tekrar cagirir */
-      const need = laneH + STEP; const reps = Math.min(4, Math.max(1, Math.ceil(need / (apps.length * STEP)))); const total = apps.length * reps; L = Math.max(total * STEP, need); gap = L / total;
-      for (let r = 0; r < reps; r++) apps.forEach((a, i) => { const el = mkItem(a, r * apps.length + i, r > 0); lane.append(el); slots.push(el); });
-      paint(); start();
-    }
-    function apply(r) {
-      if (!r || r.error) { say(hostMsg((r && r.message) || 'İşlem başarısız.'), true); return false; }
-      if (r.canceled) return false;
-      const before = apps.map((a) => a.id).sort().join(); apps = Array.isArray(r.apps) ? r.apps : []; maxApps = r.max || MAXAPPS_FALLBACK;
-      render(before !== apps.map((a) => a.id).sort().join()); if (dlg && dlg.open) { renderRows(); markSugg(); } return true;
-    }
-    const refresh = async () => { const r = await call('flowList'); if (r && !r.error) apply(r); };
-
-    async function launch(a, el, nm) {
-      if (el.classList.contains('go')) return; el.classList.remove('err'); void el.offsetWidth; el.classList.add('go'); const old = nm.textContent; nm.textContent = KT('Açılıyor…');
-      const r = await call('flowOpen', a.id); const bad = !!(r && r.error);
-      if (bad) { el.classList.remove('go'); void el.offsetWidth; el.classList.add('err'); nm.textContent = KT('Açılamadı'); toast(hostMsg(r.message || 'Açılamadı')); if (r.missing) refresh(); }
-      setTimeout(() => { el.classList.remove('go', 'err'); nm.textContent = old; }, bad ? 1800 : 1200);
-    }
-    lane.addEventListener('mouseenter', () => { hov = true; });
-    lane.addEventListener('mouseleave', () => { hov = false; start(); });
-    lane.addEventListener('focusin', (e) => {
-      foc = true; const el = e.target.closest && e.target.closest('.flow-item'); const k = slots.indexOf(el);
-      if (k >= 0 && el.matches(':focus-visible')) { const y = mod(k * gap + offset, L) - STEP; goal = mod(offset + (laneH / 2 - 36 - y), L); } start();
-    });
-    lane.addEventListener('focusout', (e) => { if (!lane.contains(e.relatedTarget)) { foc = false; start(); } });
-    lane.addEventListener('wheel', (e) => { if (!slots.length) return; e.preventDefault(); offset = mod(offset - e.deltaY * 0.6, L); goal = null; paint(); start(); }, { passive: false });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) last = 0; else { start(); refresh(); } });
-    new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (lane.clientHeight !== laneH || (apps.length && !slots.length && !isStill() && lane.clientHeight)) render(false); }); }).observe(lane);
-    const rm = matchMedia('(prefers-reduced-motion: reduce)'); rm.addEventListener && rm.addEventListener('change', () => render(false));
-    new MutationObserver(() => render(false)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-fx'] });
 
     /* ---- yonetim penceresi (uygulama ekle / sirala / yeniden adlandir / kaldir) ---- */
     let dlg = null, listEl = null, msgEl = null, suggBox = null, webForm = null, prevFocus = null, suggItems = [];
@@ -11036,7 +11113,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     function renderRows() {
       listEl.replaceChildren(); if (!apps.length) listEl.append(h('li', { class: 'snote' }, KT('Henüz uygulama yok. Aşağıdan ekle.')));
       apps.forEach((a, i) => {
-        const ic = h('span', { class: 'ic' }); if (a.icon && !a.missing) ic.append(h('img', { src: a.icon, alt: '' })); else { ic.style.background = letterBg(a.name); ic.append(h('span', { class: 'fl' }, [...a.name][0].toLocaleUpperCase('tr'))); }
+        const openLabel = KT('{0} uygulamasını aç', a.name);
+        const ic = h('button', { class: 'ic', type: 'button', disabled: a.missing, title: openLabel, 'aria-label': openLabel });
+        ic.addEventListener('click', async () => {
+          const result = await call('flowOpen', a.id);
+          if (result?.error) { say(hostMsg(result.message || 'Açılamadı'), true); if (result.missing) refresh(); }
+        });
+        if (a.icon && !a.missing) ic.append(h('img', { src: a.icon, alt: '' })); else { ic.style.background = letterBg(a.name); ic.append(h('span', { class: 'fl' }, [...a.name][0].toLocaleUpperCase('tr'))); }
         const inp = h('input', { type: 'text', value: a.name, maxlength: '40', 'aria-label': KT('Uygulama adı'), spellcheck: 'false', autocomplete: 'off' });
         inp.addEventListener('change', async () => { const v = inp.value.trim(); if (!v) { inp.value = a.name; return; } if (v !== a.name) apply(await call('flowRename', a.id, v)); });
         inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
@@ -11064,28 +11147,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const bFile = h('button', { type: 'button', class: 'cv-btn flow-first' }, KT('Bilgisayardan uygulama ekle…')); const bSug = h('button', { type: 'button', class: 'cv-btn' }, KT('Önerilenleri bul')); const bWeb = h('button', { type: 'button', class: 'cv-btn', 'aria-expanded': 'false' }, KT('Web adresi ekle'));
       const wName = h('input', { type: 'text', maxlength: '40', placeholder: KT('Ad (ör. Medal)'), 'aria-label': KT('Uygulama adı'), autocomplete: 'off' }); const wUrl = h('input', { type: 'url', maxlength: '300', placeholder: KT('Adres (https://…)'), 'aria-label': KT('Web adresi'), autocomplete: 'off', spellcheck: 'false' }); const wGo = h('button', { type: 'submit', class: 'cv-btn' }, KT('Ekle'));
       webForm = h('form', { class: 'flow-web' }, wName, wUrl, wGo);
-      const bHide = h('button', { type: 'button', class: 'cv-btn' }, KT('Akışı gizle'));
       dlg = h('dialog', { class: 'settings flow-dlg', id: 'flow-dlg', 'aria-labelledby': 'flow-dlg-title' }, h('div', { class: 'settings-box' }, h('header', {}, h('h2', { id: 'flow-dlg-title' }, KT('Uygulama Akışı')), close),
-        h('div', { class: 'flow-dlg-body' }, h('p', { class: 'snote' }, KT('Sağ kenarda yavaşça akan uygulamalar. Birine tıklayınca açılır; üzerine gelince akış durur.')), listEl, h('div', { class: 'flow-bar' }, bFile, bSug, bWeb), suggBox, webForm, msgEl, h('div', { class: 'flow-bar' }, bHide))));
+        h('div', { class: 'flow-dlg-body' }, listEl, h('div', { class: 'flow-bar' }, bFile, bSug, bWeb, h('a', { class: 'cv-btn', href: 'https://discord.gg/gZEU6B8PG6', target: '_blank', rel: 'noopener noreferrer' }, 'Discord')), suggBox, webForm, msgEl)));
       document.body.append(dlg);
       close.addEventListener('click', closeManage); dlg.addEventListener('click', (e) => { if (e.target === dlg) closeManage(); });
-      dlg.addEventListener('close', () => { dlgOpen = false; start(); if (prevFocus && prevFocus.isConnected && prevFocus.focus) prevFocus.focus(); });
+      dlg.addEventListener('close', () => { if (prevFocus && prevFocus.isConnected && prevFocus.focus) prevFocus.focus(); });
       bFile.addEventListener('click', async () => { say(''); if (apply(await call('flowAdd'))) say(KT('Eklendi.')); });
       bSug.addEventListener('click', showSuggestions);
       bWeb.addEventListener('click', () => { const on = !webForm.classList.contains('on'); webForm.classList.toggle('on', on); bWeb.setAttribute('aria-expanded', String(on)); if (on) wName.focus(); });
       webForm.addEventListener('submit', async (e) => { e.preventDefault(); say(''); if (apply(await call('flowAddWeb', wName.value, wUrl.value))) { wName.value = ''; wUrl.value = ''; say(KT('Eklendi.')); } });
-      bHide.addEventListener('click', () => { api.setVisible(false); closeManage(); toast(KT('Uygulama Akışı gizlendi. Ayarlar’dan tekrar açabilirsin.')); });
     }
     function openManage() {
-      build(); renderRows(); say(''); suggBox.hidden = true; webForm.classList.remove('on'); prevFocus = document.activeElement; dlgOpen = true;
+      build(); renderRows(); say(''); suggBox.hidden = true; webForm.classList.remove('on'); prevFocus = document.activeElement;
       if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', ''); const f = dlg.querySelector('.flow-first'); if (f) f.focus(); refresh();
     }
-    function closeManage() { if (!dlg) return; if (dlg.close) dlg.close(); else { dlg.removeAttribute('open'); dlgOpen = false; start(); } }
-    function applyVisible() { appEl.classList.toggle('has-flow', api.visible()); if (api.visible()) { render(false); } }
-    api.openManage = () => { if (!api.visible()) { hiddenMem = false; FS.set('kovan.flow', null); applyVisible(); listeners.forEach((f) => f()); } openManage(); };
-    api.setVisible = (on) => { hiddenMem = !on; FS.set('kovan.flow', on ? null : '0'); applyVisible(); listeners.forEach((f) => f()); };
-    manageBtn.addEventListener('click', () => api.openManage());
-    applyVisible(); refresh();
+    function closeManage() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+    api.openManage = openManage;
   })();
 
   /* ---------- Otomatik guncelleyici: akis sutununun solunda kucuk cubuk (bkz. host.js UPDMOD) ----------
@@ -11479,7 +11556,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       g1.append(sRow('collapsed', 'Kenar çubuğunu daralt', 'Yalnızca geniş ekranlarda; dar ekranda alt çubuk kullanılır.', sSwitch('collapsed', app.classList.contains('collapsed'), (c) => setCollapsed(c.checked, true))));
       g1.append(sRow('typing', 'Karşılama yazısı animasyonu', 'Kapalıyken Home başlığı doğrudan gösterilir. Sistem "hareketi azalt" ayarı her durumda önceliklidir.', sSwitch('typing', LS.get('kovan.typing') !== '0', (c) => LS.set('kovan.typing', c.checked ? null : '0'))));
       g1.append(sRow('fx', 'Arayüz animasyonları', 'Sayfa geçişleri, kart efektleri, dalga ve arka plan hareketleri. Kapalıyken arayüz sabit kalır. Sistem "hareketi azalt" ayarı her durumda önceliklidir.', sSwitch('fx', LS.get('kovan.fx') !== '0', (c) => { LS.set('kovan.fx', c.checked ? null : '0'); if (c.checked) document.documentElement.removeAttribute('data-fx'); else document.documentElement.setAttribute('data-fx', 'off'); })));
-      if (window.KovanFlow && window.KovanFlow.supported) { g1.append(sRow('flow', 'Uygulama Akışı', 'Sağ kenarda akan uygulama sütununu gösterir. Yalnızca masaüstü uygulamasında ve geniş pencerede (1100 piksel ve üstü) görünür.', sSwitch('flow', window.KovanFlow.visible(), (c) => window.KovanFlow.setVisible(c.checked)))); const flB = mk('button', { type: 'button', id: 'st-flowedit' }, 'Düzenle…'); flB.addEventListener('click', () => { closeSettings(); window.KovanFlow.openManage(); }); g1.append(sRow('flowedit', 'Uygulama Akışını düzenle', 'Uygulama ekle, sırala, yeniden adlandır, kaldır.', flB)); }
+      if (window.KovanFlow && window.KovanFlow.supported) { const flB = mk('button', { type: 'button', id: 'st-flowedit' }, 'Düzenle…'); flB.addEventListener('click', () => { closeSettings(); window.KovanFlow.openManage(); }); g1.append(sRow('flowedit', 'Uygulama Akışını düzenle', 'Uygulama ekle, sırala, yeniden adlandır, kaldır.', flB)); }
       const nm = mk('input', { id: 'st-name', maxlength: '24', autocomplete: 'off', spellcheck: 'false' }); nm.value = user; const nmWrap = mk('span', { class: 'sinline' }); const nmSave = mk('button', { type: 'button' }, 'Kaydet'); const nmReset = mk('button', { type: 'button' }, 'Varsayılan'); nmWrap.append(nm, nmSave, nmReset);
       const saveName = (v) => { v = v.trim().replace(/\s+/g, ' ').slice(0, 24); if (!v) { nm.value = user; return; } applyName(v); nm.value = v; LS.set('kovan.user', v === DEFAULT_USER ? null : v); };
       nmSave.addEventListener('click', () => saveName(nm.value)); nmReset.addEventListener('click', () => saveName(DEFAULT_USER)); nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveName(nm.value); } });
@@ -11501,7 +11578,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       async function hostSet(k, c) { c.disabled = true; stNote.hidden = true; try { const r = await host.settingsSet(k, c.checked); if (r && r.error) { c.checked = !c.checked; stNote.hidden = false; stNote.textContent = r.message || 'Ayar uygulanamadı.'; } else hostFill(r); } catch (e) { c.checked = !c.checked; stNote.hidden = false; stNote.textContent = 'Ayar uygulanamadı: ' + (e && e.message ? e.message : e); } syncMin(); }
       function syncMin() { swMin.disabled = !host || !swLogin.checked; }
       function hostFill(r) { if (!r || r.error) return; swLogin.checked = !!r.openAtLogin; swMin.checked = !!r.startMinimized; swAuto.checked = !!r.autoUpdate; swLogin.disabled = !r.autostart || !r.autostart.supported; swAuto.disabled = false; chk.disabled = false; stNote.hidden = !(r.autostart && !r.autostart.supported); if (!stNote.hidden) stNote.textContent = r.autostart.reason; syncMin(); }
-      S.refresh = async () => { if (S.scalePaint) S.scalePaint(); theme.value = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; S.collapsed.checked = app.classList.contains('collapsed'); S.typing.checked = LS.get('kovan.typing') !== '0'; S.fx.checked = LS.get('kovan.fx') !== '0'; if (S.flow && window.KovanFlow) S.flow.checked = window.KovanFlow.visible(); nm.value = user; if (host) { try { hostFill(await host.settingsGet()); } catch (e) { stNote.hidden = false; stNote.textContent = 'Masaüstü ayarları okunamadı.'; } } };
+      S.refresh = async () => { if (S.scalePaint) S.scalePaint(); theme.value = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; S.collapsed.checked = app.classList.contains('collapsed'); S.typing.checked = LS.get('kovan.typing') !== '0'; S.fx.checked = LS.get('kovan.fx') !== '0'; nm.value = user; if (host) { try { hostFill(await host.settingsGet()); } catch (e) { stNote.hidden = false; stNote.textContent = 'Masaüstü ayarları okunamadı.'; } } };
     }
     function openSettings() { buildSettings(); if (!pal.hidden) palClose(false); S.refresh(); sPrev = document.activeElement; if (hasDlg) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', ''); const f = dlg.querySelector('#st-theme'); if (f) f.focus(); }
     function closeSettings() { if (hasDlg) dlg.close(); else dlg.removeAttribute('open'); if (sPrev && sPrev.focus) sPrev.focus(); }
@@ -11515,7 +11592,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const c = [{ label: KT('Home’a git'), hint: KT('Sayfa'), run: () => go('home') }];
       for (const m of MODULES) { if (m.owner && !ownerOn) continue; c.push({ label: KT('{0} aracını aç', KT(m.name)), hint: KT('Araç'), run: () => go(m.id) }); for (const a of m.actions || []) c.push({ label: KT(a.label), hint: KT('Komut'), run: a.run }); }
       c.push({ label: KT('Temayı değiştir (açık/koyu)'), hint: KT('Komut'), run: () => $('#theme').click() }, { label: KT(app.classList.contains('collapsed') ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'), hint: KT('Komut'), run: () => setCollapsed(!app.classList.contains('collapsed'), true) }, { label: KT('Kullanıcı adını değiştir'), hint: KT('Komut'), run: editName }, { label: KT('Ayarlar'), hint: 'Ctrl ,', run: openSettings });
-      if (window.KovanFlow && window.KovanFlow.supported) c.push({ label: KT('Uygulama Akışı: düzenle'), hint: KT('Komut'), run: () => window.KovanFlow.openManage() }, { label: KT(window.KovanFlow.visible() ? 'Uygulama Akışını gizle' : 'Uygulama Akışını göster'), hint: KT('Komut'), run: () => window.KovanFlow.setVisible(!window.KovanFlow.visible()) });
+      if (window.KovanFlow && window.KovanFlow.supported) c.push({ label: KT('Uygulama Akışı: düzenle'), hint: KT('Komut'), run: () => window.KovanFlow.openManage() });
       return c;
     }
     function palRender() {

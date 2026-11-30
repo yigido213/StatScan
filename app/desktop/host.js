@@ -3652,7 +3652,66 @@ function createWatcher(deps) {
 
 function createHost(deps) {
   const svc = deps.service;
+  let assistBusy = false;
+  const assistChat = async (event, messages, think = false) => {
+    if (typeof think !== 'boolean' || !Array.isArray(messages) || !messages.length || messages.length > 9 ||
+        messages.some((message, index) => message?.role !== (index % 2 ? 'assistant' : 'user') ||
+          typeof message.content !== 'string' || !message.content.trim() || message.content.length > 4000) ||
+        messages.at(-1).role !== 'user') return { error: 'request' };
+    if (assistBusy) return { error: 'busy' };
+    const frame = event.senderFrame;
+    if (!frame || frame.detached || frame.parent) return { error: 'request' };
+    assistBusy = true;
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 180000);
+    let connected = false;
+    try {
+      const response = await fetch('http://127.0.0.1:11434/api/chat', {
+        method: 'POST', redirect: 'error', signal: abort.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'qwen3.5:9b-q4_K_M', stream: true, think,
+          options: { num_ctx: 4096, num_predict: think ? 2048 : 1024 },
+          messages: messages.map(({ role, content }) => ({ role, content }))
+        })
+      });
+      connected = true;
+      if (!response.ok || !response.body) return { error: response.status === 404 ? 'model' : 'response' };
+      const decoder = new TextDecoder();
+      let pending = '', answer = '', bytes = 0;
+      const parse = (line) => {
+        if (!line.trim()) return false;
+        const part = JSON.parse(line);
+        if (part.error) throw new Error('Ollama chat failed');
+        const delta = part.message?.content;
+        if (typeof delta === 'string' && delta) {
+          answer += delta;
+          frame.send('assist:text', delta);
+        }
+        return part.done === true;
+      };
+      for await (const chunk of response.body) {
+        bytes += chunk.length;
+        if (bytes > 512 * 1024 || frame.detached) return { error: 'response' };
+        pending += decoder.decode(chunk, { stream: true });
+        let end;
+        while ((end = pending.indexOf('\n')) !== -1) {
+          const line = pending.slice(0, end);
+          pending = pending.slice(end + 1);
+          if (parse(line)) return answer.trim() ? { ok: true, answer } : { error: 'response' };
+        }
+      }
+      return parse(pending + decoder.decode()) && answer.trim() ? { ok: true, answer } : { error: 'response' };
+    } catch (_) {
+      return { error: connected || abort.signal.aborted ? 'response' : 'offline' };
+    } finally {
+      clearTimeout(timeout);
+      abort.abort();
+      assistBusy = false;
+    }
+  };
   const handlers = {
+    'assist:chat': assistChat,
     'dyn:status': async () => Object.assign({ desktop: true }, svc.status()),
     'dyn:start': async (_e, req) => {
       try {

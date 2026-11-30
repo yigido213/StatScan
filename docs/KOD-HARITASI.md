@@ -42,6 +42,11 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - **Kapatma/sıfırlama**: config `update.repo=false`; Yardım > 'Depodan yüklenen sürümü sıfırla…' (`REPOMOD.reset`).
 - Testler: `repoupd-host.cjs` (sahte GitHub; `--live`: GERÇEK GitHub, `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=...` gerekebilir), `repoupd-boot.cjs` (gerçek `app.js` açılış devri, sahte Electron). DENENMEDİ: gerçek Windows/Electron, gerçek `.ssu` → depo geçişi.
 
+## Kovan Asistanı (`kovanAssistant` + `assist:chat`)
+
+- Sağ kenardaki ok paneli açıp kapatır. Sol kenar fareyle veya ok tuşlarıyla yeniden boyutlandırılır. Genişlik `kovan.assist.width` anahtarında saklanır. Mesaj kutusu panelin altındadır. Uygulama kısayolları Ayarlar ve komut paletindeki Uygulama Akışı yöneticisindedir.
+- Masaüstü hostu `127.0.0.1:11434/api/chat` üzerinden Ollama'ya bağlanır. Model `qwen3.5:9b-q4_K_M` ve bağlam 4096 tokendir. Düşünme modu sohbetten açılır. Son dört tamamlanmış mesaj çifti pencere belleğinde tutulur.
+
 ## Uygulama Akışı (FLOWMOD + `kovanFlow`)
 
 - Sütunun altında Discord davet bağlantısı (`#kv-flow-discord`) var. Tıklanınca masaüstü uygulamasının mevcut dış bağlantı işleyicisiyle açılır.

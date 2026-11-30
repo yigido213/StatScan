@@ -5,6 +5,8 @@ const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 const gameReq = (r) => ({ preset: r && typeof r.preset === 'string' ? r.preset : undefined, resolution: r && r.resolution ? { w: Number(r.resolution.w), h: Number(r.resolution.h) } : undefined, resIdx: r && Number.isInteger(r.resIdx) ? r.resIdx : undefined });
 contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   desktop: true,
+  assistChat: (messages, think) => call('assist:chat', messages, think),
+  onAssistText: (listener) => { ipcRenderer.on('assist:text', (_event, text) => listener(text)); },
   dumpProcesses: file => call('dump:list', require('electron').webUtils.getPathForFile(file)),
   dumpSave: (token, id) => call('dump:save', token, id),
   dumpRegions: (token, id) => call('dump:regions', token, id),
