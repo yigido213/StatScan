@@ -8246,6 +8246,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Gönder": "Send",
       "Sohbeti kullanmak için Kovan masaüstü uygulamasını güncelle.": "Update the Kovan desktop app to use chat.",
       "Ollama’ya bağlanılamadı. Ollama’yı başlatıp tekrar dene.": "Could not reach Ollama. Start Ollama and try again.",
+      "Yerel model yükleniyor…": "Loading the local model…",
+      "Yerel model başlatılamadı. Tekrar dene.": "Could not start the local model. Try again.",
       "Ollama modeli eksik. Çalıştır: ollama pull qwen3.5:9b-q4_K_M": "Ollama model missing. Run: ollama pull qwen3.5:9b-q4_K_M",
       "Asistan şu anda başka bir yanıt hazırlıyor.": "The assistant is preparing another reply.",
       "Yanıt hazırlanıyor…": "Preparing reply…",
@@ -8512,7 +8514,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.33';
+  const KOVAN_VER = 'beta 0.1.34';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10977,7 +10979,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     setOpen(false);
     toggle.addEventListener('click', () => {
       setOpen(pane.hidden);
-      if (!pane.hidden) input.focus({ preventScroll: true });
+      if (!pane.hidden) {
+        input.focus({ preventScroll: true });
+        prepareModel();
+      }
     });
     pane.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !event.isComposing) {
@@ -11033,10 +11038,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     });
     const errors = {
       offline: 'Ollama’ya bağlanılamadı. Ollama’yı başlatıp tekrar dene.',
+      local: 'Yerel model başlatılamadı. Tekrar dene.',
       model: 'Ollama modeli eksik. Çalıştır: ollama pull qwen3.5:9b-q4_K_M',
       blocked: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.',
       busy: 'Asistan şu anda başka bir yanıt hazırlıyor.'
     };
+    let warming = false;
+    async function prepareModel() {
+      if (!host.assistWarm || warming || current) return;
+      warming = true;
+      const loading = KT('Yerel model yükleniyor…');
+      status.textContent = loading;
+      try {
+        const result = await host.assistWarm();
+        if (status.textContent === loading) status.textContent = result?.error ? KT(errors[result.error] || errors.local) : '';
+      } catch (_) {
+        if (status.textContent === loading) status.textContent = KT(errors.local);
+      } finally {
+        warming = false;
+      }
+    }
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const content = input.value.trim();

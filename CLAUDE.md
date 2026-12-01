@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Kovan Asistanı — Codex: bitti (beta 0.1.34). Yerel llama.cpp CUDA motoru ve panel açılışında ön yükleme. RTX 4060 Ti üzerinde gerçek modelle doğrulandı.
 - Kovan Asistanı — Codex: bitti (beta 0.1.33). Okla açılan ve kenarından boyutlandırılan sohbet paneli, yerel Qwen3.5 9B Q4_K_M, yanıt akışı ve isteğe bağlı düşünme modu. Chromium ve taklit Ollama testleri geçti. Gerçek model performansı ölçülmedi.
 - Malware Sandbox olay sınırı — Codex: bitti (HOTFIX). Oturum başına 120.000 olay. Canlı sekmeler yalnız son 240 satırı sıralar ve arka uç IPC sayfasını sıra numarasından bulur. Sınır ve örnek önceliği 120.000 satırlık sentetik kayıtla, arayüz 390 ve 1200 pikselde doğrulandı.
 - Malware Sandbox canlı görünüm — Codex: bitti (Kovan beta 0.1.32). Şüpheli hareketler alt paneli, canlı puan dökümü, geçen süre ve depolama sınırları eklendi. FakeNet güvenlik duvarı kuralları yalnız konukta uygulanır. Zararsız EXE ile DNS/HTTP/HTTPS/TCP/UDP, 61 saniyeyi geçen oturum, Durdur ve pencere kapatma sonrası tam rapor doğrulandı. Host güvenlik duvarı karşılaştırması aynı. Arayüz 390 ve 1200 pikselde test edildi. Depolama sınırı testte taklit edildi.

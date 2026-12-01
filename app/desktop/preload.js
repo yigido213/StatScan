@@ -6,6 +6,7 @@ const gameReq = (r) => ({ preset: r && typeof r.preset === 'string' ? r.preset :
 contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   desktop: true,
   assistChat: (messages, think) => call('assist:chat', messages, think),
+  assistWarm: () => call('assist:warm'),
   onAssistText: (listener) => { ipcRenderer.on('assist:text', (_event, text) => listener(text)); },
   dumpProcesses: file => call('dump:list', require('electron').webUtils.getPathForFile(file)),
   dumpSave: (token, id) => call('dump:save', token, id),

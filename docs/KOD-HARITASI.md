@@ -44,6 +44,8 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 
 ## Kovan Asistanı (`kovanAssistant` + `assist:chat`)
 
+- Windows'ta EXE'nin yanındaki `Kovan-AI` klasöründeki `llama-server.exe` (CUDA DLL'leriyle) ve `qwen3.5-9b-q4_k_m.gguf` yerel motoru etkinleştirir. Panel açılışında `assist:warm` çağrılır. Motor rastgele bir loopback portu ve süreç başına erişim anahtarı kullanır. 10 dakika boşta kalınca model belleği boşaltılır ve Kovan kapanınca süreç durdurulur. Klasör eksikse mevcut Ollama bağlantısı kullanılır. Git güncellemesi motoru veya modeli taşımaz.
+
 - Sağ kenardaki ok paneli açıp kapatır. Sol kenar fareyle veya ok tuşlarıyla yeniden boyutlandırılır. Genişlik `kovan.assist.width` anahtarında saklanır. Mesaj kutusu panelin altındadır. Uygulama kısayolları Ayarlar ve komut paletindeki Uygulama Akışı yöneticisindedir.
 - Masaüstü hostu `127.0.0.1:11434/api/chat` üzerinden Ollama'ya bağlanır. Model `qwen3.5:9b-q4_K_M` ve bağlam 4096 tokendir. Düşünme modu sohbetten açılır. Son dört tamamlanmış mesaj çifti pencere belleğinde tutulur.
 

@@ -338,6 +338,7 @@ function start(ctx) {
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
   app.on('before-quit', event => {
+    host?.closeAssistant();
     try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ }
     if (sandboxQuit) return;
     const pending = closeSandbox?.();

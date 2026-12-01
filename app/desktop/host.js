@@ -3652,6 +3652,17 @@ function createWatcher(deps) {
 
 function createHost(deps) {
   const svc = deps.service;
+  const { createAssistantRuntime, MODEL } = require('./assistant-runtime.js');
+  const assistant = deps.assistant || createAssistantRuntime();
+  const assistantFrame = (event) => {
+    const frame = event.senderFrame;
+    return frame && !frame.detached && !frame.parent ? frame : null;
+  };
+  const assistWarm = async (event) => {
+    if (!assistantFrame(event)) return { error: 'request' };
+    try { return await assistant.warm(); }
+    catch (_) { return { error: 'local' }; }
+  };
   let assistBusy = false;
   const assistChat = async (event, messages, think = false) => {
     if (typeof think !== 'boolean' || !Array.isArray(messages) || !messages.length || messages.length > 9 ||
@@ -3659,20 +3670,29 @@ function createHost(deps) {
           typeof message.content !== 'string' || !message.content.trim() || message.content.length > 4000) ||
         messages.at(-1).role !== 'user') return { error: 'request' };
     if (assistBusy) return { error: 'busy' };
-    const frame = event.senderFrame;
-    if (!frame || frame.detached || frame.parent) return { error: 'request' };
+    const frame = assistantFrame(event);
+    if (!frame) return { error: 'request' };
     assistBusy = true;
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 180000);
     let connected = false;
+    let local;
     try {
-      const response = await fetch('http://127.0.0.1:11434/api/chat', {
+      try { local = await assistant.ready(); }
+      catch (_) { return { error: 'local' }; }
+      if (frame.detached) return { error: 'request' };
+      const turns = messages.map(({ role, content }) => ({ role, content }));
+      const response = await fetch(local ? local.base + '/v1/chat/completions' : 'http://127.0.0.1:11434/api/chat', {
         method: 'POST', redirect: 'error', signal: abort.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'qwen3.5:9b-q4_K_M', stream: true, think,
+        headers: { ...local?.headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(local ? {
+          model: MODEL, stream: true, messages: turns,
+          max_tokens: think ? 2048 : 1024,
+          chat_template_kwargs: { enable_thinking: think }
+        } : {
+          model: MODEL, stream: true, think,
           options: { num_ctx: 4096, num_predict: think ? 2048 : 1024 },
-          messages: messages.map(({ role, content }) => ({ role, content }))
+          messages: turns
         })
       });
       connected = true;
@@ -3681,9 +3701,14 @@ function createHost(deps) {
       let pending = '', answer = '', bytes = 0;
       const parse = (line) => {
         if (!line.trim()) return false;
+        if (local) {
+          if (!line.startsWith('data:')) return false;
+          line = line.slice(5).trim();
+          if (line === '[DONE]') return true;
+        }
         const part = JSON.parse(line);
-        if (part.error) throw new Error('Ollama chat failed');
-        const delta = part.message?.content;
+        if (part.error) throw new Error('Assistant response failed');
+        const delta = local ? part.choices?.[0]?.delta?.content : part.message?.content;
         if (typeof delta === 'string' && delta) {
           answer += delta;
           frame.send('assist:text', delta);
@@ -3703,7 +3728,7 @@ function createHost(deps) {
       }
       return parse(pending + decoder.decode()) && answer.trim() ? { ok: true, answer } : { error: 'response' };
     } catch (_) {
-      return { error: connected || abort.signal.aborted ? 'response' : 'offline' };
+      return { error: connected || abort.signal.aborted ? 'response' : local ? 'local' : 'offline' };
     } finally {
       clearTimeout(timeout);
       abort.abort();
@@ -3712,6 +3737,7 @@ function createHost(deps) {
   };
   const handlers = {
     'assist:chat': assistChat,
+    'assist:warm': assistWarm,
     'dyn:status': async () => Object.assign({ desktop: true }, svc.status()),
     'dyn:start': async (_e, req) => {
       try {
@@ -3801,7 +3827,7 @@ function createHost(deps) {
     access = ACCESSMOD.createAccessHost(Object.assign({ downloadsDir: deps.downloadsDir, showItemInFolder: deps.showItemInFolder }, deps.access)); Object.assign(handlers, access.handlers);
     for (const [k, fn] of Object.entries(handlers)) { if (/^(access|owner|notes|settings):|^app:/.test(k)) continue; handlers[k] = async (...a) => (access.isBlocked() ? { error: 'blocked', message: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.' } : fn(...a)); }
   }
-  return { handlers, obf, access, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
+  return { handlers, obf, access, closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
 }
 
 module.exports = { createHost, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD };
