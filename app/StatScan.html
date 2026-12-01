@@ -1183,7 +1183,13 @@ html:not([data-fx="off"]).kfade, html:not([data-fx="off"]) .kfade *, html:not([d
 .assist-message[data-role="user"] { align-self: flex-end; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .assist-form { display: grid; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
 .assist-form textarea { width: 100%; min-height: 64px; max-height: 150px; resize: vertical; padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); color: var(--ink); font: inherit; user-select: text; }
-.assist-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.assist-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.assist-sources { margin: 0; padding-inline-start: 22px; font-size: 12px; overflow-wrap: anywhere; }
+.assist-sources a { color: var(--accent); }
+.assist-settings { width: min(520px, calc(100% - 36px)); max-height: 90vh; overflow: auto; padding: 20px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.assist-settings::backdrop { background: #0008; }
+.assist-settings form, .assist-settings label:has(textarea) { display: grid; gap: 8px; }
+.assist-settings textarea { width: 100%; min-height: 90px; padding: 8px; resize: vertical; color: var(--ink); background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; }
 .assist-actions label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .assist-actions input { accent-color: var(--accent); }
 .assist-status { margin: 0; color: var(--muted); font-size: 12px; }
@@ -8238,6 +8244,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Tüm şampiyonlar (rol filtresi yok)": "All champions (no role filter)",
       "Kovan Asistanı": "Kovan Assistant",
       "Düşünme modu": "Thinking mode",
+      "Asistan ayarları": "Assistant settings",
+      "Otomatik web araması": "Automatic web search",
+      "Gerektiğinde asistanın oluşturduğu sorgu Bing’e gönderilir.": "When needed, the assistant sends its generated query to Bing.",
+      "Sohbetten bellek öner": "Suggest memories from chat",
+      "Özel talimatlar": "Custom instructions",
+      "Belleği, özel talimatları ve otomatik web aramasını yönet.": "Manage memory, custom instructions, and automatic web search.",
+      "Bellek (her satıra bir tercih)": "Memory (one preference per line)",
+      "Belleğe ekle": "Add to memory",
+      "Asistan ayarları kaydedilemedi.": "Could not save assistant settings.",
+      "Web sorgusu": "Web query",
+      "Web aramasına ulaşılamadı. Tekrar dene.": "Web search is unavailable. Try again.",
+      "Web’de sonuç bulunamadı. Sorguyu değiştirip tekrar dene.": "No web results found. Try a different query.",
+      "Arama kaynakları": "Search sources",
       "Asistanı aç": "Open assistant",
       "Asistanı kapat": "Close assistant",
       "Asistan paneli genişliği": "Assistant panel width",
@@ -8514,7 +8533,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.34';
+  const KOVAN_VER = 'beta 0.1.36';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10943,10 +10962,65 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const think = h('input', { type: 'checkbox' });
     const actions = h('div', { class: 'assist-actions' }, h('label', {}, think, KT('Düşünme modu')), send);
     const form = h('form', { class: 'assist-form' }, status, input, actions);
+    const settingsButton = h('button', { type: 'button', class: 'cv-btn' }, KT('Asistan ayarları'));
     const pane = h('aside', { id: 'kv-assist', class: 'assist-pane', 'aria-labelledby': 'kv-assist-title', hidden: true },
       grip, h('header', { class: 'assist-header' }, h('h2', { id: 'kv-assist-title' }, KT(title)),
-        h('span', { class: 'assist-model' }, 'Qwen3.5 · 9B Q4_K_M')), messages, form);
+        h('span', { class: 'assist-model' }, 'Qwen3.5 · 9B Q4_K_M'), settingsButton), messages, form);
     app.append(toggle, pane);
+    if (host.assistSettings && host.assistSaveSettings) {
+      window.KovanAssistantSettings = openSettings;
+      settingsButton.addEventListener('click', () => openSettings());
+    } else settingsButton.hidden = true;
+    async function openSettings(suggestion = '') {
+      if (document.querySelector('.assist-settings')) return;
+      const dialog = h('dialog', { class: 'assist-settings', 'aria-labelledby': 'assist-settings-title' });
+      const web = h('input', { type: 'checkbox' });
+      const learn = h('input', { type: 'checkbox' });
+      const instructions = h('textarea', { maxlength: '1600', rows: '4' });
+      const memory = h('textarea', { maxlength: '2895', rows: '6' });
+      const feedback = h('p', { role: 'status' });
+      const save = h('button', { type: 'submit', class: 'cv-btn', disabled: true }, KT('Kaydet'));
+      const close = h('button', { type: 'button', class: 'cv-btn' }, KT('Kapat'));
+      const settingsForm = h('form', {},
+        h('h2', { id: 'assist-settings-title' }, KT('Asistan ayarları')),
+        h('label', {}, web, ' ', KT('Otomatik web araması')),
+        h('small', {}, KT('Gerektiğinde asistanın oluşturduğu sorgu Bing’e gönderilir.')),
+        h('label', {}, learn, ' ', KT('Sohbetten bellek öner')),
+        h('label', {}, KT('Özel talimatlar'), instructions),
+        h('label', {}, KT('Bellek (her satıra bir tercih)'), memory),
+        feedback, h('div', { class: 'assist-actions' }, close, save));
+      dialog.append(settingsForm);
+      document.body.append(dialog);
+      close.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('close', () => dialog.remove());
+      settingsForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (save.disabled) return;
+        save.disabled = true;
+        try {
+          const result = await host.assistSaveSettings({
+            web: web.checked, learn: learn.checked, instructions: instructions.value,
+            memory: memory.value.split(/\r?\n/)
+          });
+          if (result?.ok) return dialog.close();
+        } catch (_) { /* show the same write error */ }
+        feedback.textContent = KT('Asistan ayarları kaydedilemedi.');
+        save.disabled = false;
+      });
+      dialog.showModal();
+      try {
+        const result = await host.assistSettings();
+        if (!result?.ok) throw new Error('settings');
+        const data = result.settings;
+        web.checked = data.web;
+        learn.checked = data.learn;
+        instructions.value = data.instructions;
+        memory.value = [...new Set([...data.memory, suggestion].filter(Boolean))].join('\n');
+        save.disabled = false;
+      } catch (_) {
+        feedback.textContent = KT('Asistan ayarları kaydedilemedi.');
+      }
+    }
     const storageKey = 'kovan.assist.width';
     let preferred = 420;
     try { preferred = Number(localStorage.getItem(storageKey)) || preferred; } catch (_) { /* session only */ }
@@ -11041,7 +11115,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       local: 'Yerel model başlatılamadı. Tekrar dene.',
       model: 'Ollama modeli eksik. Çalıştır: ollama pull qwen3.5:9b-q4_K_M',
       blocked: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.',
-      busy: 'Asistan şu anda başka bir yanıt hazırlıyor.'
+      busy: 'Asistan şu anda başka bir yanıt hazırlıyor.',
+      'web-offline': 'Web aramasına ulaşılamadı. Tekrar dene.',
+      'web-empty': 'Web’de sonuç bulunamadı. Sorguyu değiştirip tekrar dene.'
     };
     let warming = false;
     async function prepareModel() {
@@ -11084,9 +11160,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           }
           return;
         }
+        if (result.query) messages.append(h('small', {}, KT('Web sorgusu') + ' · ' + result.query));
+        if (Array.isArray(result.sources) && result.sources.length) {
+          const links = h('ol', { class: 'assist-sources', 'aria-label': KT('Arama kaynakları') });
+          for (const { title, url } of result.sources) {
+            if (typeof title === 'string' && typeof url === 'string' && /^https:\/\//i.test(url)) {
+              links.append(h('li', {}, h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, title)));
+            }
+          }
+          messages.append(links);
+          messages.scrollTop = messages.scrollHeight;
+        }
+        if (result.memorySuggestion && host.assistSaveSettings) {
+          const remember = h('button', { type: 'button', class: 'cv-btn' }, KT('Belleğe ekle'));
+          remember.addEventListener('click', () => openSettings(result.memorySuggestion));
+          messages.append(h('small', {}, result.memorySuggestion), remember);
+        }
         history.push(turn, { role: 'assistant', content: current.entry.textContent.slice(0, 4000) });
         if (history.length > 8) history.splice(0, history.length - 8);
-        status.textContent = '';
+        status.textContent = result.webError ? KT(errors[result.webError]) : '';
       } catch (_) {
         current.entry.remove();
         user.remove();
@@ -11585,6 +11677,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const lg = mk('select', { id: 'st-lang' }, '<option value="tr">Türkçe</option><option value="en">English</option>'); lg.value = KL.lang; lg.addEventListener('change', () => KL.set(lg.value));
       g1.append(sRow('lang', 'Dil / Language', 'Kovan arayüzünün dili. StatScan’in analiz ekranları, dönüştürücü raporları ve motor uyarılarının ayrıntıları şimdilik Türkçe kalır. Değişince sayfa yenilenir.', lg));
       body.append(g1);
+      if (window.KovanAssistantSettings) {
+        const assistantSection = sSec('Kovan Asistanı');
+        const assistantButton = mk('button', { type: 'button' }, KT('Asistan ayarları'));
+        assistantButton.addEventListener('click', () => { closeSettings(); window.KovanAssistantSettings(); });
+        assistantSection.append(sRow('assistant', 'Asistan ayarları', 'Belleği, özel talimatları ve otomatik web aramasını yönet.', assistantButton));
+        body.append(assistantSection);
+      }
       const g2 = sSec('Başlangıç', host ? '' : 'Bu bölüm yalnızca masaüstü uygulamasında çalışır; tarayıcı sayfasında ayarlanamaz.'); const stNote = mk('p', { class: 'snote warn', hidden: true }); stNote.setAttribute('role', 'status');
       const swLogin = sSwitch('login', false, (c) => hostSet('openAtLogin', c)); const swMin = sSwitch('min', false, (c) => hostSet('startMinimized', c));
       g2.append(sRow('login', 'Windows ile başlat', 'Bilgisayara giriş yaptığında Kovan otomatik açılır. İstediğin zaman buradan kapatabilirsin.', swLogin), sRow('min', 'Simge durumunda başlat', 'Yalnızca Windows ile otomatik başlayınca uygulanır; pencere görev çubuğunda küçültülmüş açılır.', swMin), stNote); body.append(g2);
