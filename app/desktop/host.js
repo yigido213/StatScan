@@ -3654,7 +3654,7 @@ function createHost(deps) {
   const svc = deps.service;
   const { createAssistantRuntime, MODEL } = require('./assistant-runtime.js');
   const { searchWeb } = require('./assistant-search.js');
-  const { createAssistantSettings, planInstructions, parsePlan } = require('./assistant-settings.js');
+  const { createAssistantSettings, planInstructions, parsePlan, webIntent } = require('./assistant-settings.js');
   const assistant = deps.assistant || createAssistantRuntime();
   const settings = createAssistantSettings(deps.storePath);
   const assistantFrame = (event) => {
@@ -3706,13 +3706,16 @@ function createHost(deps) {
       });
       const prefs = settings.get();
       const latest = turns.at(-1).content;
-      const canSearch = prefs.web && latest.length <= 1200 && !/^(selam|merhaba|hey|hi|hello|teşekkürler|sağ ol|günaydın|iyi geceler)[!. ?]*$/iu.test(latest.trim());
+      const intent = webIntent(latest);
+      const webRequested = intent === 'requested';
+      const canSearch = intent !== 'off' && (webRequested || prefs.web) && latest.length <= 1200 &&
+        !/^(selam|merhaba|hey|hi|hello|teşekkürler|sağ ol|günaydın|iyi geceler)[!. ?]*$/iu.test(latest.trim());
       if (canSearch || prefs.learn) {
         try {
           const response = await request([
             { role: 'system', content: planInstructions },
             { role: 'user', content: JSON.stringify({
-              web: canSearch, learn: prefs.learn,
+              web: canSearch, webRequested, date: new Date().toISOString().slice(0, 10), learn: prefs.learn,
               context: turns.slice(-3, -1).map(turn => ({ ...turn, content: turn.content.slice(0, 450) })),
               message: latest.slice(0, 1200)
             }) }
@@ -3728,7 +3731,7 @@ function createHost(deps) {
         try { sources = await searchWeb(plan.query, deps.upd?.fetch); }
         catch (_) { webError = 'web-offline'; }
         if (sources && !sources.length) webError = 'web-empty';
-      }
+      } else if (webRequested) webError = 'web-plan';
       if (frame.detached) return { error: 'request' };
       const system = [];
       if (prefs.instructions) system.push('User instructions: ' + prefs.instructions);

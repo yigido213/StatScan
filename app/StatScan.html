@@ -8246,7 +8246,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Düşünme modu": "Thinking mode",
       "Asistan ayarları": "Assistant settings",
       "Otomatik web araması": "Automatic web search",
-      "Gerektiğinde asistanın oluşturduğu sorgu Bing’e gönderilir.": "When needed, the assistant sends its generated query to Bing.",
+      "Gerektiğinde Kovan kısa bir sorguyu Bing’e gönderir. Açıkça web araması istediğinde bu ayar kapalı olsa da arar.": "When needed, Kovan sends a short query to Bing. Explicit web requests also work with this setting off.",
+      "Arama sorgusu oluşturulamadı. Aranacak konuyu belirtip tekrar dene.": "Could not form a search query. Specify the topic and try again.",
       "Sohbetten bellek öner": "Suggest memories from chat",
       "Özel talimatlar": "Custom instructions",
       "Belleği, özel talimatları ve otomatik web aramasını yönet.": "Manage memory, custom instructions, and automatic web search.",
@@ -8533,7 +8534,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.36';
+  const KOVAN_VER = 'beta 0.1.37';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10984,7 +10985,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const settingsForm = h('form', {},
         h('h2', { id: 'assist-settings-title' }, KT('Asistan ayarları')),
         h('label', {}, web, ' ', KT('Otomatik web araması')),
-        h('small', {}, KT('Gerektiğinde asistanın oluşturduğu sorgu Bing’e gönderilir.')),
+        h('small', {}, KT('Gerektiğinde Kovan kısa bir sorguyu Bing’e gönderir. Açıkça web araması istediğinde bu ayar kapalı olsa da arar.')),
         h('label', {}, learn, ' ', KT('Sohbetten bellek öner')),
         h('label', {}, KT('Özel talimatlar'), instructions),
         h('label', {}, KT('Bellek (her satıra bir tercih)'), memory),
@@ -11117,7 +11118,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       blocked: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.',
       busy: 'Asistan şu anda başka bir yanıt hazırlıyor.',
       'web-offline': 'Web aramasına ulaşılamadı. Tekrar dene.',
-      'web-empty': 'Web’de sonuç bulunamadı. Sorguyu değiştirip tekrar dene.'
+      'web-empty': 'Web’de sonuç bulunamadı. Sorguyu değiştirip tekrar dene.',
+      'web-plan': 'Arama sorgusu oluşturulamadı. Aranacak konuyu belirtip tekrar dene.'
     };
     let warming = false;
     async function prepareModel() {
