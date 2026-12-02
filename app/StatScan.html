@@ -8406,7 +8406,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Bu dosyayı indirmek ister misin?': 'Do you want to download this file?',
       'İndirmeyi onayla': 'Confirm download',
       'İndirmeyi iptal et': 'Cancel download',
-      'Dosya seçimi programı çalıştırmaz. Açık bir örnek seçerek iş parçacıklarını, çağrı yığınlarını ve modül listesini .dmp olarak kaydedebilirsin.': 'Selecting a file does not run it. Select a running instance to save threads, call stacks and the module list to a .dmp file.',
+      'Çalışan bir örnek seçerek ana modülün bellek görüntüsünü analiz için PE dosyası olarak kaydedebilirsin.': 'Select a running instance to save its main module from memory as a PE file for analysis.',
       'Geçerli bir Windows EXE dosyası seç.': 'Select a valid Windows executable.',
       'Paketleyici / koruyucu izleri': 'Packer / protector indicators',
       'Bilinen imza bulunamadı.': 'No known signature found.',
@@ -8427,7 +8427,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Döküm hazırlanıyor…': 'Preparing dump…',
       'EXE Dumplandı!': 'EXE dumped!',
       'Kaydetme iptal edildi.': 'Save canceled.',
-      'Paketleyici izlerini incele ve çalışan EXE için tanılama dökümü al.': 'Inspect packer indicators and capture a diagnostic dump of a running EXE.',
+      'Paketleyici izlerini incele ve çalışan EXE’nin ana modülünü kaydet.': 'Inspect packer indicators and save the main module of a running EXE.',
       'XOR Çözücü': 'XOR Decoder',
       'XOR ile gizlenen veriyi yerel olarak çöz ve tara.': 'Recover and scan XOR-encoded data locally.',
       'En fazla 16 MiB ve 5 katman. Güven puanı sezgiseldir.': 'Up to 16 MiB and 5 layers. Confidence is a heuristic estimate.',
@@ -8556,7 +8556,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.43';
+  const KOVAN_VER = 'beta 0.1.44';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -9273,7 +9273,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       /* ---------- IOC Çıkarıcı ---------- */
       shell('exedump', {
         title: 'EXE Dumper', inputId: 'dump-file', resId: 'dump-result', accept: '.exe',
-        notes: ['Dosya seçimi programı çalıştırmaz. Açık bir örnek seçerek iş parçacıklarını, çağrı yığınlarını ve modül listesini .dmp olarak kaydedebilirsin.'],
+        notes: ['Çalışan bir örnek seçerek ana modülün bellek görüntüsünü analiz için PE dosyası olarak kaydedebilirsin.'],
         async run(file, bytes) {
           const audit = await packAudit(bytes, file.name, {});
           if (!/\.exe$/i.test(file.name) || !['pe', 'dotnet'].includes(audit.kind)) throw new Error(KT('Geçerli bir Windows EXE dosyası seç.'));
@@ -11731,7 +11731,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'imza', cat: 'guvenlik', name: 'İmza ve Sertifika Denetçisi', icon: 'key', beta: true, desc: 'Dijital imzayı açar: kim imzalamış, sertifika zinciri, süre, zaman damgası, imza matematiği ve sahte/taklit yayıncı adı. Dosya çalıştırılmaz, ağa bağlanılmaz; kök güveni ve iptal durumu doğrulanmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'paketleyici', cat: 'guvenlik', name: 'Paketleyici / Obfuscation Dedektörü', icon: 'puzzle', beta: true, desc: 'Dosyanın UPX, VMProtect, Themida gibi bir paketleyici/koruyucuyla sarılıp sarılmadığını, .NET veya Java obfuscator izlerini bölüm adı, entropi, giriş noktası ve import kalıplarından çıkarır. Paketli olmak tek başına zararlı demek değildir. Dosya çalıştırılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'ioc', cat: 'guvenlik', name: 'IOC Çıkarıcı', icon: 'note', beta: true, desc: 'Dosyadaki URL, IP, alan adı, Discord webhook, Telegram bot, e-posta, cüzdan, kayıt defteri ve yol göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır. Token’lar maskelenir. Hiçbir adrese bağlanılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
-      { id: 'exedump', cat: 'guvenlik', name: 'EXE Dumper', icon: 'key', beta: true, desc: 'Paketleyici izlerini incele ve çalışan EXE için tanılama dökümü al.', actions: [] },
+      { id: 'exedump', cat: 'guvenlik', name: 'EXE Dumper', icon: 'key', beta: true, desc: 'Paketleyici izlerini incele ve çalışan EXE’nin ana modülünü kaydet.', actions: [] },
       { id: 'xorcozucu', cat: 'guvenlik', name: 'XOR Çözücü', icon: 'key', beta: true, desc: 'XOR ile gizlenen veriyi yerel olarak çöz ve tara.', actions: [] },
       { id: 'texpack', cat: 'minecraft', name: 'Doku paketi dönüştürücü', icon: 'cube', beta: true, desc: 'Minecraft Java kaynak paketinin pack.mcmeta biçimini ve vanilla doku adlarını seçtiğin sürüme göre günceller. Yeniden çizilen dokuları çevirmez; rapor açıkça listeler.', actions: [] },
       { id: 'modconv', cat: 'minecraft', name: 'Mod sürüm ayarlayıcı', icon: 'puzzle', beta: true, desc: 'Mod/eklenti bildirimindeki hedef Minecraft sürümünü günceller ve kırılma riskini raporlar. Derlenmiş kodu çevirmez; çalışacağını garanti etmez.', actions: [] },

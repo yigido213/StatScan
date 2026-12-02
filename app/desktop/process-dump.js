@@ -25,7 +25,16 @@ async function regions(image, row) {
 }
 
 async function capture(image, row, destination) {
-  if (path.extname(destination).toLowerCase() !== '.dmp') throw new Error('Dosya uzantısı .dmp olmalı.');
+  if (path.extname(destination).toLowerCase() !== '.exe') throw new Error('Dosya uzantısı .exe olmalı.');
+  async function verifyDestination() {
+    const original = await fs.realpath(image);
+    const existing = await fs.realpath(destination).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (existing?.toLowerCase() === original.toLowerCase()) throw new Error('Kaynak EXE’nin üzerine yazılamaz.');
+  }
+  await verifyDestination();
   const temporary = path.join(path.dirname(destination), '.kovan-' + randomUUID() + '.tmp');
   try {
     await worker('capture', {
@@ -35,14 +44,18 @@ async function capture(image, row, destination) {
     const file = await fs.open(temporary, 'r');
     let size;
     try {
-      const header = Buffer.alloc(32);
-      const { bytesRead } = await file.read(header);
+      const header = Buffer.alloc(64);
+      const { bytesRead } = await file.read(header, 0, header.length, 0);
       size = (await file.stat()).size;
-      const streams = header.readUInt32LE(8);
-      const directory = header.readUInt32LE(12);
-      if (bytesRead !== 32 || header.toString('ascii', 0, 4) !== 'MDMP' || !streams ||
-          directory < 32 || directory + streams * 12 > size) throw new Error('Döküm başlığı doğrulanamadı.');
+      const peOffset = header.readUInt32LE(0x3c);
+      if (bytesRead !== header.length || header.readUInt16LE(0) !== 0x5a4d ||
+          peOffset < header.length || peOffset + 24 > size) throw new Error('PE başlığı doğrulanamadı.');
+      const signature = Buffer.alloc(4);
+      const pe = await file.read(signature, 0, signature.length, peOffset);
+      if (pe.bytesRead !== signature.length || signature.readUInt32LE(0) !== 0x4550)
+        throw new Error('PE başlığı doğrulanamadı.');
     } finally { await file.close(); }
+    await verifyDestination();
     await fs.rename(temporary, destination);
     return { size, destination };
   } finally { await fs.rm(temporary, { force: true }); }
@@ -80,8 +93,8 @@ function register({ ipcMain, dialog, window, pageURL }) {
     const row = selectedProcess(token, id);
     const { image } = selection;
     const save = await dialog.showSaveDialog(win, {
-      title: 'Tanılama dökümünü kaydet', defaultPath: path.basename(image, path.extname(image)) + '-' + id + '.dmp',
-      filters: [{ name: 'Windows Minidump', extensions: ['dmp'] }]
+      title: 'PE dökümünü kaydet', defaultPath: path.basename(image, path.extname(image)) + '-' + id + '-dump.exe',
+      filters: [{ name: 'PE bellek dökümü', extensions: ['exe'] }]
     });
     if (save.canceled) return null;
     return capture(image, row, save.filePath);

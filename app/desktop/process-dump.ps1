@@ -17,6 +17,7 @@ try {
     }
     Add-Type -TypeDefinition @'
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.ComponentModel;
@@ -52,8 +53,8 @@ public static class KovanDiagnosticDump {
     static extern bool GetProcessTimes(SafeProcessHandle process, out long created, out long exited, out long kernel, out long user);
     [DllImport("kernel32.dll", SetLastError=true)]
     static extern UIntPtr VirtualQueryEx(SafeProcessHandle process, IntPtr address, out MemoryInformation info, UIntPtr length);
-    [DllImport("dbghelp.dll", SetLastError=true)]
-    static extern bool MiniDumpWriteDump(SafeProcessHandle process, int id, SafeFileHandle file, uint flags, IntPtr exception, IntPtr streams, IntPtr callback);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool ReadProcessMemory(SafeProcessHandle process, IntPtr address, [Out] byte[] buffer, UIntPtr size, out UIntPtr read);
 
     static void Verify(SafeProcessHandle process, long expectedStart, string expectedImage) {
         if (process.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -102,13 +103,99 @@ public static class KovanDiagnosticDump {
         }
     }
 
+    const uint MaxPeSize = 512 * 1024 * 1024;
+
+    static void CopyImage(SafeProcessHandle process, IntPtr image, uint rva, uint size, byte[] buffer, Stream output) {
+        var infoSize = (UIntPtr)Marshal.SizeOf(typeof(MemoryInformation));
+        while (size > 0) {
+            var address = new IntPtr(checked(image.ToInt64() + rva));
+            MemoryInformation info;
+            if (VirtualQueryEx(process, address, out info, infoSize) == UIntPtr.Zero) throw new Win32Exception();
+            long end = checked(info.BaseAddress.ToInt64() + (long)info.RegionSize.ToUInt64());
+            long available = end - address.ToInt64();
+            if (info.AllocationBase != image || info.Type != 0x1000000 || info.State != 0x1000 ||
+                (info.Protect & 0x101) != 0 || available <= 0)
+                throw new IOException("Unreadable image range at RVA 0x" + rva.ToString("X") + ".");
+            uint count = (uint)Math.Min(available, Math.Min(size, (uint)buffer.Length));
+            UIntPtr read;
+            if (!ReadProcessMemory(process, address, buffer, (UIntPtr)count, out read)) throw new Win32Exception();
+            if (read.ToUInt64() != count) throw new IOException("Incomplete PE image read.");
+            output.Write(buffer, 0, (int)count);
+            rva += count;
+            size -= count;
+        }
+    }
+
+    static void WriteImage(SafeProcessHandle process, IntPtr image, uint mappedSize, Stream file) {
+        var buffer = new byte[64 * 1024];
+        using (var headers = new MemoryStream()) {
+            CopyImage(process, image, 0, 64, buffer, headers);
+            byte[] header = headers.GetBuffer();
+            uint pe = BitConverter.ToUInt32(header, 0x3c);
+            if (BitConverter.ToUInt16(header, 0) != 0x5a4d || pe < 64 || pe > 65536 || pe + 88 > mappedSize)
+                throw new InvalidDataException("Invalid DOS or PE header.");
+
+            CopyImage(process, image, 64, pe + 88 - 64, buffer, headers);
+            header = headers.GetBuffer();
+            int optional = (int)pe + 24;
+            int sectionCount = BitConverter.ToUInt16(header, (int)pe + 6);
+            int optionalSize = BitConverter.ToUInt16(header, (int)pe + 20);
+            int magic = BitConverter.ToUInt16(header, optional);
+            int directoryStart = magic == 0x10b ? 96 : 112;
+            uint imageSize = BitConverter.ToUInt32(header, optional + 56);
+            uint headerSize = BitConverter.ToUInt32(header, optional + 60);
+            int sectionTable = optional + optionalSize;
+            if (BitConverter.ToUInt32(header, (int)pe) != 0x4550 ||
+                (magic != 0x10b && magic != 0x20b) || optionalSize < directoryStart ||
+                sectionCount < 1 || sectionCount > 96 || sectionTable + sectionCount * 40 > headerSize ||
+                headerSize > 1024 * 1024 || headerSize > imageSize || imageSize > mappedSize || imageSize > MaxPeSize)
+                throw new InvalidDataException("Invalid PE layout.");
+
+            CopyImage(process, image, pe + 88, headerSize - pe - 88, buffer, headers);
+            header = headers.GetBuffer();
+            // The on-disk checksum and certificate are invalid for a memory snapshot.
+            Array.Clear(header, optional + 64, 4);
+            if (optionalSize >= directoryStart + 40 && BitConverter.ToUInt32(header, optional + directoryStart - 4) > 4)
+                Array.Clear(header, optional + directoryStart + 32, 8);
+            file.Write(header, 0, (int)headerSize);
+            var written = new List<Tuple<uint, uint>>();
+            for (int i = 0; i < sectionCount; i++) {
+                int section = sectionTable + i * 40;
+                uint virtualSize = BitConverter.ToUInt32(header, section + 8);
+                uint rva = BitConverter.ToUInt32(header, section + 12);
+                uint rawSize = BitConverter.ToUInt32(header, section + 16);
+                uint rawOffset = BitConverter.ToUInt32(header, section + 20);
+                if (rawSize == 0) continue;
+                uint count = virtualSize == 0 ? rawSize : Math.Min(virtualSize, rawSize);
+                if (rva < headerSize || (ulong)rva + count > imageSize ||
+                    rawOffset < headerSize || (ulong)rawOffset + rawSize > MaxPeSize)
+                    throw new InvalidDataException("Invalid PE section range.");
+                uint end = rawOffset + rawSize;
+                if (written.Exists(range => rawOffset < range.Item2 && range.Item1 < end))
+                    throw new InvalidDataException("Overlapping PE section offsets.");
+                written.Add(Tuple.Create(rawOffset, end));
+                file.Position = rawOffset;
+                CopyImage(process, image, rva, count, buffer, file);
+                if (file.Length < end) file.SetLength(end);
+            }
+        }
+    }
+
     public static void Capture(int id, long expectedStart, string expectedImage, string output) {
+        if (IntPtr.Size != 8) throw new PlatformNotSupportedException("64-bit Windows PowerShell required.");
         using (var process = OpenProcess(0x0410, false, id)) {
             Verify(process, expectedStart, expectedImage);
+            IntPtr image;
+            uint mappedSize;
+            using (var target = Process.GetProcessById(id)) {
+                var module = target.MainModule;
+                image = module.BaseAddress;
+                mappedSize = (uint)module.ModuleMemorySize;
+            }
+            Verify(process, expectedStart, expectedImage);
             using (var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
-                // Include thread information alongside normal stacks and loaded modules.
-                if (!MiniDumpWriteDump(process, id, file.SafeFileHandle, 0x1000, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero))
-                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                WriteImage(process, image, mappedSize, file);
+                Verify(process, expectedStart, expectedImage);
                 file.Flush(true);
             }
         }
