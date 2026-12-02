@@ -28,6 +28,10 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - **Güncelleme (YENİ: depodan doğrudan)**: yayın = `main`'deki `app/` değişimi; ayrıntı aşağıda 'Depodan doğrudan güncelleme'. ESKİ yol (`latest.json` + imzalı `.ssu`, `tools/make-ssu.mjs`, `app.js` DEFAULT_FEED) yalnız son geçiş paketi ve `update.repo=false` kaçış yolu için duruyor; artık paketleme yapılmaz. `app/` altına yeni dosya/uzantı eklenecekse `REPOMOD.EXT_OK`/`LIM` sınırlarına bak; kod yine host.js/StatScan.html içine yazılır.
 - Arayüz modülleri `MODULES` listesinde (kategori: Güvenlik / Windows / Oyun / Minecraft / Kodlama); her araç `#app-<id>` paneli + bir `kovanXxx` IIFE'si. İngilizce çeviri `KT()`/EN sözlüğü (Türkçe metin eklersen EN karşılığı da ekle; `ui-lang.mjs` Türkçe kalıntı tarar).
 
+## Windows uygulama simgesi
+
+- Electron ana penceresi `app/desktop/assets/icon.png` dosyasını, Tauri yapılandırması aynı PNG ile `icon.ico` dosyasını kullanır. ICO, görev çubuğu ve Explorer için 16–256 piksel çözünürlükler içerir. Depodan doğrudan güncelleme Electron pencere simgesini yeniler. EXE’ye gömülü simge Windows paketinin kaynak bölümünde bulunur.
+
 ## Ana sayfa amblemi
 
 - `StatScan.html` içindeki `kovanHeroMark`, altıgen çerçeveyi ve K harfini WebGL ile çizer. Ana başlık alanındaki fare hareketi amblemin açısını ve yüzey yansımalarını değiştirir. Fare ayrıldığında amblem başlangıç açısına döner ve çizim döngüsü durur.
