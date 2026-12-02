@@ -266,6 +266,48 @@ const mkHost = (extra, dir) => wrapH(L.createLolHost(Object.assign({ dataDir: di
   let ms = await HP['lol:matches']({ queue: 'all' }); ok(ms.total === 4 && ms.rows[0].id === '2004' && ms.rows[0].remake === true && ms.rows[0].win === null, 'maçlar: yeni→eski sıralı, yeniden başlatma win=null');
   const g1 = ms.rows.find((m) => m.id === '2001'); ok(g1.win === true && g1.champ === 'Darius' && g1.role === 'top' && g1.opp === 'Garen' && g1.k === 5 && g1.cs === 190 && g1.items.join() === '3074,3053,3340' && g1.players.length === 10 && g1.partial === false, 'maç normalleştirme: şampiyon, hat, rakip (Garen), CS, eşyalar, 10 oyuncu');
   ok(g1.players.find((x) => x.me).name === 'retired toplane' && (await HP['lol:matches']({ queue: 'aram' })).total === 1 && (await HP['lol:matches']({ queue: 'ranked' })).total === 2 && (await HP['lol:matches']({ queue: 'normal' })).total === 1 && (await HP['lol:matches']({ queue: 'olmayan' })).total === 4, 'maç filtreleri: aram/ranked/normal; bilinmeyen filtre → tümü');
+  // Switching to an empty account must refresh even when there are no new rows.
+  {
+    const dir = path.join(tmp, 'account-switch');
+    const second = { ...SUM, puuid: 'P-SECOND', gameName: 'bombo' };
+    let player = SUM;
+    let changeAfterRank = false;
+    const hostOpts = { now: () => NOW, lcu: { find: async () => ({ port: 9, token: 'abcdefgh1234' }), get: async (info, p) => {
+      if (p === '/lol-summoner/v1/current-summoner') return player;
+      if (p === '/lol-ranked/v1/current-ranked-stats' && changeAfterRank) { player = second; return { queues: [] }; }
+      if (player === second) return p.includes('/matches?') ? { games: { games: [] } } : { queues: [] };
+      return lcuG(info, p);
+    } } };
+    let h = mkHost(hostOpts, dir).handlers;
+    await h['lol:sync']();
+    changeAfterRank = true;
+    const interrupted = await h['lol:sync']();
+    const previous = await h['lol:profile']();
+    ok(interrupted.state === 'noclient' && previous.me.puuid === SUM.puuid && previous.matches === 4 && previous.snaps === 2, 'account switch during fetch does not commit rank or matches');
+    changeAfterRank = false;
+    const switched = await h['lol:sync']();
+    const empty = await h['lol:profile']();
+    ok(switched.accountChanged && !switched.added && !switched.snaps && empty.me.name === 'bombo' && empty.matches === 0 && empty.today.lp.solo === null && (await h['lol:lp']()).points.length === 0, 'empty second account shows no matches or inherited LP');
+    h = mkHost(hostOpts, dir).handlers;
+    player = SUM;
+    const restored = await h['lol:sync']();
+    const first = await h['lol:profile']();
+    ok(restored.accountChanged && !restored.added && first.matches === 4 && first.snaps === 2 && first.rank.solo.lp === 79, 'switch back after restart restores the first account');
+  }
+  {
+    const dir = path.join(tmp, 'account-migration');
+    fs.mkdirSync(dir);
+    const other = { ...g1, id: '2007', players: g1.players.map((p) => p.me ? { ...p, puuid: 'P-SECOND' } : p) };
+    const unknown = { ...g1, id: '2008', players: [] };
+    fs.writeFileSync(path.join(dir, 'lolcounter.json'), JSON.stringify({
+      v: 1, me: SUM, rank: pf.rank, lp: [{}], matches: { [g1.id]: g1, [other.id]: other, [unknown.id]: unknown }
+    }));
+    const h = mkHost({}, dir).handlers;
+    const p = await h['lol:profile']();
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'lolcounter.json'), 'utf8'));
+    ok(p.matches === 1 && p.snaps === 0 && p.rank === null && saved.accounts['$P-SECOND'].matches[other.id] &&
+      saved.legacyAccountData.matches[unknown.id] && saved.legacyAccountData.lp.length === 1, 'legacy matches are split by owner and unverified LP is archived');
+  }
   // LP farki: kesin cevreleyen iki goruntu
   NOW = T0 + 5 * MIN; GAMES.push(game(2005, T0 + 10 * MIN, 1800, 420, true)); RANK.queues[0].leaguePoints = 99; RANK.queues[0].wins = 266; NOW = T0 + 45 * MIN; sy = await HP['lol:sync'](); ok(sy.added === 1 && sy.snaps === 1, 'LP: maç sonrası senkron yeni derece anlık görüntüsü alır');
   ms = await HP['lol:matches']({ queue: 'solo' }); ok(ms.rows[0].id === '2005' && ms.rows[0].lpDelta === 20 && ms.rows.slice(1).every((m) => m.lpDelta === null), 'LP farkı: kesin çevrelenen maça +20, eski maçlara atanmaz (tahmin yok)');
@@ -322,7 +364,7 @@ const mkHost = (extra, dir) => wrapH(L.createLolHost(Object.assign({ dataDir: di
       { role: 'top', remake: true }
     ];
     const matches = Object.fromEntries(cases.map((entry, i) => [i, { ...base, id: String(i), champ: 'Darius', spells: null, players: [], ...entry }]));
-    fs.writeFileSync(path.join(dir, 'lolcounter.json'), JSON.stringify({ v: 1, matches }));
+    fs.writeFileSync(path.join(dir, 'lolcounter.json'), JSON.stringify({ v: 2, matches }));
     const positions = {
       Darius: { id: 122, positions: ['TOP'] },
       Garen: { id: 86, positions: ['TOP'] },

@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Blitz hesap geçişi — Codex: bitti (HOTFIX 0.10.1). Profil, maç ve LP kayıtları PUUID ile ayrılır. Boş hesap, yarıda kesilen senkron ve yeniden açılıştan sonra eski hesaba dönüş host testinde doğrulandı.
 - HOTFIX: Kovan Windows simgesi — Codex: bitti. Electron pencere ve Tauri paket simgeleri altın K amblemine geçti. Yerel EXE’nin Windows simgesi ve 10 ICO boyutu doğrulandı.
 - Kovan Asistanı — Codex: bitti (beta 0.1.34). Yerel llama.cpp CUDA motoru ve panel açılışında ön yükleme. RTX 4060 Ti üzerinde gerçek modelle doğrulandı.
 - Kovan Asistanı — Codex: bitti (beta 0.1.33). Okla açılan ve kenarından boyutlandırılan sohbet paneli, yerel Qwen3.5 9B Q4_K_M, yanıt akışı ve isteğe bağlı düşünme modu. Chromium ve taklit Ollama testleri geçti. Gerçek model performansı ölçülmedi.

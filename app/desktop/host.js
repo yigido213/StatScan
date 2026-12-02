@@ -1108,7 +1108,7 @@ const LOLMOD = (() => {
   function normMatch(g, myPuuid, champOf) {
     if (!g || typeof g !== 'object' || !Number.isFinite(Number(g.gameId))) return null; const parts = Array.isArray(g.participants) ? g.participants : []; const ids = Array.isArray(g.participantIdentities) ? g.participantIdentities : [];
     const idOf = new Map(ids.map((x) => [x && x.participantId, (x && x.player) || {}])); let me = null;
-    for (const p of parts) { const pl = idOf.get(p && p.participantId) || {}; if (myPuuid && pl.puuid === myPuuid) { me = p; break; } } if (!me && parts.length === 1) me = parts[0]; if (!me || !me.stats) return null;
+    for (const p of parts) { const pl = idOf.get(p && p.participantId) || {}; if (myPuuid && pl.puuid === myPuuid) { me = p; break; } } if (!me && parts.length === 1 && !idOf.get(parts[0]?.participantId)?.puuid) me = parts[0]; if (!me || !me.stats) return null;
     const s = me.stats; const rn = parseRunes({ perks: [0, 1, 2, 3, 4, 5].map((i) => s['perk' + i]), primary: s.perkPrimaryStyle, secondary: s.perkSubStyle }); const runes = rn && rn.perks.length === 6 ? rn : null; let t = numOr0(g.gameCreation); if (!t && g.gameCreationDate) t = Date.parse(g.gameCreationDate) || 0; const dur = numOr0(g.gameDuration); const remake = !!s.gameEndedInEarlySurrender || (dur > 0 && dur < 240);
     const win = s.win === true || s.win === 'Win'; const role = laneRole(me.timeline); const full = parts.length >= 2;
     const stat = (v, max) => { const n = Number(v); return v != null && Number.isFinite(n) && n >= 0 && n <= max ? Math.floor(n) : null; };
@@ -1468,12 +1468,52 @@ const LOLMOD = (() => {
     deps = deps || {}; const dataDir = deps.dataDir || null; const stateFile = dataDir ? path.join(dataDir, 'lolcounter.json') : null; const cacheDir = dataDir ? path.join(dataDir, 'lolcounter-cache') : null;
     const now = deps.now || (() => Date.now());
     const run = deps.run || ((cmd, args, ms) => new Promise((resolve, reject) => { cp.execFile(cmd, args, { timeout: ms || 10000, windowsHide: true, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (e, so) => (e && !so ? reject(e) : resolve(String(so || '')))); }));
-    let state = { v: 1, pool: {}, hist: [], statsUrl: null, me: null, rank: null, lp: [], playerLp: {}, matches: {}, murank: 'all', muUrl: null, notes: {}, ov: { on: false, secs: 20 }, gold: { on: true } }; if (stateFile) { try { const o = JSON.parse(fs.readFileSync(stateFile, 'utf8')); if (o && typeof o === 'object') state = Object.assign(state, o); } catch (e) { /* ilk kullanim */ } }
+    let state = { v: 2, accounts: {}, pool: {}, hist: [], statsUrl: null, me: null, rank: null, lp: [], playerLp: {}, matches: {}, murank: 'all', muUrl: null, notes: {}, ov: { on: false, secs: 20 }, gold: { on: true } }; if (stateFile) { try { const o = JSON.parse(fs.readFileSync(stateFile, 'utf8')); if (o && typeof o === 'object') state = Object.assign(state, { v: 1 }, o); } catch (e) { /* ilk kullanim */ } }
     if (!state.pool || typeof state.pool !== 'object') state.pool = {}; if (!Array.isArray(state.hist)) state.hist = []; if (!Array.isArray(state.lp)) state.lp = []; if (!state.matches || typeof state.matches !== 'object' || Array.isArray(state.matches)) state.matches = {};
     if (muRankSet(state.murank) === null) state.murank = 'all'; if (!state.notes || typeof state.notes !== 'object' || Array.isArray(state.notes)) state.notes = {}; if (!state.ov || typeof state.ov !== 'object') state.ov = { on: false, secs: 20 }; state.ov = { on: state.ov.on === true, secs: clamp(Math.round(Number(state.ov.secs)) || 20, 8, 60) }; if (typeof state.muUrl !== 'string') state.muUrl = null; state.gold = { on: !(state.gold && state.gold.on === false) };
     if (!state.playerLp || typeof state.playerLp !== 'object' || Array.isArray(state.playerLp)) state.playerLp = {};
     const save = () => { if (!stateFile) return; try { fs.mkdirSync(path.dirname(stateFile), { recursive: true }); const t = stateFile + '.tmp'; fs.writeFileSync(t, JSON.stringify(state)); fs.renameSync(t, stateFile); } catch (e) { /* bellekte kalir */ } };
     let friendsRead = 0;
+    let accountRevision = 0;
+    let accountSync = null;
+    const emptyAccount = () => ({ rank: null, lp: [], matches: {} });
+    const accountKey = (puuid) => "$" + puuid;
+    const accountData = (puuid) => state.me?.puuid === puuid ?
+      { rank: state.rank, lp: state.lp, matches: state.matches } :
+      state.accounts[accountKey(puuid)] || emptyAccount();
+    if (!state.accounts || typeof state.accounts !== "object" || Array.isArray(state.accounts)) state.accounts = {};
+    if (state.v < 2) {
+      const active = emptyAccount();
+      const legacy = { me: state.me, rank: state.rank, lp: state.lp, matches: {} };
+      for (const [id, match] of Object.entries(state.matches)) {
+        const owner = Array.isArray(match?.players) ? match.players.find((player) => player?.me)?.puuid : null;
+        if (!owner) legacy.matches[id] = match;
+        else if (owner === state.me?.puuid) active.matches[id] = match;
+        else {
+          const account = state.accounts[accountKey(owner)] ||= emptyAccount();
+          account.matches[id] = match;
+        }
+      }
+      // Older LP snapshots have no account ID. Keep them out of all live totals.
+      if (legacy.rank || legacy.lp.length || Object.keys(legacy.matches).length) state.legacyAccountData = legacy;
+      Object.assign(state, active, { v: 2 });
+      save();
+    }
+    const startAccountSync = (puuid) => {
+      const data = accountData(puuid);
+      return { rank: data.rank, lp: data.lp.slice(), matches: { ...data.matches } };
+    };
+    function finishAccountSync(me, data) {
+      const oldId = state.me?.puuid;
+      const accountChanged = oldId !== me.puuid;
+      if (accountChanged) {
+        if (oldId) state.accounts[accountKey(oldId)] = accountData(oldId);
+        delete state.accounts[accountKey(me.puuid)];
+      }
+      Object.assign(state, data, { me });
+      save();
+      return accountChanged;
+    }
 
     /* --- ag: yalniz Data Dragon (sabit sunucu) --- */
     const httpGet = deps.get || ((host, p, maxBody) => new Promise((resolve, reject) => {
@@ -1897,7 +1937,7 @@ const LOLMOD = (() => {
         return null;
       }
     }
-    async function riotSync(force, deep = false) {
+    async function riotSync(force, deep, revision) {
       if (!riotReady()) return { state: 'noclient' }; const t = now();
       if (Date.now() < riotBlock) return { state: 'ok', source: 'riot', throttled: true, added: 0, snaps: 0, notes: ['Riot API sınırı: biraz bekleniyor.'], me: state.me, total: Object.keys(state.matches).length };
       if (!force && riotAt && Date.now() - riotAt < RIOT_EVERY) return { state: 'ok', source: 'riot', throttled: true, added: 0, snaps: 0, notes: [], me: state.me, total: Object.keys(state.matches).length };
@@ -1906,10 +1946,11 @@ const LOLMOD = (() => {
         const [gn, tg] = riot.id.split('#'); const acc = await riotCall(regional, '/riot/account/v1/accounts/by-riot-id/' + encodeURIComponent(gn) + '/' + encodeURIComponent(tg));
         if (!acc || !acc.puuid) return { state: 'ok', source: 'riot', added: 0, snaps: 0, notes: ['Riot Kimliği bulunamadı: ' + riot.id], me: state.me, total: Object.keys(state.matches).length };
         const puuid = String(acc.puuid).slice(0, 90); const prev = state.me && state.me.puuid === puuid ? state.me : {};
-        state.me = { puuid, name: String(acc.gameName || gn).slice(0, 40), tag: String(acc.tagLine || tg).slice(0, 10), level: prev.level || 0, icon: prev.icon ?? null };
-        try { await riotSummoner(plat, state.me); }
+        const data = startAccountSync(puuid);
+        const me = { puuid, name: String(acc.gameName || gn).slice(0, 40), tag: String(acc.tagLine || tg).slice(0, 10), level: prev.level || 0, icon: prev.icon ?? null };
+        try { await riotSummoner(plat, me); }
         catch (e) { if (e.fatal) throw e; notes.push('profil: ' + msg(e)); }
-        let snaps = 0; try { const ent = await riotCall(plat, '/lol/league/v4/entries/by-puuid/' + encodeURIComponent(puuid)); const rk = parseRanked({ queues: (Array.isArray(ent) ? ent : []).map((e) => Object.assign({}, e, { division: e && e.rank })) }); for (const q of ['solo', 'flex']) if (addSnap(state.lp, rk[q], t, LIM.snaps)) snaps++; state.rank = { solo: rk.solo, flex: rk.flex, t }; } catch (e) { if (e.fatal) throw e; notes.push('derece: ' + msg(e)); }
+        let snaps = 0; try { const ent = await riotCall(plat, '/lol/league/v4/entries/by-puuid/' + encodeURIComponent(puuid)); const rk = parseRanked({ queues: (Array.isArray(ent) ? ent : []).map((e) => Object.assign({}, e, { division: e && e.rank })) }); for (const q of ['solo', 'flex']) if (addSnap(data.lp, rk[q], t, LIM.snaps)) snaps++; data.rank = { solo: rk.solo, flex: rk.flex, t }; } catch (e) { if (e.fatal) throw e; notes.push('derece: ' + msg(e)); }
         let added = 0; let updated = 0; let requests = 0;
         const count = deep ? 100 : RIOT_MATCHES;
         try { const ids = await riotCall(regional, '/lol/match/v5/matches/by-puuid/' + encodeURIComponent(puuid) + '/ids?start=0&count=' + count);
@@ -1919,7 +1960,7 @@ const LOLMOD = (() => {
             if (requests >= RIOT_MATCHES) break;
             if (typeof mid !== 'string' || !/^[A-Z0-9]+_\d{5,14}$/.test(mid)) continue;
             const num = mid.split('_')[1];
-            const old = state.matches[num];
+            const old = data.matches[num];
             const needsPosition = deep && old && !old.remake && POSITION_QUEUES.has(old.queue) &&
               !old.positionConfirmed && !old.riotPositionChecked;
             if (old && !needsPosition && hasPlayerIcons(old.players) && (deep || (old.spells !== undefined && fullStats(old.players) &&
@@ -1931,11 +1972,13 @@ const LOLMOD = (() => {
             if (!normalized) continue;
             if (!normalized.positionConfirmed && POSITION_QUEUES.has(normalized.queue)) normalized.riotPositionChecked = true;
             if (old) updated++; else added++;
-            state.matches[normalized.id] = normalized;
+            data.matches[normalized.id] = normalized;
           }
-          const keys = Object.keys(state.matches); if (keys.length > LIM.matches) { keys.sort((a, b) => state.matches[a].t - state.matches[b].t); for (const k of keys.slice(0, keys.length - LIM.matches)) delete state.matches[k]; }
+          const keys = Object.keys(data.matches); if (keys.length > LIM.matches) { keys.sort((a, b) => data.matches[a].t - data.matches[b].t); for (const k of keys.slice(0, keys.length - LIM.matches)) delete data.matches[k]; }
         } catch (e) { if (e.fatal && !added && !updated) throw e; notes.push('maçlar: ' + msg(e)); }
-        save(); return { state: 'ok', source: 'riot', me: state.me, added, updated, snaps, notes, total: Object.keys(state.matches).length };
+        if (revision !== accountRevision) return { state: "noclient" };
+        const accountChanged = finishAccountSync(me, data);
+        return { state: "ok", source: "riot", me, accountChanged, added, updated, snaps, notes, total: Object.keys(data.matches).length };
       } catch (e) { return { state: 'ok', source: 'riot', added: 0, snaps: 0, notes: [msg(e)], me: state.me, total: Object.keys(state.matches).length, riotError: msg(e) }; }
     }
     const lcuSend = deps.lcu && deps.lcu.write ? deps.lcu.write : (info, method, p, body) => new Promise((resolve, reject) => {
@@ -1946,6 +1989,67 @@ const LOLMOD = (() => {
     const lcuWrite = async (info, method, p, body) => { if (!LCU_WRITE_OK.some(([m, re]) => m === method && re.test(p))) throw new Error('izin verilmeyen yazma'); return lcuSend(info, method, p, body); };
     const champOf = () => { const m = byKeyMap(); return (k) => m.get(String(k)) || null; };
     const autoHist = () => Object.values(state.matches).filter((m) => !m.remake && m.opp && m.role && m.champ).map((m) => ({ role: m.role, me: m.champ, enemy: m.opp, win: !!m.win }));
+    async function syncAccount(req, revision) {
+      try {
+        const bad = await needRoster(); if (bad) return bad; const info = await lcuFind();
+        const deep = req?.deep === true;
+        if (!info) return riotReady() ? await riotSync(deep || req?.force === true, deep, revision) : { state: 'noclient' };
+        const notes = []; const t = now(); const co = champOf(); const msg = (e) => String(e && e.message || e).slice(0, 80);
+        let sum = null; try { sum = await lcuRead(info, '/lol-summoner/v1/current-summoner'); } catch (e) { notes.push('profil: ' + msg(e)); }
+        if (typeof sum?.puuid !== 'string' || !sum.puuid) return { state: 'noclient', notes };
+        const me = { puuid: String(sum.puuid).slice(0, 90), name: String(sum.gameName || sum.displayName || sum.summonerName || '').slice(0, 40), tag: String(sum.tagLine || '').slice(0, 10), level: Math.round(Number(sum.summonerLevel)) || 0, icon: Math.round(Number(sum.profileIconId)) || 0 };
+        const data = startAccountSync(me.puuid);
+        let snaps = 0; try { const rk = parseRanked(await lcuRead(info, '/lol-ranked/v1/current-ranked-stats')); for (const q of ['solo', 'flex']) if (addSnap(data.lp, rk[q], t, LIM.snaps)) snaps++; data.rank = { solo: rk.solo, flex: rk.flex, t }; } catch (e) { notes.push('derece: ' + msg(e)); }
+        let added = 0; let updated = 0; const want = deep ? 100 : 20;
+        let budget = LIM.details;
+        for (let beg = 0; beg < want; beg += 20) {
+          let list = null; try { const j = await lcuRead(info, '/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=' + beg + '&endIndex=' + (beg + 20)); list = j && j.games && Array.isArray(j.games.games) ? j.games.games : []; } catch (e) { notes.push('maçlar: ' + msg(e)); break; }
+          for (const g of list) {
+            const id = String(Math.round(Number(g && g.gameId))); let old = data.matches[id];
+            if (old && !old.partial) {
+              const hasTeamStats = (ps) => Array.isArray(ps) && ps.length >= 2 && ps.every((p) => p && ['k', 'd', 'a', 'cs', 'gold', 'dmg', 'vision'].every((k) => Number.isFinite(p[k])));
+              if (old.runes === undefined || old.spells === undefined || !hasTeamStats(old.players) || !hasPlayerChoices(old.players) || !hasPlayerIcons(old.players)) {
+                let mr = normMatch(g, me.puuid, co); let retry = false;
+                const missing = () => !mr || (old.runes === undefined && !mr.runes) || (old.spells === undefined && !mr.spells) || (!hasTeamStats(old.players) && !hasTeamStats(mr.players)) || (!hasPlayerChoices(old.players) && !hasPlayerChoices(mr.players)) || (!hasPlayerIcons(old.players) && !hasPlayerIcons(mr.players));
+                if (missing()) { if (budget > 0) { budget--; try { const detail = normMatch(await lcuRead(info, '/lol-match-history/v1/games/' + id), me.puuid, co); if (detail) mr = detail; } catch (e) { retry = true; } } else retry = true; }
+                if (!retry && mr) {
+                  old = data.matches[id] = { ...old };
+                  updated++;
+                  if (old.runes === undefined) old.runes = mr.runes;
+                  if (old.spells === undefined) old.spells = mr.spells;
+                  if ((!Array.isArray(old.players) || old.players.length < 2 ||
+                    !hasTeamStats(old.players) && hasTeamStats(mr.players)) && hasPlayerChoices(mr.players)) {
+                    old.players = mr.players;
+                  }
+                  else if ((!hasPlayerChoices(old.players) || !hasPlayerIcons(old.players)) && hasPlayerChoices(mr.players)) {
+                    old.players = old.players.map((p) => {
+                      if (!p) return p;
+                      const matches = mr.players.filter((fresh) => p.puuid ? fresh.puuid === p.puuid :
+                        (p.me && fresh.me) || (p.name && fresh.name === p.name && fresh.team === p.team && fresh.champ === p.champ));
+                      const fresh = matches.length === 1 ? matches[0] : null;
+                      return { ...p, icon: fresh?.icon ?? p.icon ?? null, spells: fresh?.spells ?? p.spells ?? null,
+                        keystone: fresh?.keystone ?? p.keystone ?? null, secondary: fresh?.secondary ?? p.secondary ?? null };
+                    });
+                  }
+                }
+              }
+              continue;
+            }
+            let m = normMatch(g, me.puuid, co); if (!m) continue;
+            if (m.partial && budget > 0) { budget--; try { const m2 = normMatch(await lcuRead(info, '/lol-match-history/v1/games/' + id), me.puuid, co); if (m2) m = m2; } catch (e) { /* ayrinti alinamadi */ } }
+            if (!old) added++; data.matches[id] = m;
+          }
+          if (list.length < 20) break;
+        }
+        const keys = Object.keys(data.matches); if (keys.length > LIM.matches) { keys.sort((a, b) => data.matches[a].t - data.matches[b].t); for (const k of keys.slice(0, keys.length - LIM.matches)) delete data.matches[k]; }
+        // The current-summoner endpoints can change while match details are loading.
+        const confirmed = await lcuRead(info, '/lol-summoner/v1/current-summoner').catch(() => null);
+        if (confirmed?.puuid !== sum.puuid || revision !== accountRevision) return { state: 'noclient', notes };
+        const accountChanged = finishAccountSync(me, data);
+        if (accountChanged) riotAt = 0;
+        return { state: 'ok', me, accountChanged, added, updated, snaps, notes, total: Object.keys(data.matches).length };
+      } catch (e) { return errE(String(e && e.message || e)); }
+    }
     const handlers = {
       'lol:status': async () => { const r = await loadRoster(false); return { roles: ROLES, ready: !r.error, meta: r.error ? null : r.meta, error: r.error ? r.message : null, poolCounts: Object.fromEntries(ROLES.map((x) => [x, (state.pool[x] || []).length])), games: state.hist.length, statsUrl: !!state.statsUrl, windows: (deps.platform || process.platform) === 'win32' }; },
       'lol:champs': async (_e, force) => { const r = await loadRoster(force === true); if (r.error) return r; return { meta: r.meta, champs: roster.map((c) => ({ id: c.id, name: c.name, tags: c.tags, difficulty: c.difficulty, pos: c.pos || null })) }; },
@@ -2047,60 +2151,11 @@ const LOLMOD = (() => {
           };
         } catch (e) { return errE(String(e && e.message || e)); }
       },
-      'lol:sync': async (_e, req) => {
-        try {
-          const bad = await needRoster(); if (bad) return bad; const info = await lcuFind();
-          const deep = req?.deep === true;
-          if (!info) return riotReady() ? await riotSync(deep || req?.force === true, deep) : { state: 'noclient' };
-          const notes = []; const t = now(); const co = champOf(); const msg = (e) => String(e && e.message || e).slice(0, 80);
-          let sum = null; try { sum = await lcuRead(info, '/lol-summoner/v1/current-summoner'); } catch (e) { notes.push('profil: ' + msg(e)); }
-          if (sum && typeof sum === 'object' && sum.puuid) state.me = { puuid: String(sum.puuid).slice(0, 90), name: String(sum.gameName || sum.displayName || sum.summonerName || '').slice(0, 40), tag: String(sum.tagLine || '').slice(0, 10), level: Math.round(Number(sum.summonerLevel)) || 0, icon: Math.round(Number(sum.profileIconId)) || 0 };
-          let snaps = 0; try { const rk = parseRanked(await lcuRead(info, '/lol-ranked/v1/current-ranked-stats')); for (const q of ['solo', 'flex']) if (addSnap(state.lp, rk[q], t, LIM.snaps)) snaps++; state.rank = { solo: rk.solo, flex: rk.flex, t }; } catch (e) { notes.push('derece: ' + msg(e)); }
-          let added = 0; let updated = 0; const me = state.me; const want = deep ? 100 : 20;
-          if (me) {
-            let budget = LIM.details;
-            for (let beg = 0; beg < want; beg += 20) {
-              let list = null; try { const j = await lcuRead(info, '/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=' + beg + '&endIndex=' + (beg + 20)); list = j && j.games && Array.isArray(j.games.games) ? j.games.games : []; } catch (e) { notes.push('maçlar: ' + msg(e)); break; }
-              for (const g of list) {
-                const id = String(Math.round(Number(g && g.gameId))); const old = state.matches[id];
-                if (old && !old.partial) {
-                  const hasTeamStats = (ps) => Array.isArray(ps) && ps.length >= 2 && ps.every((p) => p && ['k', 'd', 'a', 'cs', 'gold', 'dmg', 'vision'].every((k) => Number.isFinite(p[k])));
-                  if (old.runes === undefined || old.spells === undefined || !hasTeamStats(old.players) || !hasPlayerChoices(old.players) || !hasPlayerIcons(old.players)) {
-                    let mr = normMatch(g, me.puuid, co); let retry = false;
-                    const missing = () => !mr || (old.runes === undefined && !mr.runes) || (old.spells === undefined && !mr.spells) || (!hasTeamStats(old.players) && !hasTeamStats(mr.players)) || (!hasPlayerChoices(old.players) && !hasPlayerChoices(mr.players)) || (!hasPlayerIcons(old.players) && !hasPlayerIcons(mr.players));
-                    if (missing()) { if (budget > 0) { budget--; try { const detail = normMatch(await lcuRead(info, '/lol-match-history/v1/games/' + id), me.puuid, co); if (detail) mr = detail; } catch (e) { retry = true; } } else retry = true; }
-                    if (!retry && mr) {
-                      updated++;
-                      if (old.runes === undefined) old.runes = mr.runes;
-                      if (old.spells === undefined) old.spells = mr.spells;
-                      if ((!Array.isArray(old.players) || old.players.length < 2 ||
-                        !hasTeamStats(old.players) && hasTeamStats(mr.players)) && hasPlayerChoices(mr.players)) {
-                        old.players = mr.players;
-                      }
-                      else if ((!hasPlayerChoices(old.players) || !hasPlayerIcons(old.players)) && hasPlayerChoices(mr.players)) {
-                        old.players = old.players.map((p) => {
-                          if (!p) return p;
-                          const matches = mr.players.filter((fresh) => p.puuid ? fresh.puuid === p.puuid :
-                            (p.me && fresh.me) || (p.name && fresh.name === p.name && fresh.team === p.team && fresh.champ === p.champ));
-                          const fresh = matches.length === 1 ? matches[0] : null;
-                          return { ...p, icon: fresh?.icon ?? p.icon ?? null, spells: fresh?.spells ?? p.spells ?? null,
-                            keystone: fresh?.keystone ?? p.keystone ?? null, secondary: fresh?.secondary ?? p.secondary ?? null };
-                        });
-                      }
-                    }
-                  }
-                  continue;
-                }
-                let m = normMatch(g, me.puuid, co); if (!m) continue;
-                if (m.partial && budget > 0) { budget--; try { const m2 = normMatch(await lcuRead(info, '/lol-match-history/v1/games/' + id), me.puuid, co); if (m2) m = m2; } catch (e) { /* ayrinti alinamadi */ } }
-                if (!old) added++; state.matches[id] = m;
-              }
-              if (list.length < 20) break;
-            }
-            const keys = Object.keys(state.matches); if (keys.length > LIM.matches) { keys.sort((a, b) => state.matches[a].t - state.matches[b].t); for (const k of keys.slice(0, keys.length - LIM.matches)) delete state.matches[k]; }
-          }
-          save(); return { state: 'ok', me: state.me, added, updated, snaps, notes, total: Object.keys(state.matches).length };
-        } catch (e) { return errE(String(e && e.message || e)); }
+      'lol:sync': (_e, req) => {
+        if (accountSync) return accountSync;
+        const revision = accountRevision;
+        accountSync = syncAccount(req, revision).finally(() => { accountSync = null; });
+        return accountSync;
       },
       'lol:riot:get': async () => ({ hasKey: !!riot.key, id: riot.id, region: riot.region, regions: Object.keys(RIOT_REG) }),
       'lol:riot:set': async (_e, req) => {
@@ -2306,6 +2361,7 @@ const LOLMOD = (() => {
       'lol:data:clear': async () => {
         try {
           if (!deps.confirm) return errE('Onay penceresi yok; silinmedi.'); const n = Object.keys(state.matches).length; const okc = await deps.confirm({ title: 'League verileri silinsin mi?', message: 'Bu bilgisayarda saklanan ' + n + ' maç, LP geçmişi, profil bilgisi ve arkadaş listesi silinecek. Şampiyon havuzun ve elle girdiğin maç kayıtların silinmez. Bu geri alınamaz.', ok: 'Sil', cancel: 'Vazgeç' }); if (!okc) return { canceled: true };
+          ++accountRevision; state.accounts = {}; delete state.legacyAccountData;
           state.me = null; state.lp = []; state.playerLp = {}; playerCache.clear(); state.matches = {}; state.rank = null;
           ++friendsRead; delete state.friendsSnapshot; save(); return { ok: true };
         } catch (e) { return errE(String(e && e.message || e)); }
