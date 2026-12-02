@@ -8265,7 +8265,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Bu görseli açıkla.": "Describe this image.",
       "Dosya seç": "Choose file",
       "Dosyayı kaldır": "Remove file",
-      "En fazla 16 KB boyutunda bir UTF-8 metin veya kod dosyası seç.": "Choose a UTF-8 text or code file up to 16 KB.",
+      "En fazla 100 MB boyutunda bir UTF-8 metin veya kod dosyası seç.": "Choose a UTF-8 text or code file up to 100 MB.",
+      "Büyük dosyadan soruyla ilgili bölümler seçiliyor…": "Selecting relevant excerpts from the large file…",
+      "Büyük dosya: Kovan soruyla ilgili bölümleri kullanır.": "Large file: Kovan uses excerpts relevant to your question.",
       "Dosya yalnız bu yanıtta kullanılır.": "The file is used only for this reply.",
       "Dosya ekliyken bu mesaj için web araması yapılmadı.": "Web search was skipped for this message because it has an attachment.",
       "Belleğe ekle": "Add to memory",
@@ -8550,7 +8552,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.40';
+  const KOVAN_VER = 'beta 0.1.41';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10981,6 +10983,72 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const form = h('form', { class: 'assist-form' }, status, input, actions);
     let attachment = null;
     let readingFile = false;
+    const fullTextLimit = 16 * 1024;
+    const fileLimit = 100 * 1024 * 1024;
+    const textFileError = 'En fazla 100 MB boyutunda bir UTF-8 metin veya kod dosyası seç.';
+    async function readExcerpts(file, question) {
+      const words = [...new Set(question.toLocaleLowerCase('tr').match(/[\p{L}\p{N}_]{3,}/gu) || [])]
+        .filter(word => !/^(this|that|file|what|the|and|find|nedir|nasıl|dosya(?:yı|da|daki)?|bunu|olan|için|bana|lütfen|açıkla|göster|incele|hakkında)$/u.test(word))
+        .slice(0, 24);
+      const decoder = new TextDecoder('utf-8', { fatal: true });
+      const encoder = new TextEncoder();
+      const ranked = [];
+      let first, last, offset = 0, rest = '', overlap = '', hasText = false;
+      function consume(text) {
+        if (text.includes('\0')) throw new Error('file type');
+        const chunk = { offset: Math.max(0, offset - overlap.length), text: overlap + text, score: 0 };
+        const lower = chunk.text.toLocaleLowerCase('tr');
+        for (const word of words) if (lower.includes(word)) chunk.score++;
+        if (text.trim()) {
+          hasText = true;
+          first ??= chunk;
+          last = chunk;
+          if (chunk.score && (ranked.length < 10 || chunk.score > ranked.at(-1).score)) {
+            ranked.push(chunk);
+            ranked.sort((a, b) => b.score - a.score || a.offset - b.offset);
+            if (ranked.length > 10) ranked.pop();
+          }
+        }
+        offset += text.length;
+        overlap = text.slice(-160);
+      }
+      const chunkSize = 1200;
+      const reader = file.stream().getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          rest += decoder.decode(value, { stream: true });
+          let start = 0;
+          while (rest.length - start > chunkSize) {
+            let end = start + chunkSize;
+            const newline = rest.lastIndexOf('\n', end - 1);
+            if (newline >= end - 240) end = newline + 1;
+            else if (/[\uD800-\uDBFF]/.test(rest[end - 1])) end--;
+            consume(rest.slice(start, end));
+            start = end;
+          }
+          rest = rest.slice(start);
+        }
+        if (rest || !hasText) consume(rest + decoder.decode());
+        else consume(decoder.decode());
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+      if (!hasText) throw new Error('empty file');
+      const chosen = new Set([first, last]);
+      const format = item => '[Character offset ' + item.offset + ']\n' + item.text + '\n\n';
+      let used = [...chosen].reduce((sum, item) => sum + encoder.encode(format(item)).length, 0);
+      for (const item of ranked) {
+        if (chosen.has(item)) continue;
+        const bytes = encoder.encode(format(item)).length;
+        if (used + bytes > fullTextLimit) continue;
+        chosen.add(item);
+        used += bytes;
+      }
+      return [...chosen].sort((a, b) => a.offset - b.offset).map(format).join('').trimEnd();
+    }
     const attachmentInfo = h('small', { hidden: true });
     if (host.assistAttachments) {
       const picker = h('input', { type: 'file', hidden: true });
@@ -10998,7 +11066,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         clear();
         const isImage = file.type.startsWith('image/');
         const error = KT(isImage ? 'Görsel eklenemedi. PNG, JPEG veya WebP dene.' :
-          'En fazla 16 KB boyutunda bir UTF-8 metin veya kod dosyası seç.');
+          textFileError);
         readingFile = choose.disabled = true;
         try {
           if (isImage) {
@@ -11022,11 +11090,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
               attachmentInfo.replaceChildren(h('img', { class: 'assist-image', src: encoded, alt: attachment.name }));
             } finally { bitmap.close(); }
           } else {
-            if (!file.size || file.size > 16 * 1024 || file.name.length > 180) throw new Error('file size');
-            const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-            if (!text.trim() || text.includes('\0')) throw new Error('file type');
-            attachment = { name: file.name, text };
-            attachmentInfo.textContent = file.name + ' · ' + KT('Dosya yalnız bu yanıtta kullanılır.');
+            if (!file.size || file.size > fileLimit || file.name.length > 180) throw new Error('file size');
+            if (file.size <= fullTextLimit) {
+              const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+              if (!text.trim() || text.includes('\0')) throw new Error('file type');
+              attachment = { name: file.name, text };
+            } else {
+              attachment = { name: file.name, file };
+            }
+            attachmentInfo.textContent = file.name + ' · ' + KT(attachment.file ?
+              'Büyük dosya: Kovan soruyla ilgili bölümleri kullanır.' : 'Dosya yalnız bu yanıtta kullanılır.');
           }
           attachmentInfo.hidden = remove.hidden = false;
           status.textContent = '';
@@ -11268,7 +11341,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       status.textContent = KT('Yanıt hazırlanıyor…');
       try {
         const turn = { role: 'user', content };
-        const result = await host.assistChat([...history.slice(-8), turn], think.checked, attached);
+        let modelAttachment = attached;
+        if (attached?.file) {
+          status.textContent = KT('Büyük dosyadan soruyla ilgili bölümler seçiliyor…');
+          try {
+            modelAttachment = { name: attached.name, excerpts: true, text: await readExcerpts(attached.file, content) };
+          } catch (_) {
+            current.entry.remove();
+            user.remove();
+            if (!input.value) input.value = content;
+            status.textContent = KT(textFileError);
+            return;
+          }
+          status.textContent = KT('Yanıt hazırlanıyor…');
+        }
+        const result = await host.assistChat([...history.slice(-8), turn], think.checked, modelAttachment);
         if (result?.ok && typeof result.answer === 'string') {
           current.entry.hidden = false;
           renderAnswer(current.entry, result.answer);
