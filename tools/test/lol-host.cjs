@@ -129,6 +129,69 @@ const mkHost = (extra, dir) => wrapH(L.createLolHost(Object.assign({ dataDir: di
     preview.enemies.some((p) => p.name === 'Darius'), 'şampiyon seçimi penceresi iki takımı ve kendi seçimini okur');
   lcuState = 'idle';
   ok((await hl.handlers['lol:lcu'](true)).state === 'idle', 'şampiyon seçimi bitince popup için idle döner');
+  // OP.GG draft counters: the source table shows the selected enemy's win rate.
+  const opggRow = (id, rate, games) => '<li><img src="https://opgg-static.akamaized.net/meta/images/lol/16.23.1/champion/' + id + '.png?v=1623"/><strong>' + rate + '%</strong><span>' + games + '</span></li>';
+  const opggPage = (lane, patch) => '<title>Katarina ' + lane + ' Counters Patch ' + patch + ': Counter Picks | OP.GG</title><span>Win rate</span></div><div><span>Games</span></div></div><ul>' +
+    opggRow('Ahri', 52.25, '1,999') + opggRow('Vladimir', 45.23, '3,281') + opggRow('Galio', 47.42, '4,728') + '</ul>';
+  const kata = { id: 'Katarina', name: 'Katarina' };
+  const sample = opggPage('Middle', '16.23');
+  const result = L.parseOpggCounters(sample, kata, 'mid');
+  ok(result?.patch === '16.23' && result.picks.length === 2 && result.picks[0].id === 'Vladimir' && result.picks[0].wr === 54.77 && result.picks[0].games === 3281, 'OP.GG: rakibe karşı seçimin maç kazanma oranı, örneklem ve yama');
+  ok(L.parseOpggCounters(sample, kata, 'bot') === null && L.parseOpggCounters(sample, { id: 'Ahri', name: 'Ahri' }, 'mid') === null, 'OP.GG: yanlış koridor veya şampiyon sayfası reddedilir');
+  let draftClock = 10000;
+  const opggCalls = [];
+  const championData = { data: { ...DATA, ...Object.fromEntries([mk('Katarina', 55, ['Assassin', 'Mage'], 4, 3, 9, 8, 125, 642, 28, 32)]) } };
+  const draft = { localPlayerCellId: 2, myTeam: [{ cellId: 2, assignedPosition: 'middle' }], theirTeam: [{ cellId: 7, championId: 55 }], actions: [] };
+  const draftHost = mkHost({ now: () => draftClock, lcu: { find: async () => ({ port: 1234 }), get: async () => draft },
+    get: async (host, url) => {
+      if (host === 'op.gg') {
+        opggCalls.push(url);
+        if (url.endsWith('/mid')) return sample;
+        if (url === '/lol/champions/darius/counters/top') {
+          return '<title>Darius Top Counters Patch 16.23: Counter Picks | OP.GG</title><span>Win rate</span></div><div><span>Games</span></div></div><ul>' +
+            ['Garen', 'Kayle', 'Sion', 'Ornn', 'Malphite', 'Teemo'].map((id, i) => opggRow(id, 41 + i, '1,100')).join('') + '</ul>';
+        }
+        return opggPage('ADC', '16.20');
+      }
+      if (/champion\.json$/.test(url)) return JSON.stringify(championData);
+      return get(host, url);
+    } }, path.join(tmp, 'draft-opgg'));
+  const pollDraft = () => draftHost.handlers['lol:lcu'](true);
+  await draftHost.handlers['lol:champs']();
+  const queued = await pollDraft();
+  await new Promise(setImmediate);
+  const draftMid = await pollDraft();
+  ok(queued.counters[0]?.state === 'loading' && draftMid.counters[0]?.inferred && draftMid.counters[0]?.role === 'mid' &&
+    draftMid.counters[0]?.picks[0]?.wr === 54.77 && opggCalls.join() === '/lol/champions/katarina/counters/mid', 'Blitz: görünen Katarina seçimi için Mid tahmini, ağ isteği ve önbellek');
+  draft.theirTeam[0].assignedPosition = 'bottom';
+  ok(!(await pollDraft()).counters.length && opggCalls.length === 1, 'Blitz: Mid oynarken doğrulanmış ADC için istek atılmaz');
+  draft.myTeam[0].assignedPosition = 'bottom';
+  draftClock += 2000;
+  await pollDraft();
+  await new Promise(setImmediate);
+  const draftBot = await pollDraft();
+  ok(draftBot.counters[0]?.role === 'bot' && !draftBot.counters[0]?.inferred && draftBot.counters[0]?.state === 'none' &&
+    opggCalls.at(-1)?.endsWith('/adc'), 'Blitz: bilinen ADC rolü tahmini geçer ve eski yama gösterilmez');
+  draft.myTeam[0].assignedPosition = 'middle';
+  draft.theirTeam = [];
+  draft.actions = [[{ actorCellId: 7, type: 'pick', championId: 55, isAllyAction: false, completed: false }]];
+  ok(!(await pollDraft()).counters.length, 'Blitz: tamamlanmamış rakip aksiyonundan sayaç çıkarılmaz');
+  draft.actions[0][0].completed = true;
+  ok((await pollDraft()).counters[0]?.name === 'Katarina' && opggCalls.length === 2, 'Blitz: görünen tamamlanmış rakip seçimi önbelleği kullanır');
+
+  draft.myTeam[0].assignedPosition = 'top';
+  draft.actions = [];
+  draft.theirTeam = [{ cellId: 7, championId: 55 }, { cellId: 8, championId: 122 }, { cellId: 9, championId: 222 }];
+  draftClock += 2000;
+  await pollDraft();
+  await new Promise(setImmediate);
+  const topDraft = await pollDraft();
+  ok(topDraft.counters.length === 1 && topDraft.counters[0]?.id === 'Darius' && topDraft.counters[0]?.inferred &&
+    topDraft.counters[0]?.picks?.length === 5 && topDraft.counters[0]?.picks[0]?.wr === 59 &&
+    opggCalls.at(-1) === '/lol/champions/darius/counters/top', 'Blitz: Top oynarken Katarina ve Jinx elenir, Darius için yalnız beş karşı seçim gösterilir');
+  draft.theirTeam[2].assignedPosition = 'top';
+  ok((await pollDraft()).counters[0]?.id === 'Jinx' && !(await pollDraft()).counters[0]?.inferred, 'Blitz: kesin Top bilgisi alışılmadık şampiyonda da tahmini geçer');
+
   const hmac = mkHost({ platform: 'darwin' }); ok((await hmac.handlers['lol:lcu']()).state === 'noclient', 'LCU: Windows dışında bulunmaz → noclient');
 
   // ---- TUM sampiyonlar: ~170 sentetik sampiyon (gercek Data Dragon sekliyle; ozel kimlikler dahil), her sampiyon rakip, her rol

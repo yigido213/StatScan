@@ -161,8 +161,8 @@ function start(ctx) {
         if (!inSelect) {
           inSelect = true;
           const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-          const width = Math.min(520, wa.width - 24);
-          const height = Math.min(440, wa.height - 24);
+          const width = Math.min(630, wa.width - 24);
+          const height = Math.min(480, wa.height - 24);
           const popup = new BrowserWindow({ width, height, x: wa.x + wa.width - width - 12, y: wa.y + 12,
             title: 'Blitz · Şampiyon seçimi', show: false, alwaysOnTop: true, skipTaskbar: true,
             autoHideMenuBar: true, backgroundColor: windowTheme.backgroundColor,
@@ -197,11 +197,23 @@ function start(ctx) {
       section{padding:12px;border:1px solid var(--surface2);border-radius:12px}ul{list-style:none;padding:0;margin:0}
       li{display:flex;justify-content:space-between;gap:6px;padding:8px 0;border-top:1px solid var(--surface);overflow-wrap:anywhere}
       small{flex:none;color:var(--muted)}li.me{color:var(--accent);font-weight:600}
+      .draft-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,1fr);gap:12px;align-items:start}
+      .draft-counters h2{color:var(--accent);margin:0}.draft-counters p{margin:0;color:var(--muted);line-height:1.35}
+      .counter-card{margin-top:10px;padding-top:10px;border-top:1px solid var(--surface2)}
+      .counter-card h3{font-size:14px;margin:0 0 4px}.counter-card li{display:grid;grid-template-columns:minmax(0,1fr) auto 60px;align-items:center}.counter-card li b{text-align:right}
+      .counter-card b{color:var(--accent);font-variant-numeric:tabular-nums}.counter-meta{display:block;margin:4px 0}
+      @media(max-width:500px){.draft-layout{grid-template-columns:1fr}.draft-counters{grid-row:1}}
     </style>
-    <span class="eyebrow">Blitz</span><h1>Şampiyon <em>seçimi.</em></h1><main><section><h2>Takımım</h2><ul id="allies"></ul></section>
+    <span class="eyebrow">Blitz</span><h1>Şampiyon <em>seçimi.</em></h1><div class="draft-layout">
+    <main><section><h2>Takımım</h2><ul id="allies"></ul></section>
     <section><h2>Rakip takım</h2><ul id="enemies"></ul></section></main>
+    <section class="draft-counters" aria-labelledby="counter-title"><h2 id="counter-title">OP.GG · Karşı seçimler</h2><div id="draft-counters"></div></section></div>
     <script>
+      let lastSnapshot = '';
       function renderTeams(snapshot) {
+        const signature = JSON.stringify(snapshot);
+        if (signature === lastSnapshot) return;
+        lastSnapshot = signature;
         const roles = { top: 'Üst', jungle: 'Orman', mid: 'Orta', bot: 'ADC', support: 'Destek' };
         for (const side of ['allies', 'enemies']) {
           const list = document.getElementById(side);
@@ -211,13 +223,45 @@ function start(ctx) {
             const name = document.createElement('span');
             name.textContent = player.name || 'Seçim bekleniyor';
             const role = document.createElement('small');
-            role.textContent = roles[player.role] || '';
+            role.textContent = (roles[player.role] || '') + (player.inferred ? ' · Tahmin' : '');
             row.append(name, role);
             return row;
           });
           if (!rows.length) { const row = document.createElement('li'); row.textContent = 'Seçimler henüz görünmüyor'; rows.push(row); }
           list.replaceChildren(...rows);
         }
+        const add = (parent, tag, text, cls) => {
+          const element = document.createElement(tag);
+          element.textContent = text;
+          if (cls) element.className = cls;
+          parent.append(element);
+          return element;
+        };
+        const content = document.createDocumentFragment();
+        const cards = snapshot.counters || [];
+        if (!cards.length) {
+          const lane = roles[snapshot.myRole];
+          add(content, 'p', lane ? lane + ' koridorundaki rakip bekleniyor.' : 'Koridorun belirleniyor.', 'counter-meta');
+        }
+        for (const card of cards) {
+          const block = add(content, 'div', '', 'counter-card');
+          add(block, 'h3', card.name + ' · ' + roles[card.role] + (card.inferred ? ' (tahmin)' : ''));
+          if (card.state !== 'ok') {
+            const message = card.state === 'loading' ? 'OP.GG verisi alınıyor…' :
+              card.state === 'unavailable' ? 'OP.GG’ye ulaşılamadı.' : 'Bu koridor için güncel karşı seçim verisi yok.';
+            add(block, 'p', message);
+            continue;
+          }
+          add(block, 'small', 'Yama ' + card.patch + ' · Zümrüt+ · Tüm sunucular', 'counter-meta');
+          const list = add(block, 'ul', '');
+          for (const pick of card.picks) {
+            const item = add(list, 'li', '');
+            add(item, 'span', pick.name);
+            add(item, 'small', pick.games.toLocaleString('tr-TR') + ' maç');
+            add(item, 'b', new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 2 }).format(pick.wr / 100));
+          }
+        }
+        document.getElementById('draft-counters').replaceChildren(content);
       }
     </script></html>`;
 

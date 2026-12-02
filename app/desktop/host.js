@@ -903,6 +903,38 @@ const LOLMOD = (() => {
   }
 
   /* ---------- counterpick.lol (isteğe bağlı, kullanıcı anahtarı + onay): yalnız SAYILAR okunur ---------- */
+  const OPGG_HOST = 'op.gg';
+  const OPGG_LANES = { top: 'Top', jungle: 'Jungle', mid: 'Middle', bot: 'ADC', support: 'Support' };
+  function draftRoleGuess(champion, player) {
+    const smite = [player?.spell1Id, player?.spell2Id].some((id) => Number(id) === 11);
+    const weights = roleWeights(champion, smite ? { summonerSpells: { summonerSpellOne: { displayName: 'Smite' } } } : null);
+    const role = ROLE_ORDER.reduce((best, lane) => weights[lane] > weights[best] ? lane : best, champion.pos?.[0] || 'mid');
+    const total = ROLE_ORDER.reduce((sum, lane) => sum + weights[lane], 0);
+    const scores = Object.fromEntries(ROLE_ORDER.map((lane) => [lane, weights[lane] / total]));
+    return { role, scores };
+  }
+  function parseOpggCounters(html, champion, role) {
+    const title = /<title>([^<]{1,200})<\/title>/i.exec(html)?.[1];
+    const header = title && /^(.+?) (Top|Jungle|Middle|Mid|ADC|Bottom|Bot|Support) Counters Patch (\d{1,2}\.\d{1,2})(?:[A-Z])?:/i.exec(title);
+    const lane = header && header[2].toLowerCase();
+    const pageRole = LIVE_POS[lane?.toUpperCase()] || (lane === 'adc' ? 'bot' : '');
+    if (!header || pageRole !== role) return null;
+    const slug = (name) => cpKey(name.replace(/&#(?:x0*27|0*39);|&apos;/gi, "'").replace(/&amp;/gi, '&'));
+    if (![champion.id, champion.name].some((name) => slug(name) === slug(header[1]))) return null;
+    const list = />Win rate<\/span>.{0,600}?>Games<\/span>\s*<\/div>\s*<\/div>\s*<ul\b[^>]*>([\s\S]*?)<\/ul>/is.exec(html)?.[1];
+    if (!list) return null;
+    const results = new Map();
+    for (const item of list.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
+      const id = /\/champion\/([a-z0-9]+)\.png\b/i.exec(item[1])?.[1];
+      const rate = /<strong\b[^>]*>\s*(\d{1,3}(?:\.\d{1,2})?)%\s*<\/strong>/i.exec(item[1]);
+      const count = rate && /<span\b[^>]*>\s*(\d{1,3}(?:,\d{3})+|\d+)\s*<\/span>/i.exec(item[1].slice(rate.index + rate[0].length));
+      const winRate = Number(rate?.[1]);
+      const games = Number(count?.[1].replace(/,/g, ''));
+      if (!id || id.toLowerCase() === champion.id.toLowerCase() || !(winRate >= 0 && winRate < 50) || !Number.isSafeInteger(games) || games < 1) continue;
+      results.set(id, { id, wr: Math.round((100 - winRate) * 100) / 100, games });
+    }
+    return { patch: header[3], picks: [...results.values()].sort((a, b) => b.wr - a.wr || b.games - a.games).slice(0, 5) };
+  }
   const CP_HOST = 'www.counterpick.lol';
   const cpKebab = (s) => String(s || '').toLowerCase().replace(/&/g, ' ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const cpKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1605,8 +1637,36 @@ const LOLMOD = (() => {
         res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (e) { reject(e); } });
       }); req.on('timeout', () => req.destroy(new Error('zaman aşımı'))); req.on('error', reject); req.end();
     });
+    const selectCounters = new Map();
+    let counterPending = false;
+    let counterNext = 0;
+    function selectCounterCard(champion, role) {
+      const slug = (champion.id === 'MonkeyKing' ? 'wukong' : champion.id).toLowerCase();
+      const key = slug + '/' + role + '@' + rosterMeta?.version;
+      const hit = selectCounters.get(key);
+      if (hit && now() < hit.expires) return hit.result;
+      if (!counterPending && now() >= counterNext && ID_RE.test(slug) && OPGG_LANES[role]) {
+        counterPending = true;
+        counterNext = now() + 2000;
+        const patchNumber = (version) => { const [major, minor] = String(version).split('.').map(Number); return major * 100 + minor; };
+        const path = '/lol/champions/' + slug + '/counters/' + (role === 'bot' ? 'adc' : role);
+        void Promise.resolve().then(() => httpGet(OPGG_HOST, path, 2 * 1024 * 1024)).then((html) => {
+          const data = parseOpggCounters(html, champion, role);
+          if (!data || patchNumber(data.patch) < patchNumber(rosterMeta?.version)) return { state: 'none' };
+          const names = new Map(roster.map((c) => [c.id.toLowerCase(), c.name]));
+          names.set('wukong', names.get('monkeyking'));
+          return { state: data.picks.length ? 'ok' : 'none', patch: data.patch,
+            picks: data.picks.map((pick) => ({ ...pick, name: names.get(pick.id.toLowerCase()) || pick.id })) };
+        }).catch(() => ({ state: 'unavailable' })).then((result) => {
+          if (selectCounters.size >= 200) selectCounters.delete(selectCounters.keys().next().value);
+          selectCounters.set(key, { result, expires: now() + (result.state === 'ok' ? 30 * 60e3 : 60e3) });
+        }).finally(() => { counterPending = false; });
+      }
+      return { state: 'loading' };
+    }
     let selectConnection = null;
     let selectRoster = null;
+    let selectRosterRetryAt = 0;
     async function selectPopupData() {
       const info = selectConnection || await lcuFind();
       if (!info) return { state: 'noclient' };
@@ -1615,15 +1675,61 @@ const LOLMOD = (() => {
       try { session = await lcuRead(info, '/lol-champ-select/v1/session', 1500); }
       catch (e) { selectConnection = null; return { state: 'unavailable' }; }
       if (!Array.isArray(session?.myTeam) || !session.myTeam.length) return { state: 'idle' };
-      if (!roster && !selectRoster) selectRoster = needRoster().catch(() => null);
-      const names = new Map((roster || []).map((champion) => [String(champion.key), champion.name]));
-      const rows = (team) => (Array.isArray(team) ? team : []).slice(0, 10).map((player) => {
-        const pick = Number(player?.championId || player?.championPickIntent);
-        return { name: Number.isSafeInteger(pick) && pick > 0 ? names.get(String(pick)) || 'Şampiyon #' + pick : '',
-          role: LCU_ROLE[String(player?.assignedPosition || '').toLowerCase()] || '',
-          me: player?.cellId != null && player.cellId === session.localPlayerCellId };
+      if (!roster && !selectRoster && now() >= selectRosterRetryAt) {
+        selectRoster = needRoster().catch(() => null).finally(() => {
+          selectRoster = null;
+          selectRosterRetryAt = now() + 15000;
+        });
+      }
+      const known = new Map((roster || []).map((champion) => [Number(champion.key), champion]));
+      const actions = (Array.isArray(session.actions) ? session.actions : []).flat().filter((a) =>
+        a?.type === 'pick' && a.completed === true && a.isAllyAction === false && Number(a.championId) > 0);
+      const rows = (team, enemy = false) => (Array.isArray(team) ? team : []).slice(0, 10).map((player) => {
+        const picked = Number(player?.championId || (enemy && actions.find((a) => a.actorCellId === player?.cellId)?.championId));
+        const pick = picked || Number(player?.championPickIntent);
+        const champion = known.get(pick);
+        const assigned = LCU_ROLE[String(player?.assignedPosition || '').toLowerCase()] || LIVE_POS[String(player?.assignedPosition || '').toUpperCase()];
+        const me = !enemy && player?.cellId != null && player.cellId === session.localPlayerCellId;
+        const guess = !assigned && champion && ((enemy && picked) || me) ? draftRoleGuess(champion, player) : null;
+        return { name: Number.isSafeInteger(pick) && pick > 0 ? champion?.name || 'Şampiyon #' + pick : '',
+          role: assigned || guess?.role || '', inferred: Boolean(guess), scores: guess?.scores,
+          me, id: enemy && picked ? champion?.id : '' };
       });
-      return { state: 'champselect', allies: rows(session.myTeam), enemies: rows(session.theirTeam) };
+      const allies = rows(session.myTeam);
+      const visibleEnemies = Array.isArray(session.theirTeam) ? session.theirTeam : [];
+      const enemies = rows(visibleEnemies, true);
+      for (const a of actions) {
+        const champion = known.get(Number(a.championId));
+        if (!champion || enemies.some((p) => p.id === champion.id)) continue;
+        // If the enemy team array is unavailable, completed visible draft actions still identify picks.
+        if (!visibleEnemies.some((p) => p?.cellId === a.actorCellId)) {
+          enemies.push({ id: champion.id, name: champion.name, ...draftRoleGuess(champion), inferred: true });
+        }
+      }
+      const byId = new Map((roster || []).map((champion) => [champion.id, champion]));
+      const myRole = allies.find((p) => p.me)?.role || '';
+      let opponent = null;
+      if (myRole && !session.isRerollEnabled) {
+        const confirmed = enemies.find((p) => !p.inferred && p.role === myRole);
+        if (confirmed) opponent = confirmed.id ? confirmed : null;
+        else {
+          const occupied = new Set(enemies.filter((p) => !p.inferred && p.role).map((p) => p.role));
+          let bestScore = 0.20;
+          for (const player of enemies) {
+            if (!player.id || !player.scores) continue;
+            // An occupied primary role makes a plausible alternate lane more likely.
+            const bestOpen = Math.max(...ROLE_ORDER.filter((role) => !occupied.has(role)).map((role) => player.scores[role]));
+            const score = player.scores[myRole];
+            if (score >= bestOpen * 0.65 && score > bestScore) {
+              opponent = player;
+              bestScore = score;
+            }
+          }
+        }
+      }
+      const counter = opponent ? { id: opponent.id, name: opponent.name, role: myRole, inferred: opponent.inferred,
+        ...selectCounterCard(byId.get(opponent.id), myRole) } : null;
+      return { state: 'champselect', allies, enemies, myRole, counters: counter ? [counter] : [] };
     }
     const liveRead = async (p) => { if (!LIVE_OK.test(p)) throw new Error('izin verilmeyen uç nokta'); return liveGet(p); };
     let runeMap = null; let runePending = null; let spellMap = null; let spellPending = null;
@@ -2444,7 +2550,7 @@ const LOLMOD = (() => {
       + '<header><b id="t">Blitz</b><span id="cd" class="dim">' + s + ' sn</span><button id="pin">Sabitle</button><button id="x">×</button></header>'
       + '<div class="rows"><button id="prev">‹</button><span id="rk">Tüm ranklar (Emerald+)</span><button id="next">›</button></div><div id="body"></div><script>' + js + '</script></body></html>';
   }
-  return { createLolHost, overlayDecide, lolOverlayHtml, lolGoldHtml, goldCompare, goldOf, createTabWatcher, TAB_PS, parseRoles, ROLE_HOST, normChamp, parseChampions, heuristic, adv, rank, rosterZ, roleFit, wilson, personal, personalAll, parseStats, parseLcuCmd, mapSession, ROLES, LIM, DD_HOST, absLp, parseRanked, assignRoles, roleWeights, validateRunePage, parsePlayerQuery, parseFriends, histRunes, buildRuneNames, cpRunesFromText, LCU_WRITE_OK, parseCpMatchup, parseCpCounters, cpKebab, parseLive, analyzeLive, parseRunes, LIVE_OK, normRank, addSnap, lpSeries, lpEvents, todayLp, normMatch, overview, champStats, roleStats, partnerStats, attrLp, banPicks, compAnalysis, mkFilter, laneRole, LCU_OK, parseItems, buildItemAdvice, SUSTAIN, parseMu, aggMu, muRankSet, MU_RANKS, MU_ALL, MU_SLOTS };
+  return { createLolHost, parseOpggCounters, overlayDecide, lolOverlayHtml, lolGoldHtml, goldCompare, goldOf, createTabWatcher, TAB_PS, parseRoles, ROLE_HOST, normChamp, parseChampions, heuristic, adv, rank, rosterZ, roleFit, wilson, personal, personalAll, parseStats, parseLcuCmd, mapSession, ROLES, LIM, DD_HOST, absLp, parseRanked, assignRoles, roleWeights, validateRunePage, parsePlayerQuery, parseFriends, histRunes, buildRuneNames, cpRunesFromText, LCU_WRITE_OK, parseCpMatchup, parseCpCounters, cpKebab, parseLive, analyzeLive, parseRunes, LIVE_OK, normRank, addSnap, lpSeries, lpEvents, todayLp, normMatch, overview, champStats, roleStats, partnerStats, attrLp, banPicks, compAnalysis, mkFilter, laneRole, LCU_OK, parseItems, buildItemAdvice, SUSTAIN, parseMu, aggMu, muRankSet, MU_RANKS, MU_ALL, MU_SLOTS };
 })();
 
 /* --- Uygulama Akisi (Kovan 'Uygulama Akisi' v0.0.1) ---
