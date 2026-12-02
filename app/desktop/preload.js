@@ -5,7 +5,8 @@ const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 const gameReq = (r) => ({ preset: r && typeof r.preset === 'string' ? r.preset : undefined, resolution: r && r.resolution ? { w: Number(r.resolution.w), h: Number(r.resolution.h) } : undefined, resIdx: r && Number.isInteger(r.resIdx) ? r.resIdx : undefined });
 contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   desktop: true,
-  assistChat: (messages, think) => call('assist:chat', messages, think),
+  assistChat: (messages, think, attachment) => call('assist:chat', messages, think, attachment),
+  assistAttachments: true,
   assistSettings: () => call('assist:settings:get'),
   assistSaveSettings: settings => call('assist:settings:save', settings),
   assistWarm: () => call('assist:warm'),

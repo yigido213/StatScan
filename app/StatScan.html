@@ -1186,6 +1186,12 @@ html:not([data-fx="off"]).kfade, html:not([data-fx="off"]) .kfade *, html:not([d
 .assist-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .assist-sources { margin: 0; padding-inline-start: 22px; font-size: 12px; overflow-wrap: anywhere; }
 .assist-sources a { color: var(--accent); }
+.assist-markdown { min-width: 0; }
+.assist-markdown p { margin: .45em 0; }
+.assist-markdown pre, .assist-table { overflow-x: auto; max-width: 100%; }
+.assist-markdown pre { padding: 8px; background: var(--surface); white-space: pre; border-radius: 6px; }
+.assist-table table { border-collapse: collapse; white-space: normal; }
+.assist-table th, .assist-table td { border: 1px solid var(--line); padding: 5px 8px; text-align: start; }
 .assist-settings { width: min(520px, calc(100% - 36px)); max-height: 90vh; overflow: auto; padding: 20px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .assist-settings::backdrop { background: #0008; }
 .assist-settings form, .assist-settings label:has(textarea) { display: grid; gap: 8px; }
@@ -8251,7 +8257,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Sohbetten bellek öner": "Suggest memories from chat",
       "Özel talimatlar": "Custom instructions",
       "Belleği, özel talimatları ve otomatik web aramasını yönet.": "Manage memory, custom instructions, and automatic web search.",
-      "Bellek (her satıra bir tercih)": "Memory (one preference per line)",
+      "Bellek (her satıra bir tercih veya kod dersi)": "Memory (one preference or coding lesson per line)",
+      "Dosya seç": "Choose file",
+      "Dosyayı kaldır": "Remove file",
+      "En fazla 4 KB boyutunda bir UTF-8 metin veya kod dosyası seç.": "Choose a UTF-8 text or code file up to 4 KB.",
+      "Dosya yalnız bu yanıtta kullanılır.": "The file is used only for this reply.",
+      "Dosya ekliyken bu mesaj için web araması yapılmadı.": "Web search was skipped for this message because it has an attachment.",
       "Belleğe ekle": "Add to memory",
       "Asistan ayarları kaydedilemedi.": "Could not save assistant settings.",
       "Web sorgusu": "Web query",
@@ -8534,7 +8545,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.37';
+  const KOVAN_VER = 'beta 0.1.38';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10963,6 +10974,45 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const think = h('input', { type: 'checkbox' });
     const actions = h('div', { class: 'assist-actions' }, h('label', {}, think, KT('Düşünme modu')), send);
     const form = h('form', { class: 'assist-form' }, status, input, actions);
+    let attachment = null;
+    let readingFile = false;
+    const attachmentInfo = h('small', { hidden: true });
+    if (host.assistAttachments) {
+      const picker = h('input', { type: 'file', hidden: true });
+      const choose = h('button', { type: 'button', class: 'cv-btn' }, KT('Dosya seç'));
+      const remove = h('button', { type: 'button', class: 'cv-btn', hidden: true }, KT('Dosyayı kaldır'));
+      const clear = () => {
+        attachment = null;
+        picker.value = '';
+        attachmentInfo.hidden = remove.hidden = true;
+      };
+      choose.addEventListener('click', () => picker.click());
+      remove.addEventListener('click', clear);
+      picker.addEventListener('change', async () => {
+        const file = picker.files[0];
+        if (!file) return;
+        clear();
+        const error = KT('En fazla 4 KB boyutunda bir UTF-8 metin veya kod dosyası seç.');
+        readingFile = choose.disabled = true;
+        try {
+          if (!file.size || file.size > 4096 || file.name.length > 180) throw new Error('file size');
+          const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+          if (!text.trim() || text.includes('\0')) throw new Error('file type');
+          attachment = { name: file.name, text };
+          attachmentInfo.textContent = file.name + ' · ' + KT('Dosya yalnız bu yanıtta kullanılır.');
+          attachmentInfo.hidden = remove.hidden = false;
+          status.textContent = '';
+        } catch (_) {
+          status.textContent = error;
+        } finally {
+          readingFile = choose.disabled = false;
+        }
+      });
+      actions.insertBefore(choose, send);
+      actions.insertBefore(remove, send);
+      form.append(picker, attachmentInfo);
+      form.addEventListener('assist:clear-file', clear);
+    }
     const settingsButton = h('button', { type: 'button', class: 'cv-btn' }, KT('Asistan ayarları'));
     const pane = h('aside', { id: 'kv-assist', class: 'assist-pane', 'aria-labelledby': 'kv-assist-title', hidden: true },
       grip, h('header', { class: 'assist-header' }, h('h2', { id: 'kv-assist-title' }, KT(title)),
@@ -10988,7 +11038,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         h('small', {}, KT('Gerektiğinde Kovan kısa bir sorguyu Bing’e gönderir. Açıkça web araması istediğinde bu ayar kapalı olsa da arar.')),
         h('label', {}, learn, ' ', KT('Sohbetten bellek öner')),
         h('label', {}, KT('Özel talimatlar'), instructions),
-        h('label', {}, KT('Bellek (her satıra bir tercih)'), memory),
+        h('label', {}, KT('Bellek (her satıra bir tercih veya kod dersi)'), memory),
         feedback, h('div', { class: 'assist-actions' }, close, save));
       dialog.append(settingsForm);
       document.body.append(dialog);
@@ -11094,10 +11144,42 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       size(sizes[event.key], true);
     });
     function append(role, text) {
-      const entry = h('p', { class: 'assist-message', 'data-role': role }, text);
+      const entry = h('div', { class: 'assist-message', 'data-role': role }, text);
       messages.append(entry);
       messages.scrollTop = messages.scrollHeight;
       return entry;
+    }
+    function renderAnswer(entry, answer) {
+      const inline = (node, value) => {
+        for (const token of value.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/)) {
+          if (token.startsWith('**') && token.endsWith('**') && token.length > 4) node.append(h('strong', {}, token.slice(2, -2)));
+          else if (token.startsWith('`') && token.endsWith('`') && token.length > 2) node.append(h('code', {}, token.slice(1, -1)));
+          else node.append(token);
+        }
+        return node;
+      };
+      const cells = line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, '|'));
+      const separator = line => line.includes('|') && cells(line).every(cell => /^:?-{3,}:?$/.test(cell));
+      const lines = answer.split(/\r?\n/);
+      entry.textContent = '';
+      entry.classList.add('assist-markdown');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^\s*```/.test(line)) {
+          const code = [];
+          while (++i < lines.length && !/^\s*```\s*$/.test(lines[i])) code.push(lines[i]);
+          entry.append(h('pre', {}, h('code', {}, code.join('\n'))));
+        } else if (line.includes('|') && lines[i + 1] && separator(lines[i + 1]) && cells(line).length === cells(lines[i + 1]).length) {
+          const headings = cells(line);
+          const body = h('tbody');
+          const table = h('table', {}, h('thead', {}, h('tr', {}, ...headings.map(cell => inline(h('th', { scope: 'col' }), cell)))), body);
+          i++;
+          while (lines[i + 1]?.includes('|') && cells(lines[i + 1]).length === headings.length) {
+            body.append(h('tr', {}, ...cells(lines[++i]).map(cell => inline(h('td'), cell))));
+          }
+          entry.append(h('div', { class: 'assist-table' }, table));
+        } else if (line.trim()) entry.append(inline(h('p'), line));
+      }
     }
     function unavailable() {
       status.textContent = KT('Sohbeti kullanmak için Kovan masaüstü uygulamasını güncelle.');
@@ -11139,7 +11221,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const content = input.value.trim();
-      if (!content || current) return;
+      if (!content || current || readingFile) return;
+      const attached = attachment;
       const user = append('user', content);
       current = { entry: append('assistant', '') };
       current.entry.hidden = true;
@@ -11148,10 +11231,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       status.textContent = KT('Yanıt hazırlanıyor…');
       try {
         const turn = { role: 'user', content };
-        const result = await host.assistChat([...history.slice(-8), turn], think.checked);
+        const result = await host.assistChat([...history.slice(-8), turn], think.checked, attached);
         if (result?.ok && typeof result.answer === 'string') {
           current.entry.hidden = false;
-          current.entry.textContent = result.answer;
+          renderAnswer(current.entry, result.answer);
         }
         if (!result?.ok || !current.entry.textContent) {
           status.textContent = KT(errors[result?.error] || 'Yanıt alınamadı. Tekrar dene.');
@@ -11178,9 +11261,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           remember.addEventListener('click', () => openSettings(result.memorySuggestion));
           messages.append(h('small', {}, result.memorySuggestion), remember);
         }
-        history.push(turn, { role: 'assistant', content: current.entry.textContent.slice(0, 4000) });
+        if (!attached) history.push(turn, { role: 'assistant', content: result.answer.slice(0, 4000) });
+        if (attached && attachment === attached) form.dispatchEvent(new Event('assist:clear-file'));
         if (history.length > 8) history.splice(0, history.length - 8);
-        status.textContent = result.webError ? KT(errors[result.webError]) : '';
+        status.textContent = result.webError ? KT(errors[result.webError]) :
+          attached ? KT('Dosya ekliyken bu mesaj için web araması yapılmadı.') : '';
       } catch (_) {
         current.entry.remove();
         user.remove();
