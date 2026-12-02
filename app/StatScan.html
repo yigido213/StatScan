@@ -8265,7 +8265,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Bu görseli açıkla.": "Describe this image.",
       "Dosya seç": "Choose file",
       "Dosyayı kaldır": "Remove file",
-      "En fazla 4 KB boyutunda bir UTF-8 metin veya kod dosyası seç.": "Choose a UTF-8 text or code file up to 4 KB.",
+      "En fazla 16 KB boyutunda bir UTF-8 metin veya kod dosyası seç.": "Choose a UTF-8 text or code file up to 16 KB.",
       "Dosya yalnız bu yanıtta kullanılır.": "The file is used only for this reply.",
       "Dosya ekliyken bu mesaj için web araması yapılmadı.": "Web search was skipped for this message because it has an attachment.",
       "Belleğe ekle": "Add to memory",
@@ -8550,7 +8550,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.39';
+  const KOVAN_VER = 'beta 0.1.40';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10998,7 +10998,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         clear();
         const isImage = file.type.startsWith('image/');
         const error = KT(isImage ? 'Görsel eklenemedi. PNG, JPEG veya WebP dene.' :
-          'En fazla 4 KB boyutunda bir UTF-8 metin veya kod dosyası seç.');
+          'En fazla 16 KB boyutunda bir UTF-8 metin veya kod dosyası seç.');
         readingFile = choose.disabled = true;
         try {
           if (isImage) {
@@ -11022,7 +11022,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
               attachmentInfo.replaceChildren(h('img', { class: 'assist-image', src: encoded, alt: attachment.name }));
             } finally { bitmap.close(); }
           } else {
-            if (!file.size || file.size > 4096 || file.name.length > 180) throw new Error('file size');
+            if (!file.size || file.size > 16 * 1024 || file.name.length > 180) throw new Error('file size');
             const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
             if (!text.trim() || text.includes('\0')) throw new Error('file type');
             attachment = { name: file.name, text };

@@ -43,7 +43,7 @@ function createAssistantRuntime(directory = path.join(path.dirname(process.execP
     const visionModel = projector();
     const child = spawn(executable, [
       '--model', model, '--alias', MODEL, '--host', LOOPBACK, '--port', String(port),
-      '--ctx-size', '4096', '--parallel', '1', '--fit-target', '512',
+      '--ctx-size', '16384', '--parallel', '1', '--fit-target', '512',
       '--jinja', '--no-webui', '--sleep-idle-seconds', '600',
       ...(visionModel ? ['--mmproj', visionModel, '--no-mmproj-offload'] : [])
     ], { cwd: directory, env, windowsHide: true, stdio: 'ignore' });
