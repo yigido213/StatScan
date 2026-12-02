@@ -523,6 +523,10 @@ html:has(#app-lolcounter:not([hidden]))::-webkit-scrollbar { display: none; }
 .toolcard { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); text-align: left; color: var(--ink); font: inherit; cursor: pointer; transition: transform .25s var(--spring), border-color .2s, box-shadow .25s; }
 .toolcard:hover { transform: none; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 16px 34px -22px var(--accent); }
 .toolcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#app-c-guvenlik .toolcard { cursor: grab; user-select: none; -webkit-user-drag: none; }
+#app-c-guvenlik .toolcard.card-dragging { position: relative; z-index: 2; pointer-events: none; opacity: .85; transition: none; }
+#app-c-guvenlik .toolgrid.card-reordering { cursor: grabbing; }
+#app-c-guvenlik .toolcard.card-drop-target { outline: 2px solid var(--accent); outline-offset: -3px; }
 .toolcard .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
 .toolcard .ic svg { width: 22px; height: 22px; }
 .toolcard h3 { font: 700 18px var(--f-body); }
@@ -8552,7 +8556,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.42';
+  const KOVAN_VER = 'beta 0.1.43';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -11762,6 +11766,101 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       else if (catOf(m)) { catGrid[m.cat].append(c); const cn = CATS.find((x) => x[0] === m.cat)[1]; const sec = $('#app-' + m.id); if (sec) { const bk = mk('a', { class: 'kv-back', href: '#/c-' + m.cat }); bk.textContent = '← ' + KT(cn); sec.prepend(bk); } }
     }
     for (const [cid] of CATS) if (!catGrid[cid].children.length) catGrid[cid].append(mk('div', { class: 'toolcard empty' }, '<span class="ic">' + svg('plus') + '</span><h3>Yeni araçlar için yer ayrıldı</h3>'));
+    function enableSecurityCardOrder(g) {
+      const key = 'kovan.security.cardOrder';
+      const cards = new Map([...g.querySelectorAll('button[data-open]')].map((card) => [card.dataset.open, card]));
+      try {
+        const saved = JSON.parse(LS.get(key));
+        if (Array.isArray(saved)) {
+          const order = new Set([...saved, ...cards.keys()]);
+          for (const id of order) if (cards.has(id)) g.append(cards.get(id));
+        }
+      } catch (e) { /* bozuk kayıt varsayılan sırayı korur */ }
+
+      const hint = KL.lang === 'en' ? 'Drag to reorder or use Alt + Left/Right' : 'Sıralamak için sürükle veya Alt + Sol/Sağ tuşlarını kullan';
+      for (const card of cards.values()) {
+        card.title = hint;
+        card.setAttribute('aria-keyshortcuts', 'Alt+ArrowLeft Alt+ArrowRight');
+      }
+      let drag = null;
+      let suppressClick = false;
+      function moveCard(card, target) {
+        const after = !!(card.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
+        g.insertBefore(card, after ? target.nextSibling : target);
+        LS.set(key, JSON.stringify([...g.children].map((item) => item.dataset.open)));
+      }
+      function endDrag(drop) {
+        if (!drag) return;
+        const { card, pointerId, active, target } = drag;
+        drag = null;
+        if (card.hasPointerCapture(pointerId)) card.releasePointerCapture(pointerId);
+        if (!active) return;
+        card.classList.remove('card-dragging');
+        card.style.removeProperty('translate');
+        g.classList.remove('card-reordering');
+        if (target) target.classList.remove('card-drop-target');
+        if (drop && target) {
+          moveCard(card, target);
+          card.focus({ preventScroll: true });
+        }
+      }
+      g.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        suppressClick = false;
+        if (event.pointerType === 'touch') return;
+        const card = event.target.closest('button[data-open]');
+        if (!card || !cards.has(card.dataset.open)) return;
+        drag = { card, pointerId: event.pointerId, x: event.clientX, y: event.clientY, active: false, target: null };
+        card.setPointerCapture(event.pointerId);
+      });
+      g.addEventListener('pointermove', (event) => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!drag.active) {
+          if (Math.hypot(dx, dy) < 7) return;
+          drag.active = suppressClick = true;
+          drag.card.classList.add('card-dragging');
+          g.classList.add('card-reordering');
+        }
+        drag.card.style.translate = dx + 'px ' + dy + 'px';
+        const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('button[data-open]');
+        const target = hit?.parentElement === g && hit !== drag.card ? hit : null;
+        if (target === drag.target) return;
+        if (drag.target) drag.target.classList.remove('card-drop-target');
+        drag.target = target;
+        if (target) target.classList.add('card-drop-target');
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        g.addEventListener(type, (event) => {
+          if (drag?.pointerId === event.pointerId) endDrag(type === 'pointerup');
+        });
+      }
+      g.addEventListener('click', (event) => {
+        if (!suppressClick || !event.detail) return;
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
+      window.addEventListener('blur', () => endDrag(false));
+      g.addEventListener('keydown', (event) => {
+        if (drag && event.key === 'Escape') {
+          event.preventDefault();
+          endDrag(false);
+          return;
+        }
+        if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const card = event.target.closest('button[data-open]');
+        if (!card || !cards.has(card.dataset.open)) return;
+        const target = event.key === 'ArrowLeft' ? card.previousElementSibling :
+          event.key === 'ArrowRight' ? card.nextElementSibling : null;
+        if (!target) return;
+        event.preventDefault();
+        moveCard(card, target);
+        card.focus({ preventScroll: true });
+      });
+    }
+    enableSecurityCardOrder(catGrid.guvenlik);
     const parentOf = (x) => { const m = MODULES.find((q) => q.id === x); return m && !m.owner && catOf(m) ? 'c-' + m.cat : null; };
     const pinTools = MODULES.filter((tool) => !tool.owner);
     const pinSelect = $('#home-pin-select');

@@ -181,6 +181,10 @@ En fazla 16 MiB dosya ve beş katman incelenir. Motor tek baytlık XOR, artan ve
 
 Base64/hex, gzip ve tek dosyalı ZIP katmanları açılabilir. JAR ve birden çok üyeli ZIP arşiv olarak korunur. PE/JAR çıktısında yerel `scanFile` çağrılır; `scoreBox` sonucu çözme güveninden ayrı gösterir. Önizleme 512 baytla sınırlıdır. Testler: `tools/test/xordec.cjs`, `tools/test/ui-xor.mjs`.
 
+## Güvenlik kartlarının sırası
+
+`app/StatScan.html` içindeki `enableSecurityCardOrder` Güvenlik kategorisinin kartlarını sürükleyerek veya Alt + Sol/Sağ ile sıralar. `kovan.security.cardOrder` anahtarında araç kimlikleri yerelde saklanır. Yeni araçlar sona eklenir.
+
 ## Ana sayfada Sabitlenenler
 
 Ana sayfa araç seçicisinde normal Kovan araçları listelenir. Sabitlenenler kategori sayfalarıyla aynı araç kartını kullanır. Kart aracı açar, köşesindeki × sabitlemeyi kaldırır. Araç kimlikleri `kovan.home.pins` altında yerelde saklanır.
