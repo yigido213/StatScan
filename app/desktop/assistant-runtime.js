@@ -24,6 +24,11 @@ async function freePort() {
 function createAssistantRuntime(directory = path.join(path.dirname(process.execPath), 'Kovan-AI')) {
   const executable = path.join(directory, 'llama-server.exe');
   const model = path.join(directory, 'qwen3.5-9b-q4_k_m.gguf');
+  const projector = () => [
+    path.join(directory, 'mmproj.gguf'),
+    path.join(directory, '..', 'Ollama-Local', 'models', 'blobs',
+      'sha256-f836f08f921193f4d6b6a6952dba0a6fb116759d26a757bcb395d570d73976ca')
+  ].find(candidate => existsSync(candidate));
   let runner;
   let starting;
   let closed = false;
@@ -35,14 +40,16 @@ function createAssistantRuntime(directory = path.join(path.dirname(process.execP
     const key = randomBytes(32).toString('hex');
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^LLAMA_/i.test(name)));
     env.LLAMA_API_KEY = key;
+    const visionModel = projector();
     const child = spawn(executable, [
       '--model', model, '--alias', MODEL, '--host', LOOPBACK, '--port', String(port),
       '--ctx-size', '4096', '--parallel', '1', '--fit-target', '512',
-      '--jinja', '--no-webui', '--sleep-idle-seconds', '600'
+      '--jinja', '--no-webui', '--sleep-idle-seconds', '600',
+      ...(visionModel ? ['--mmproj', visionModel, '--no-mmproj-offload'] : [])
     ], { cwd: directory, env, windowsHide: true, stdio: 'ignore' });
     const base = 'http://' + LOOPBACK + ':' + port;
     const headers = { Authorization: 'Bearer ' + key };
-    const state = { child, base, headers };
+    const state = { child, base, headers, vision: Boolean(visionModel) };
     runner = state;
     let exited = false;
     const clearRunner = () => {

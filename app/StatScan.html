@@ -1186,6 +1186,7 @@ html:not([data-fx="off"]).kfade, html:not([data-fx="off"]) .kfade *, html:not([d
 .assist-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .assist-sources { margin: 0; padding-inline-start: 22px; font-size: 12px; overflow-wrap: anywhere; }
 .assist-sources a { color: var(--accent); }
+.assist-image { display: block; max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 6px; margin-top: 6px; }
 .assist-markdown { min-width: 0; }
 .assist-markdown p { margin: .45em 0; }
 .assist-markdown pre, .assist-table { overflow-x: auto; max-width: 100%; }
@@ -8254,10 +8255,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Otomatik web araması": "Automatic web search",
       "Gerektiğinde Kovan kısa bir sorguyu Bing’e gönderir. Açıkça web araması istediğinde bu ayar kapalı olsa da arar.": "When needed, Kovan sends a short query to Bing. Explicit web requests also work with this setting off.",
       "Arama sorgusu oluşturulamadı. Aranacak konuyu belirtip tekrar dene.": "Could not form a search query. Specify the topic and try again.",
-      "Sohbetten bellek öner": "Suggest memories from chat",
+      "Düzeltmelerden öğren, tercihleri öner": "Learn from corrections and suggest preferences",
+      "Ders belleğe kaydedildi": "Lesson saved to memory",
       "Özel talimatlar": "Custom instructions",
       "Belleği, özel talimatları ve otomatik web aramasını yönet.": "Manage memory, custom instructions, and automatic web search.",
-      "Bellek (her satıra bir tercih veya kod dersi)": "Memory (one preference or coding lesson per line)",
+      "Bellek (her satıra bir tercih veya ders)": "Memory (one preference or lesson per line)",
+      "Görsel eklenemedi. PNG, JPEG veya WebP dene.": "Could not attach the image. Try PNG, JPEG, or WebP.",
+      "Yerel görüntü bileşeni bulunamadı.": "The local vision component is missing.",
+      "Bu görseli açıkla.": "Describe this image.",
       "Dosya seç": "Choose file",
       "Dosyayı kaldır": "Remove file",
       "En fazla 4 KB boyutunda bir UTF-8 metin veya kod dosyası seç.": "Choose a UTF-8 text or code file up to 4 KB.",
@@ -8545,7 +8550,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.38';
+  const KOVAN_VER = 'beta 0.1.39';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -10988,18 +10993,41 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       };
       choose.addEventListener('click', () => picker.click());
       remove.addEventListener('click', clear);
-      picker.addEventListener('change', async () => {
-        const file = picker.files[0];
-        if (!file) return;
+      async function attachFile(file) {
+        if (!file || readingFile) return;
         clear();
-        const error = KT('En fazla 4 KB boyutunda bir UTF-8 metin veya kod dosyası seç.');
+        const isImage = file.type.startsWith('image/');
+        const error = KT(isImage ? 'Görsel eklenemedi. PNG, JPEG veya WebP dene.' :
+          'En fazla 4 KB boyutunda bir UTF-8 metin veya kod dosyası seç.');
         readingFile = choose.disabled = true;
         try {
-          if (!file.size || file.size > 4096 || file.name.length > 180) throw new Error('file size');
-          const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-          if (!text.trim() || text.includes('\0')) throw new Error('file type');
-          attachment = { name: file.name, text };
-          attachmentInfo.textContent = file.name + ' · ' + KT('Dosya yalnız bu yanıtta kullanılır.');
+          if (isImage) {
+            if (!/^image\/(png|jpeg|webp)$/.test(file.type) || !file.size || file.size > 16 * 1024 * 1024) throw new Error('image type or size');
+            const bitmap = await createImageBitmap(file);
+            const canvas = document.createElement('canvas');
+            try {
+              const ratio = Math.min(1, 840 / Math.max(bitmap.width, bitmap.height));
+              canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+              canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+              canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+              let encoded = canvas.toDataURL('image/png');
+              if (encoded.length > 1400000) {
+                canvas.width = Math.max(1, Math.round(canvas.width * .6));
+                canvas.height = Math.max(1, Math.round(canvas.height * .6));
+                canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                encoded = canvas.toDataURL('image/png');
+              }
+              if (encoded.length > 1400000) throw new Error('image size');
+              attachment = { name: (file.name || 'image.png').slice(0, 180), image: encoded.split(',')[1] };
+              attachmentInfo.replaceChildren(h('img', { class: 'assist-image', src: encoded, alt: attachment.name }));
+            } finally { bitmap.close(); }
+          } else {
+            if (!file.size || file.size > 4096 || file.name.length > 180) throw new Error('file size');
+            const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+            if (!text.trim() || text.includes('\0')) throw new Error('file type');
+            attachment = { name: file.name, text };
+            attachmentInfo.textContent = file.name + ' · ' + KT('Dosya yalnız bu yanıtta kullanılır.');
+          }
           attachmentInfo.hidden = remove.hidden = false;
           status.textContent = '';
         } catch (_) {
@@ -11007,6 +11035,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         } finally {
           readingFile = choose.disabled = false;
         }
+      }
+      picker.addEventListener('change', () => attachFile(picker.files[0]));
+      input.addEventListener('paste', event => {
+        const file = Array.from(event.clipboardData?.files || []).find(item => item.type.startsWith('image/'));
+        if (!file) return;
+        event.preventDefault();
+        void attachFile(file);
       });
       actions.insertBefore(choose, send);
       actions.insertBefore(remove, send);
@@ -11036,9 +11071,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         h('h2', { id: 'assist-settings-title' }, KT('Asistan ayarları')),
         h('label', {}, web, ' ', KT('Otomatik web araması')),
         h('small', {}, KT('Gerektiğinde Kovan kısa bir sorguyu Bing’e gönderir. Açıkça web araması istediğinde bu ayar kapalı olsa da arar.')),
-        h('label', {}, learn, ' ', KT('Sohbetten bellek öner')),
+        h('label', {}, learn, ' ', KT('Düzeltmelerden öğren, tercihleri öner')),
         h('label', {}, KT('Özel talimatlar'), instructions),
-        h('label', {}, KT('Bellek (her satıra bir tercih veya kod dersi)'), memory),
+        h('label', {}, KT('Bellek (her satıra bir tercih veya ders)'), memory),
         feedback, h('div', { class: 'assist-actions' }, close, save));
       dialog.append(settingsForm);
       document.body.append(dialog);
@@ -11196,6 +11231,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const errors = {
       offline: 'Ollama’ya bağlanılamadı. Ollama’yı başlatıp tekrar dene.',
       local: 'Yerel model başlatılamadı. Tekrar dene.',
+      vision: 'Yerel görüntü bileşeni bulunamadı.',
       model: 'Ollama modeli eksik. Çalıştır: ollama pull qwen3.5:9b-q4_K_M',
       blocked: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.',
       busy: 'Asistan şu anda başka bir yanıt hazırlıyor.',
@@ -11220,10 +11256,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const content = input.value.trim();
+      const content = input.value.trim() || (attachment?.image ? KT('Bu görseli açıkla.') : '');
       if (!content || current || readingFile) return;
       const attached = attachment;
       const user = append('user', content);
+      if (attached?.image) user.append(h('img', { class: 'assist-image', src: 'data:image/png;base64,' + attached.image, alt: attached.name }));
       current = { entry: append('assistant', '') };
       current.entry.hidden = true;
       input.value = '';
@@ -11256,6 +11293,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           messages.append(links);
           messages.scrollTop = messages.scrollHeight;
         }
+        if (result.savedLesson) messages.append(h('small', {}, KT('Ders belleğe kaydedildi') + ' · ' + result.savedLesson));
         if (result.memorySuggestion && host.assistSaveSettings) {
           const remember = h('button', { type: 'button', class: 'cv-btn' }, KT('Belleğe ekle'));
           remember.addEventListener('click', () => openSettings(result.memorySuggestion));
