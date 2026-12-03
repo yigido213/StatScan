@@ -43,7 +43,11 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - `StatScan.html` içindeki `kovanHeroMark`, altıgen çerçeveyi ve K harfini WebGL ile çizer. Ana başlık alanındaki fare hareketi amblemin açısını ve yüzey yansımalarını değiştirir. Fare ayrıldığında amblem başlangıç açısına döner ve çizim döngüsü durur.
 - `theme/workspace.css`, WebGL kullanılamadığında aynı silüeti CSS ile gösterir. Sistem hareket azaltma tercihi ve Kovan'ın arayüz animasyonu anahtarı ambleme de uygulanır. Hover davranışı `tools/test/ui-fx.mjs` ile kontrol edilir.
 
-- Ana sayfada dikey fare tekerleği kaydırmasını `StatScan.html` içindeki `kovanFx` yumuşatır. Efekt, Arayüz animasyonları ayarına ve sistemin hareket azaltma tercihine uyar.
+- Ana sayfada dikey fare tekerleği kaydırmasını `StatScan.html` içindeki `kovanFx` yumuşatır. Art arda tekerlek hareketleri tek kaydırma olarak devam eder ve kaydırma çubuğu kısa süreli renklenir. Efekt, Arayüz animasyonları ayarına ve sistemin hareket azaltma tercihine uyar.
+
+## Görev Yöneticisi kaynak kullanımı
+
+- `StatScan.html` içindeki `kovanSys`, Basic ve Extended süreç tablolarında işlemci ve bellek hücrelerine kullanımla orantılı renk verir. Basic görünümündeki Disk G/Ç sütunu da aynı vurguyu kullanır. Her sütunun renk ölçeği sabittir ve aramadan, sıralamadan veya şüphe puanından bağımsızdır.
 
 ## Depodan doğrudan güncelleme (REPOMOD + `app.js` `repoHandOff`/`checkRepo`)
 - Kovan’ın ekranda görünen beta etiketi app/StatScan.html içindeki KOVAN_VER değeridir. Her uygulama yayınında bir kez artırılır: 0.5.9 → 0.6.0, 0.9.9 → 1.0.0.

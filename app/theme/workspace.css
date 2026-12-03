@@ -17,6 +17,13 @@ h1.editorial, h2.editorial, .drop .editorial, .kv h1.editorial, .infowrap h2.edi
 }
 .home { max-width: 1510px; margin-inline: auto; padding: clamp(16px, 3vw, 48px); isolation: isolate; }
 .home::before, html:not([data-fx="off"]) .home::after { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-fx="off"]):has(#app-home:not([hidden])) { transition: scrollbar-color 220ms ease-out; }
+  html[data-home-scrolling]:not([data-fx="off"]):has(#app-home:not([hidden])) {
+    scrollbar-color: color-mix(in srgb, var(--accent) 58%, var(--line)) transparent;
+  }
+  body { scrollbar-color: var(--line) transparent; }
+}
 .work-hero, .drop {
   position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--line); border-radius: 16px;
   background: radial-gradient(ellipse at 80% 60%, var(--accent-soft), transparent 55%), var(--surface);

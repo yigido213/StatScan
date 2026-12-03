@@ -21,11 +21,16 @@ try {
   assert(await wheel(120));
   assert.equal(await readTop(), 0);
   await page.clock.runFor(32);
+  assert(await page.evaluate(() => document.documentElement.hasAttribute('data-home-scrolling')));
   const intermediate = await readTop();
   assert(intermediate > 0 && intermediate < 120);
   assert(await wheel(120));
-  await page.clock.runFor(200);
+  await page.clock.runFor(16);
+  const nextStep = (await readTop()) - intermediate;
+  assert(nextStep > 5 && nextStep < 38, 'another notch accelerates without snapping to a new easing curve');
+  await page.clock.runFor(404);
   assert.equal(await readTop(), 240);
+  assert(!await page.evaluate(() => document.documentElement.hasAttribute('data-home-scrolling')));
 
   assert(await wheel(120));
   await page.clock.runFor(32);
@@ -33,22 +38,25 @@ try {
   assert(await wheel(-110));
   await page.clock.runFor(32);
   assert(await readTop() < beforeReversal);
-  await page.clock.runFor(180);
+  await page.clock.runFor(390);
   assert.equal(await readTop(), beforeReversal - 110);
 
   assert(await wheel(120));
   await page.locator('#home-title').dispatchEvent('pointerdown');
-  await page.clock.runFor(200);
+  await page.clock.runFor(420);
   assert.equal(await readTop(), beforeReversal - 110);
   assert(!await wheel(120, { ctrlKey: true }));
   assert(!await wheel(120, { deltaX: 160 }));
+  assert(await wheel(120, {}, '#home-pin-select'));
+  await page.locator('#home-pin-select').focus();
   assert(!await wheel(120, {}, '#home-pin-select'));
+  await page.locator('#home-pin-select').blur();
 
   assert(await wheel(-10000));
-  await page.clock.runFor(200);
+  await page.clock.runFor(420);
   assert.equal(await readTop(), 0);
   assert(await wheel(10000));
-  await page.clock.runFor(200);
+  await page.clock.runFor(420);
   assert.equal(await readTop(), await page.evaluate(() => document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight));
 
   await page.evaluate(() => { document.documentElement.dataset.fx = 'off'; });

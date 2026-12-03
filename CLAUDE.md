@@ -33,7 +33,8 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
-- Ana sayfa kaydırma animasyonunu iyileştirme — Codex: başladı.
+- Görev Yöneticisi’nde kaynak kullanım hücreleri renklendirildi — Codex: bitti (Kovan beta 0.6.0). Bellek ve işlemci Basic ile Extended’da, Disk G/Ç Basic’te vurgulanır.
+- Ana sayfa kaydırma animasyonu iyileştirildi — Codex: bitti (Kovan beta 0.6.0). Art arda tekerlek hareketleri akıcı biçimde birleşir ve kaydırma çubuğu kısa süreli renklenir.
 - Ana sayfada fare tekerleği kaydırma animasyonu — Codex: bitti (Kovan beta 0.5.9). Kaydırma, yön değişimi ve hareket azaltma Chromium’da doğrulandı.
 - Görev Yöneticisi tablosu genişletildi (Kovan beta 0.5.8). Extended’da uzun hücreler tek satırda gösteriliyor. Masaüstü ve dar pencere ölçüleri ile süreç araması doğrulandı.
 - StatScan Dinamik Analiz yerel x86 ve x64 DLL’leri ayrı bir Windows Sandbox sürecinde yükler ve yükleme hatasını raporlar. Kovan beta 0.5.7 — Codex: bitti. İki mimari gerçek Sandbox’ta, hazırlık ve raporlama birim testinde doğrulandı.
