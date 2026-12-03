@@ -13,7 +13,7 @@ ok(await pg.evaluate(() => document.querySelector('#settings').open) && await pg
 ok(/Appearance/.test(await pg.textContent('#settings')) && /Start with Windows/.test(await pg.textContent('#settings')), 'Ayarlar İngilizce');
 await pg.keyboard.press('Escape'); await pg.waitForTimeout(100);
 ok(/Settings/.test(await pg.textContent('#side-settings')) && /Security/.test(await pg.textContent('.side')) && /Coding/.test(await pg.textContent('.side')) && /Windows/.test(await pg.textContent('.side')), 'kenar çubuğu İngilizce');
-ok(/Welcome,/.test(await pg.textContent('#home-title')) && /Coding/.test(await pg.textContent('#toolgrid')) && /4 tools|2 tools/.test(await pg.textContent('#toolgrid')), 'Home İngilizce');
+ok(/Welcome,/.test(await pg.textContent('#home-title')) && /Coding/.test(await pg.textContent('#toolgrid')) && await pg.locator('#toolgrid [data-open=compiler]').count() === 1, 'Home İngilizce');
 ok((await pg.title()).startsWith('Home'), 'başlık');
 ok(/Memory Analysis/.test(await pg.textContent('#app-c-windows')) && !/RAM Analizi/.test(await pg.textContent('#app-c-windows')), 'RAM Analizi: kenar çubuğu ve Home kartı İngilizce (Memory Analysis)');
 const roots = { texpack: '#app-texpack', modconv: '#app-modconv', compiler: '#app-compiler', obfuscate: '#app-obfuscate', ramanaliz: '#app-ramanaliz', lolcounter: '#app-lolcounter', imza: '#app-imza', paketleyici: '#app-paketleyici', ioc: '#app-ioc' };

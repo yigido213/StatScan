@@ -77,3 +77,36 @@
   --tint3: #f4dcd4;
   --tint4: #f1dae1;
 }
+
+/* Arka plan paletleri, açık ve koyu görünümden bağımsızdır. */
+:root[data-palette="gold"] { --palette-hue: 44; --palette-sat: 76%; }
+:root[data-palette="ocean"] { --palette-hue: 213; --palette-sat: 72%; }
+:root[data-palette="forest"] { --palette-hue: 151; --palette-sat: 48%; }
+:root[data-palette="violet"] { --palette-hue: 266; --palette-sat: 64%; }
+:root[data-palette="ruby"] { --palette-hue: 343; --palette-sat: 64%; }
+:root[data-palette="slate"] { --palette-hue: 220; --palette-sat: 12%; }
+:root[data-palette] {
+  --palette-color: hsl(var(--palette-hue) var(--palette-sat) 53%);
+  --bg: color-mix(in srgb, #101116, var(--palette-color) 10%);
+  --surface: color-mix(in srgb, #191b20, var(--palette-color) 12%);
+  --surface2: color-mix(in srgb, #22252c, var(--palette-color) 17%);
+  --modal: color-mix(in srgb, #292b33, var(--palette-color) 20%);
+  --line: color-mix(in srgb, #454750, var(--palette-color) 28%);
+  --accent-soft: color-mix(in srgb, var(--surface), var(--palette-color) 24%);
+  --accent: color-mix(in srgb, var(--palette-color), #ffffff 54%);
+  --accent-hover: color-mix(in srgb, var(--accent), #ffffff 30%);
+  --accent-active: color-mix(in srgb, var(--accent), #000000 12%);
+  --accent-ink: #121419;
+  --copper: var(--palette-color);
+}
+:root[data-theme="light"][data-palette] {
+  --bg: color-mix(in srgb, #f8f8fb, var(--palette-color) 11%);
+  --surface: color-mix(in srgb, #ffffff, var(--palette-color) 6%);
+  --surface2: color-mix(in srgb, #f6f7fa, var(--palette-color) 16%);
+  --modal: var(--surface);
+  --line: color-mix(in srgb, #c0c2cb, var(--palette-color) 34%);
+  --accent: color-mix(in srgb, var(--palette-color), #121419 57%);
+  --accent-hover: color-mix(in srgb, var(--accent), #000000 18%);
+  --accent-active: color-mix(in srgb, var(--accent), #000000 28%);
+  --accent-ink: #ffffff;
+}

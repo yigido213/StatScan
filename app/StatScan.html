@@ -1439,7 +1439,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
     <div class="toolgrid" id="home-pin-list"></div>
   </section>
   <h2>Araçlar</h2>
-  <div class="toolgrid" id="toolgrid"></div>
+  <div id="toolgrid"></div>
   <h2>Çalışma alanı</h2>
   <ul class="facts" id="home-facts"></ul>
 </section>
@@ -8556,7 +8556,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.1.44';
+  const KOVAN_VER = 'beta 0.1.45';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -11752,8 +11752,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     for (const [cid, cname, cicon, cdesc] of CATS) {
       const a = mk('a', { class: 'nav-item', href: '#/c-' + cid, 'data-route': 'c-' + cid, 'data-cat': cid, title: cname }, svg(cicon) + '<span></span>'); a.querySelector('span').textContent = cname; nav.append(a); linkOf['c-' + cid] = a;
       const sec = mk('section', { id: 'app-c-' + cid, class: 'kv kv-cat', 'aria-label': cname, hidden: '' }); const hd = pageHeading(cname, 'Kovan', KL.lang === 'en' ? 'tools' : 'araçları'); const g = mk('div', { class: 'toolgrid' }); sec.append(hd, g); prevSec.after(sec); prevSec = sec; catGrid[cid] = g;
-      const n = MODULES.filter((m) => !m.owner && m.cat === cid).length; const cc = mk('button', { type: 'button', class: 'toolcard', 'data-open': 'c-' + cid }, '<span class="ic">' + svg(cicon) + '</span><h3></h3><span class="row"><span class="chip"></span><span>Aç →</span></span>');
-      cc.querySelector('h3').textContent = KT(cname); cc.querySelector('.chip').textContent = KT('{0} araç', n); cc.addEventListener('click', () => go('c-' + cid)); grid.append(cc);
+      const group = mk('section', { class: 'home-tool-group', 'aria-labelledby': 'home-group-' + cid });
+      const title = mk('h3', { id: 'home-group-' + cid });
+      const category = mk('a', { href: '#/c-' + cid, 'data-open': 'c-' + cid }, svg(cicon) + '<span></span>');
+      category.querySelector('span').textContent = KT(cname);
+      title.append(category);
+      const cards = mk('div', { class: 'toolgrid' });
+      cards.append(...MODULES.filter((m) => !m.owner && m.cat === cid).map(makeToolCard));
+      group.append(title, cards);
+      grid.append(group);
     }
     function makeToolCard(m) {
       const c = mk('button', { type: 'button', class: 'toolcard', 'data-open': m.id }, '<span class="ic">' + svg(m.icon) + '</span><h3></h3><span class="row"><span class="chip">' + (m.beta ? 'Beta' : 'Hazır') + (m.ver ? ' · v' + m.ver : '') + '</span><span>Aç →</span></span>');
@@ -11965,10 +11972,39 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const sSwitch = (id, on, fn) => { const c = mk('input', { type: 'checkbox', id: 'st-' + id, class: 'sw', role: 'switch' }); c.checked = !!on; c.addEventListener('change', () => fn(c)); return c; };
     const sSec = (t, note) => { const s = mk('section', { class: 'ssec' }, '<h3></h3>'); s.querySelector('h3').textContent = t; if (note) { const p = mk('p', { class: 'snote' }); p.textContent = note; s.append(p); } return s; };
     function applyTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('statscan-theme', t); } catch (e) { /* depolama yok */ } }
+    const colorPalettes = [
+      ['amber', 'Kehribar (varsayılan)', 'Amber (default)'],
+      ['gold', 'Koyu altın', 'Deep gold'],
+      ['ocean', 'Okyanus mavisi', 'Ocean blue'],
+      ['forest', 'Orman yeşili', 'Forest green'],
+      ['violet', 'Ametist', 'Amethyst'],
+      ['ruby', 'Yakut', 'Ruby'],
+      ['slate', 'Grafit', 'Graphite']
+    ];
+    function applyPalette(value) {
+      const palette = colorPalettes.find(([id]) => id === value)?.[0] || 'amber';
+      const root = document.documentElement;
+      if (palette === 'amber') delete root.dataset.palette;
+      else root.dataset.palette = palette;
+    }
+    applyPalette(LS.get('kovan.palette'));
     function buildSettings() {
       if (sBuilt) return; sBuilt = true; const body = $('#settings-body');
       const g1 = sSec('Görünüm'); const theme = mk('select', { id: 'st-theme' }, '<option value="dark">Koyu</option><option value="light">Açık</option>'); theme.addEventListener('change', () => applyTheme(theme.value));
       g1.append(sRow('theme', 'Tema', 'Tüm Kovan araçlarında geçerlidir.', theme));
+      const palette = mk('select', { id: 'st-palette' });
+      const english = KL.lang === 'en';
+      for (const [id, tr, en] of colorPalettes) {
+        const option = mk('option', { value: id });
+        option.textContent = english ? en : tr;
+        palette.append(option);
+      }
+      palette.addEventListener('change', () => {
+        applyPalette(palette.value);
+        LS.set('kovan.palette', palette.value === 'amber' ? null : palette.value);
+      });
+      g1.append(sRow('palette', english ? 'Background colors' : 'Arka plan renkleri',
+        english ? 'Choose a color palette for light and dark mode.' : 'Açık ve koyu görünüm için renk paleti seç.', palette));
       const scSel = mk('select', { id: 'st-scale' }, [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200].map((v) => '<option value="' + v + '">%' + v + '</option>').join('') + '<option value="custom">Özel…</option>');
       const scIn = mk('input', { id: 'st-scale-n', type: 'number', min: '50', max: '200', step: '1', inputmode: 'numeric', 'aria-label': 'Özel ölçek yüzdesi' }); const scReset = mk('button', { type: 'button', id: 'st-scale-reset' }, 'Sıfırla'); const scWrap = mk('span', { class: 'sscale' }); scWrap.append(scSel, scIn, scReset);
       const paintScale = () => { const v = window.KovanScale ? window.KovanScale.get() : 100; scSel.value = [...scSel.options].some((o) => o.value === String(v)) ? String(v) : 'custom'; scIn.value = String(v); };
@@ -12003,13 +12039,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       g3.append(sRow('auto', 'Açılışta güncellemeyi denetle', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.', swAuto), sRow('check', 'Güncellemeleri denetle', 'Sonucu ayrı bir pencerede gösterir.', chk)); body.append(g3);
       for (const c of [swLogin, swMin, swAuto, chk]) c.disabled = true;
       const g4 = sSec('Veri'); const rst = mk('button', { type: 'button', id: 'st-reset' }, 'Kovan tercihlerini sıfırla'); let rT = 0;
-      rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
+      rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
       g4.append(sRow('reset', 'Tercihleri sıfırla', 'Tema, kenar çubuğu, kullanıcı adı ve animasyon tercihlerini siler. Tarama sonuçlarına ve dosyalarına dokunmaz.', rst)); body.append(g4);
       const g5 = sSec('Hakkında'); const ab = mk('ul', { class: 'sabout' }); for (const [k, v] of [['Kovan', KOVAN_VER], ['StatScan', StatScan.version || ''], ['Çalışma biçimi', host ? 'Masaüstü uygulaması' : 'Tarayıcı sayfası']]) { const li = mk('li', {}, '<b></b><span></span>'); li.firstChild.textContent = k; li.lastChild.textContent = v; ab.append(li); } g5.append(ab); try { KovanAccess.mountSettings(g5, ab); } catch (e) { /* yalnizca masaustu */ } body.append(g5);
       async function hostSet(k, c) { c.disabled = true; stNote.hidden = true; try { const r = await host.settingsSet(k, c.checked); if (r && r.error) { c.checked = !c.checked; stNote.hidden = false; stNote.textContent = r.message || 'Ayar uygulanamadı.'; } else hostFill(r); } catch (e) { c.checked = !c.checked; stNote.hidden = false; stNote.textContent = 'Ayar uygulanamadı: ' + (e && e.message ? e.message : e); } syncMin(); }
       function syncMin() { swMin.disabled = !host || !swLogin.checked; }
       function hostFill(r) { if (!r || r.error) return; swLogin.checked = !!r.openAtLogin; swMin.checked = !!r.startMinimized; swAuto.checked = !!r.autoUpdate; swLogin.disabled = !r.autostart || !r.autostart.supported; swAuto.disabled = false; chk.disabled = false; stNote.hidden = !(r.autostart && !r.autostart.supported); if (!stNote.hidden) stNote.textContent = r.autostart.reason; syncMin(); }
-      S.refresh = async () => { if (S.scalePaint) S.scalePaint(); theme.value = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; S.collapsed.checked = app.classList.contains('collapsed'); S.typing.checked = LS.get('kovan.typing') !== '0'; S.fx.checked = LS.get('kovan.fx') !== '0'; nm.value = user; if (host) { try { hostFill(await host.settingsGet()); } catch (e) { stNote.hidden = false; stNote.textContent = 'Masaüstü ayarları okunamadı.'; } } };
+      S.refresh = async () => { if (S.scalePaint) S.scalePaint(); theme.value = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; palette.value = document.documentElement.dataset.palette || 'amber'; S.collapsed.checked = app.classList.contains('collapsed'); S.typing.checked = LS.get('kovan.typing') !== '0'; S.fx.checked = LS.get('kovan.fx') !== '0'; nm.value = user; if (host) { try { hostFill(await host.settingsGet()); } catch (e) { stNote.hidden = false; stNote.textContent = 'Masaüstü ayarları okunamadı.'; } } };
     }
     function openSettings() { buildSettings(); if (!pal.hidden) palClose(false); S.refresh(); sPrev = document.activeElement; if (hasDlg) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', ''); const f = dlg.querySelector('#st-theme'); if (f) f.focus(); }
     function closeSettings() { if (hasDlg) dlg.close(); else dlg.removeAttribute('open'); if (sPrev && sPrev.focus) sPrev.focus(); }
