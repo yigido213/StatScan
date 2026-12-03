@@ -22,9 +22,9 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Kullanıcı tarafı kaçış yolları: Yardım > 'Depodan yüklenen sürümü sıfırla…'; `statscan-app.config.json` → `update.repo=false` (eski `.ssu`/feed yoluna döner).
 - `KOVAN_VER` (görünen etiket) ile artık 'paket numarası' diye bir şey yok: sürüm kimliği = `app/` git ağaç sha'sı (arayüz/Hakkında'da commit'in ilk 7 hanesi).
 
-## Hotfix kuralı (kullanıcı kararı)
+## Görünen sürüm numarası (kullanıcı kararı, 2026-12-03)
 - **Blitz sürümü:** Blitz’e yayınlanan bir özellik veya hata düzeltmesi geldiğinde `app/StatScan.html` dosyasındaki `MODULES` → `lolcounter.ver` değerini aynı değişiklikte artır. Yeni özellikte minor, düzeltmede patch artır. Bu etiket Kovan’ın `KOVAN_VER` değerinden bağımsızdır.
-- Hata düzeltmeleri (hotfix) Kovan sürüm etiketini (`KOVAN_VER`) ARTIRMAZ (ör. "beta 0.0.3" kalır). Yeni özellik/araç eklenirse Kovan etiketi artar. Günlükte "HOTFIX" yazın. (Eskiden hotfix'te paket numarasının son hanesi de yükseltilirdi; depodan güncellemede paket numarası yok — `app/` değişince güncelleme zaten görülür.)
+- Kovan etiketi beta 0.5.5 ile başlar. Uygulama yayımlanırken, hotfix dahil, app/StatScan.html içindeki KOVAN_VER değerini yayın başına bir kez artır. Baştaki hane hariç her hane 0–9 aralığındadır. Örnek sıra: 0.5.5 → 0.5.6 → 0.5.7 → 0.5.8 → 0.5.9 → 0.6.0. İkinci hane de 9 ise aynı kural geçerlidir: 0.9.9 → 1.0.0. Yalnızca doküman veya test değişiklikleri uygulama yayını sayılmaz.
 
 ## Teslim biçimi (kullanıcı kararı, 2026-11-07)
 - Artık ayrıca bir **.html** dosyası üretmeye/teslim etmeye GEREK YOK (kullanıcı: ".html yapmanıza gerek yok artık"). Not: bu, uygulamanın kaynağı olan `app/StatScan.html` dosyasını değil, ayrıca hazırlanan/teslim edilen .html çıktısını kapsar; `app/StatScan.html` aynen uygulamanın parçasıdır ve paketlenir.
@@ -33,7 +33,8 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
-- Home karşılama paneli küçültüldü, araçlar kategorilere göre listelendi ve Ayarlar’a arka plan paletleri eklendi (Kovan beta 0.1.45).
+- Kovan sürüm etiketi beta 0.5.5 oldu. Uygulama yayınlarında sürüm haneleri 9’dan sonra devreder.
+- Home karşılama paneli küçültüldü, araçlar kategorilere göre listelendi ve Ayarlar’a arka plan paletleri eklendi.
 - HOTFIX: Blitz OP.GG bağlantısı Windows sistem istemcisini kullanır ve geçici ağ hatasını 10 saniye sonra yeniden dener. Blitz 0.10.2 — Codex: bitti. Gerçek OP.GG yanıtıyla Gragas Üst için beş karşı seçim doğrulandı.
 - EXE Dumper PE bellek dökümü — Codex: bitti (Kovan beta 0.1.44). Dökümü kaydet, seçili sürecin ana modülündeki PE başlık ve bölümlerini salt okunur erişimle `-dump.exe` çıktısına yazar. Windows’ta x86/x64 test süreçleri, PID kimliği, kaynak dosyayı koruma ve hata temizliği doğrulandı. EXE Dumper arayüzü, dil ve güncelleyici kontrolleri geçti.
 - Güvenlik kartlarını sıralama — Codex: bitti (beta 0.1.43). Kartlar fareyle sürüklenebilir ve Alt + Sol/Sağ ile taşınabilir. Düzen yerelde kalır. Chromium’da sürükleme, yeniden yükleme ve normal tıklama doğrulandı.
