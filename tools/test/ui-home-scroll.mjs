@@ -7,6 +7,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 480 } });
   const readTop = () => page.evaluate(() => document.scrollingElement.scrollTop);
+  const scrollbarColor = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollbarColor);
   const wheel = (deltaY, options = {}, selector = '#home-title') => page.locator(selector).evaluate(
     (element, init) => !element.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })),
     { deltaY, ...options }
@@ -16,12 +17,16 @@ try {
   await page.clock.install({ time: start });
   await page.clock.pauseAt(start + 1000);
   await page.goto(new URL('../../app/StatScan.html#/home', import.meta.url).href);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.clock.runFor(4000);
+  await page.evaluate(() => { document.scrollingElement.scrollTop = 0; });
   assert(await page.evaluate(() => document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight > 240));
 
+  const idleScrollbarColor = await scrollbarColor();
   assert(await wheel(120));
   assert.equal(await readTop(), 0);
   await page.clock.runFor(32);
-  assert(await page.evaluate(() => document.documentElement.hasAttribute('data-home-scrolling')));
+  assert.equal(await scrollbarColor(), idleScrollbarColor, 'the scrollbar keeps its theme color during animation');
   const intermediate = await readTop();
   assert(intermediate > 0 && intermediate < 120);
   assert(await wheel(120));
@@ -30,7 +35,7 @@ try {
   assert(nextStep > 5 && nextStep < 38, 'another notch accelerates without snapping to a new easing curve');
   await page.clock.runFor(404);
   assert.equal(await readTop(), 240);
-  assert(!await page.evaluate(() => document.documentElement.hasAttribute('data-home-scrolling')));
+  assert.equal(await scrollbarColor(), idleScrollbarColor);
 
   assert(await wheel(120));
   await page.clock.runFor(32);

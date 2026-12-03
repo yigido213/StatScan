@@ -8563,7 +8563,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.6.0';
+  const KOVAN_VER = 'beta 0.6.1';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -12341,7 +12341,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (!scrollFrame) return;
       cancelAnimationFrame(scrollFrame);
       scrollFrame = 0;
-      root.removeAttribute('data-home-scrolling');
     };
     const animateHomeScroll = (now) => {
       if (!active() || home.hidden || document.hidden || page.scrollTop !== lastScrollTop) {
@@ -12389,10 +12388,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         scrollTime = performance.now();
       }
       scrollTarget = target;
-      if (!scrollFrame) {
-        root.setAttribute('data-home-scrolling', '');
-        scrollFrame = requestAnimationFrame(animateHomeScroll);
-      }
+      if (!scrollFrame) scrollFrame = requestAnimationFrame(animateHomeScroll);
     }, { passive: false });
     for (const type of ['pointerdown', 'keydown', 'visibilitychange']) {
       document.addEventListener(type, stopHomeScroll, true);

@@ -43,7 +43,7 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - `StatScan.html` içindeki `kovanHeroMark`, altıgen çerçeveyi ve K harfini WebGL ile çizer. Ana başlık alanındaki fare hareketi amblemin açısını ve yüzey yansımalarını değiştirir. Fare ayrıldığında amblem başlangıç açısına döner ve çizim döngüsü durur.
 - `theme/workspace.css`, WebGL kullanılamadığında aynı silüeti CSS ile gösterir. Sistem hareket azaltma tercihi ve Kovan'ın arayüz animasyonu anahtarı ambleme de uygulanır. Hover davranışı `tools/test/ui-fx.mjs` ile kontrol edilir.
 
-- Ana sayfada dikey fare tekerleği kaydırmasını `StatScan.html` içindeki `kovanFx` yumuşatır. Art arda tekerlek hareketleri tek kaydırma olarak devam eder ve kaydırma çubuğu kısa süreli renklenir. Efekt, Arayüz animasyonları ayarına ve sistemin hareket azaltma tercihine uyar.
+- Ana sayfada dikey fare tekerleği kaydırmasını `StatScan.html` içindeki `kovanFx` yumuşatır. Art arda tekerlek hareketleri tek kaydırma olarak devam eder. Kaydırma çubuğu tema rengini kullanır. Efekt, Arayüz animasyonları ayarına ve sistemin hareket azaltma tercihine uyar.
 
 ## Görev Yöneticisi kaynak kullanımı
 
