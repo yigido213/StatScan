@@ -84,6 +84,10 @@ html:not([data-fx="off"]) .tw.done .typed { background: none; -webkit-text-fill-
 html:not([data-fx="off"]) .home h2::after { content: none; }
 .home-pins { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .home .home-pins .toolgrid:empty { display: none; }
+.home-pin > .toolcard { grid-template-columns: auto minmax(0, 1fr) 28px; column-gap: 8px; }
+.home-pin .toolcard .row { justify-self: end; min-width: 0; text-align: end; }
+.home-pin .toolcard .chip { overflow-wrap: anywhere; }
+.home-pin .home-pin-remove { width: 30px; min-width: 0; padding-inline: 0; }
 .toolgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px; }
 .toolcard { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 12px; min-height: 126px; padding: 18px; }
 .toolcard .ic { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 9px; }

@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- HOTFIX: Sabitlenen kartlarda sürüm etiketi ile kaldırma düğmesi için ayrı alan ayrıldı (Kovan beta 0.5.6).
 - Kovan sürüm etiketi beta 0.5.5 oldu. Uygulama yayınlarında sürüm haneleri 9’dan sonra devreder.
 - Home karşılama paneli küçültüldü, araçlar kategorilere göre listelendi ve Ayarlar’a arka plan paletleri eklendi.
 - HOTFIX: Blitz OP.GG bağlantısı Windows sistem istemcisini kullanır ve geçici ağ hatasını 10 saniye sonra yeniden dener. Blitz 0.10.2 — Codex: bitti. Gerçek OP.GG yanıtıyla Gragas Üst için beş karşı seçim doğrulandı.
