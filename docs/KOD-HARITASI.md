@@ -38,10 +38,12 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 
 - Electron ana penceresi `app/desktop/assets/icon.png` dosyasını, Tauri yapılandırması aynı PNG ile `icon.ico` dosyasını kullanır. ICO, görev çubuğu ve Explorer için 16–256 piksel çözünürlükler içerir. Depodan doğrudan güncelleme Electron pencere simgesini yeniler. EXE’ye gömülü simge Windows paketinin kaynak bölümünde bulunur.
 
-## Ana sayfa amblemi
+## Ana sayfa animasyonları
 
 - `StatScan.html` içindeki `kovanHeroMark`, altıgen çerçeveyi ve K harfini WebGL ile çizer. Ana başlık alanındaki fare hareketi amblemin açısını ve yüzey yansımalarını değiştirir. Fare ayrıldığında amblem başlangıç açısına döner ve çizim döngüsü durur.
 - `theme/workspace.css`, WebGL kullanılamadığında aynı silüeti CSS ile gösterir. Sistem hareket azaltma tercihi ve Kovan'ın arayüz animasyonu anahtarı ambleme de uygulanır. Hover davranışı `tools/test/ui-fx.mjs` ile kontrol edilir.
+
+- Ana sayfada dikey fare tekerleği kaydırmasını `StatScan.html` içindeki `kovanFx` yumuşatır. Efekt, Arayüz animasyonları ayarına ve sistemin hareket azaltma tercihine uyar.
 
 ## Depodan doğrudan güncelleme (REPOMOD + `app.js` `repoHandOff`/`checkRepo`)
 - Kovan’ın ekranda görünen beta etiketi app/StatScan.html içindeki KOVAN_VER değeridir. Her uygulama yayınında bir kez artırılır: 0.5.9 → 0.6.0, 0.9.9 → 1.0.0.

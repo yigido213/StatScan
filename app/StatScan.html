@@ -8559,7 +8559,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.5.8';
+  const KOVAN_VER = 'beta 0.5.9';
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -12319,6 +12319,56 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const root = document.documentElement; let off = false; try { off = localStorage.getItem('kovan.fx') === '0'; } catch (e) { /* depolama yok: acik */ }
     if (off) root.setAttribute('data-fx', 'off');
     const mq = matchMedia('(prefers-reduced-motion: reduce)'); const active = () => !mq.matches && root.getAttribute('data-fx') !== 'off';
+    const home = $('#app-home');
+    const page = document.scrollingElement;
+    let scrollFrame = 0;
+    let scrollStart = 0, scrollTarget = 0, scrollTime = 0, lastScrollTop = 0;
+    const stopHomeScroll = () => {
+      cancelAnimationFrame(scrollFrame);
+      scrollFrame = 0;
+    };
+    const animateHomeScroll = (now) => {
+      if (!active() || home.hidden || document.hidden || page.scrollTop !== lastScrollTop) {
+        stopHomeScroll();
+        return;
+      }
+      const progress = Math.max(0, Math.min(1, (now - scrollTime) / 160));
+      const eased = 1 - (1 - progress) ** 3;
+      page.scrollTop = scrollStart + (scrollTarget - scrollStart) * eased;
+      lastScrollTop = page.scrollTop;
+      scrollFrame = progress < 1 ? requestAnimationFrame(animateHomeScroll) : 0;
+    };
+    home.addEventListener('wheel', (event) => {
+      if (!active() || !event.cancelable || event.defaultPrevented || event.ctrlKey || event.shiftKey ||
+          event.metaKey || event.altKey || !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+          event.target.closest('select, textarea, [contenteditable]')) {
+        stopHomeScroll();
+        return;
+      }
+
+      const max = page.scrollHeight - page.clientHeight;
+      const top = page.scrollTop;
+      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? page.clientHeight : 1;
+      const delta = event.deltaY * units;
+      // Discard the remaining distance when the wheel changes direction.
+      const sameDirection = scrollFrame && top === lastScrollTop && (scrollTarget - top) * delta > 0;
+      const target = Math.max(0, Math.min(max, (sameDirection ? scrollTarget : top) + delta));
+      if (target === top) {
+        stopHomeScroll();
+        return;
+      }
+
+      event.preventDefault();
+      scrollStart = lastScrollTop = top;
+      scrollTarget = target;
+      scrollTime = performance.now();
+      if (!scrollFrame) scrollFrame = requestAnimationFrame(animateHomeScroll);
+    }, { passive: false });
+    for (const type of ['pointerdown', 'keydown', 'visibilitychange']) {
+      document.addEventListener(type, stopHomeScroll, true);
+    }
+    window.addEventListener('blur', stopHomeScroll);
+
     const RIP = 'button.primary, .searchbtn, .tools-row button, .side-foot button, .cv-btn';
     document.addEventListener('pointerdown', (e) => {
       if (!active() || e.button > 0 || !e.target.closest) return; const b = e.target.closest(RIP); if (!b || b.disabled) return;
