@@ -2,6 +2,11 @@
 
 Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavraması içindir. **Önce `CLAUDE.md` (kurallar + çalışma günlüğü), sonra bu dosya.** Günlük "ne zaman neyi yaptık" der; bu dosya "kod nerede, nasıl çalışır" der. Bir şeyi değiştirince bu dosyayı da güncelle (ilgili satırı).
 
+## StatScan Dinamik Analiz
+
+- `app/dyn/statscan-dyn.js` DLL’nin PE başlığından x86/x64 mimarisini okur. Varsayılan DLL akışında `collector.ps1`, `dll-runner.cs.txt` kaynağını Windows Sandbox içinde uygun mimari için derleyip izlenen süreç olarak başlatır. Yükleme hatası dinamik rapora girer. `analysis.dllExport` ayarı varsa, uyumlu bir dışa aktarım için ilgili mimarideki `rundll32` kullanılabilir.
+- `node tools/test/dyn-dll.cjs` mimari seçimini, Sandbox’a dosya aktarımını ve rapor bulgularını sınar.
+
 ## Malware Sandbox (Electron)
 
 - Oturum belleğinde üst sınır 120.000 olaydır. Sınırda örnek süreç ağacına bağlı olaylar arka plan gürültüsüne göre önceliklidir. Canlı görünüm sekme başına yalnız son 240 olayı işler.

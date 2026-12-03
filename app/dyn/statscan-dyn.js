@@ -73,7 +73,7 @@ const DEFAULTS = {
     maxDropped: 20,
     maxDroppedMB: 20,
     javaHome: '',              // .jar icin tasinabilir JRE/JDK klasoru (icinde bin\java.exe)
-    dllExport: 'DllMain',
+    dllExport: '',             // bos: Windows yukleyicisi, yalnizca DLL baslatma kodu
     launch: {},                // {"exe":{"program":"{sample}","args":["--x"]}} gibi uzanti/tur bazli komut
     preSteps: [],              // Sandbox icinde ornekten once calisacak PowerShell satirlari
     postSteps: [],             // ornek bittikten sonra calisacak PowerShell satirlari
@@ -195,7 +195,7 @@ function validateConfig(input, deps) {
     else v.analysis.javaHome = an.javaHome;
   }
   const ex = String(an.dllExport === undefined ? D.analysis.dllExport : an.dllExport);
-  if (/^[A-Za-z_#][\w@#?$]{0,63}$/.test(ex)) v.analysis.dllExport = ex; else { errors.push('analysis.dllExport: geçersiz dışa aktarım adı.'); v.analysis.dllExport = D.analysis.dllExport; }
+  if (ex === '' || /^[A-Za-z_#][\w@#?$]{0,63}$/.test(ex)) v.analysis.dllExport = ex; else { errors.push('analysis.dllExport: geçersiz dışa aktarım adı.'); v.analysis.dllExport = D.analysis.dllExport; }
   v.analysis.launch = {};
   if (an.launch !== undefined && !isObj(an.launch)) errors.push('analysis.launch: nesne olmalı.');
   if (isObj(an.launch)) {
@@ -447,12 +447,32 @@ function detectKind(name, buf) {
   if (kind === 'jar' && !pk) kind = '';
   return kind;
 }
-function launchPlan(kind, ext, an, javaMapped) {
+function dllPlatform(buf) {
+  if (!buf || buf.length < 64 || buf.readUInt16LE(0) !== 0x5a4d) return '';
+  const pe = buf.readUInt32LE(0x3c);
+  if (pe < 64 || pe > buf.length - 26 || buf.readUInt32LE(pe) !== 0x4550) return '';
+  const optionalSize = buf.readUInt16LE(pe + 20);
+  if (optionalSize < 2 || optionalSize > buf.length - pe - 24 || !(buf.readUInt16LE(pe + 22) & 0x2000)) return '';
+  const machine = buf.readUInt16LE(pe + 4);
+  const magic = buf.readUInt16LE(pe + 24);
+  if (machine === 0x014c && magic === 0x10b) return 'x86';
+  if (machine === 0x8664 && magic === 0x20b) return 'x64';
+  return '';
+}
+function launchPlan(kind, ext, an, javaMapped, data) {
   const o = an.launch && (an.launch[ext] || an.launch[kind]);
   if (o) return { program: o.program, args: o.args || [], source: 'config' };
   switch (kind) {
     case 'exe': return { program: '{sample}', args: [] };
-    case 'dll': return { program: 'rundll32.exe', args: ['{sample},' + an.dllExport] };
+    case 'dll': {
+      const platform = dllPlatform(data);
+      if (!platform) return { skip: true, skipReason: 'Dosya geçerli bir x86/x64 Windows DLL’si olarak tanınmadı.' };
+      // DllMain önceki sürümlerde varsayılan ayardı. Windows bunu DLL yüklenirken çağırır.
+      if (an.dllExport && an.dllExport !== 'DllMain') {
+        return { program: platform === 'x86' ? '{syswow64}\\rundll32.exe' : '{system32}\\rundll32.exe', args: ['{sample},' + an.dllExport] };
+      }
+      return { dllPlatform: platform };
+    }
     case 'jar': return javaMapped ? { program: '{java}', args: ['-jar', '{sample}'] } : { skip: true, skipReason: 'Sandbox\'ta Java yok; .jar çalıştırılamadı. Yapılandırmada analysis.javaHome ile taşınabilir bir JRE/JDK klasörü ver (bin\\java.exe içermeli).' };
     case 'ps1': return { program: 'powershell.exe', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '{sample}'] };
     case 'bat': return { program: 'cmd.exe', args: ['/c', '{sample}'] };
@@ -481,7 +501,7 @@ function planJob(cfg, sample, jobId, root, deps) {
   const stagedName = sanitizeSampleName(sample.name, kind, sample.data);
   const stagedExt = extOf(stagedName);
   const javaMapped = !!cfg.analysis.javaHome;
-  const lp = launchPlan(kind || KIND_BY_EXT[stagedExt] || '', stagedExt, cfg.analysis, javaMapped);
+  const lp = launchPlan(kind || KIND_BY_EXT[stagedExt] || '', stagedExt, cfg.analysis, javaMapped, sample.data);
   const jobDir = path.join(root, jobId);
   const inDir = path.join(jobDir, 'in'), outDir = path.join(jobDir, 'out');
   const folders = [{ host: inDir, guest: GUEST_IN, readOnly: true }, { host: outDir, guest: GUEST_OUT, readOnly: false }];
@@ -501,10 +521,13 @@ function planJob(cfg, sample, jobId, root, deps) {
 }
 function stageJob(plan, sample) {
   fs.mkdirSync(plan.inDir, { recursive: true }); fs.mkdirSync(plan.outDir, { recursive: true });
-  fs.writeFileSync(path.join(plan.inDir, 'sample.dat'), sample.data);       // ana sistemde "sample.dat": cift tiklansa bile calismaz
   fs.copyFileSync(plan.collectorPath, path.join(plan.inDir, 'collector.ps1'));
+  if (plan.run.launch.dllPlatform) {
+    fs.copyFileSync(path.join(__dirname, 'dll-runner.cs.txt'), path.join(plan.inDir, 'dll-runner.cs.txt'));
+  }
   fs.writeFileSync(path.join(plan.inDir, 'run.json'), JSON.stringify(plan.run, null, 2), 'utf8');
   fs.writeFileSync(plan.wsbPath, '\uFEFF' + plan.wsb, 'utf8');
+  fs.writeFileSync(path.join(plan.inDir, 'sample.dat'), sample.data);       // ana sistemde "sample.dat": cift tiklansa bile calismaz
 }
 function rmDir(dir) { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 400 }); } catch (e) { /* kilitli dosya: sonra silinir */ } }
 
@@ -554,6 +577,7 @@ function sanitizeTrace(raw) {
   t.guest = { os: str(g.os, 120), build: str(g.build, 20), networking: str(g.networking, 20), defender: str(g.defender, 20), firewallLanBlock: bool(g.firewallLanBlock) };
   const s = isObj(raw.sample) ? raw.sample : {};
   t.sample = { name: str(s.name, 120), sha256: str(s.sha256, 64), existedAfterCopy: s.existedAfterCopy !== false, existsAfter: s.existsAfter !== false, launchError: str(s.launchError, 400), program: str(s.program, 300), args: str(s.args, 400), rootPid: num(s.rootPid), exited: bool(s.exited), exitCode: s.exitCode === null || s.exitCode === undefined ? null : num(s.exitCode), aliveAtEnd: bool(s.aliveAtEnd), cpuSec: s.cpuSec === null || s.cpuSec === undefined ? null : num(s.cpuSec) };
+  t.sample.dllLoader = bool(s.dllLoader);
   const p = isObj(raw.processes) ? raw.processes : {};
   const mkp = (x, src) => ({ pid: num(x.pid), ppid: num(x.ppid), name: str(baseOf(x.path || x.name), 80), path: str(x.path, 300), cmd: str(x.cmd, 1500), start: str(x.start, 40), src });
   const merged = new Map();
@@ -812,10 +836,10 @@ function buildDynamic(trace, ctx) {
   }
   info.bait = { enabled: !!bt.enabled, auditOk: !!bt.auditOk, files: bt.files.length, reads: baitReads.length, kinds: [...readKinds], clipboard: bt.clipboard.map((c) => ({ type: c.type, changed: c.changed && ADDR.test(c.seen.trim()) })) };
   const activity = spawned.length + ev.length + dnsExt.length + conns.length + baitReads.length + clipHit.length + trace.registry.persistence.filter((x) => x.c !== 'removed').length;
-  if (trace.sample.rootPid && trace.sample.aliveAtEnd && trace.sample.cpuSec !== null && trace.sample.cpuSec < 0.3 && trace.elapsedSec >= 20) {
+  if (!trace.sample.dllLoader && trace.sample.rootPid && trace.sample.aliveAtEnd && trace.sample.cpuSec !== null && trace.sample.cpuSec < 0.3 && trace.elapsedSec >= 20) {
     findings.push(F('dyn_idle_wait', 'low', 3, 'Örnek analiz boyunca çalışmadan bekledi', 'Süreç ' + trace.elapsedSec + ' sn boyunca neredeyse hiç işlemci kullanmadı. Kullanıcı girdisi bekliyor, zaman bombası ya da sandbox algılama ile bekleme yapıyor olabilir. Bu, zararsız olduğunu göstermez.', 'Daha uzun süreyle yeniden dene ya da statik bulgulara öncelik ver.', ['işlemci süresi ' + trace.sample.cpuSec + ' sn / geçen ' + trace.elapsedSec + ' sn'], '', 'evade'));
   }
-  if (trace.sample.rootPid && trace.sample.exited && activity === 0 && trace.elapsedSec <= 5 && ec === 0) {
+  if (!trace.sample.dllLoader && trace.sample.rootPid && trace.sample.exited && activity === 0 && trace.elapsedSec <= 5 && ec === 0) {
     findings.push(F('dyn_quick_exit', 'low', 3, 'Örnek hiçbir şey yapmadan hemen çıktı', 'Çıkış kodu 0 ile birkaç saniyede sonlandı ve gözlenebilir bir etkinlik yok. Bazı zararlılar sanal ortamı algılayınca sessizce kapanır; bazı programlar da argüman/girdi bekler.', 'Statik bulgularla birlikte değerlendir.', [], '', 'evade'));
   }
   if (!findings.some((x) => x.w > 0) && trace.sample.rootPid && !trace.sample.launchError) {

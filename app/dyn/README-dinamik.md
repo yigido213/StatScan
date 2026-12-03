@@ -32,7 +32,9 @@ Kaynaktan derlemek için: `npm install`, `npm run icon`, `npm run build` → `di
 ## Yapılandırma (`statscan-dyn.config.json`)
 `sandbox` (Windows Sandbox seçenekleri, `mappedFolders`), `analysis` (süre, `launch` ile uzantıya göre başlatma komutu, `preSteps`/`postSteps` Sandbox içi PowerShell adımları), `host` (staging klasörü, `keepArtifacts`, boyut sınırları). Tam liste: `node dyn/statscan-dyn.js config`.
 
-Örnek, .dll için farklı dışa aktarım ve ek adım:
+Dinamik Analiz, yerel x86 ve x64 DLL’leri aynı mimariye sahip ayrı bir Sandbox sürecinde yükler. Windows, DLL’nin varsa yükleme anındaki başlangıç kodunu çalıştırır. Varsayılan ayar dışa aktarılan işlevleri çağırmaz. Özel bir işlev gerekiyorsa ve `rundll32` çağrı biçimiyle uyumluysa `analysis.dllExport` kullanılabilir. Yönetilen .NET metotları için bu yükleme tek başına yeterli değildir.
+
+Örnek, .dll için dışa aktarım ve ek adım:
 ```json
 { "analysis": { "dllExport": "Run", "preSteps": ["Write-Output hazir"] } }
 ```
@@ -44,8 +46,8 @@ Birleşik skor = yüksek olan + diğerinin yarısı (en çok 100). Dinamik bulgu
 - Zararlı Sandbox'ı algılayıp saklanabilir, tarih/sunucu/kullanıcı etkileşimi bekleyebilir; "davranış gözlenmedi" ≠ güvenli.
 - Sandbox içindeki Defender örneği ya da bırakılan dosyaları silebilir; bu bulgu olarak raporlanır. İstersen kapatabilirsin (yalnızca Sandbox içinde).
 - Ana makinedeki Defender, staging klasöründeki örneği karantinaya alabilir; gerekirse hariç tutma ekle.
-- Kodun Node tarafı ve .wsb/akış mantığı sahte Sandbox ile 53 testten geçti; **gerçek Windows Sandbox üzerinde henüz denenmedi** (toplayıcı `collector.ps1` dahil). İlk denemede `keepArtifacts: true` ile çalışıp `out\` klasörünü incelemeni öneririm.
-- Testler: `node dyn/test/test-dyn.js` (Sandbox gerektirmez).
+- Yerel x86 ve x64 DLL yükleme akışı, gerçek Windows Sandbox oturumunda Windows’un DLL’leriyle sınandı.
+- DLL başlatma planı, hazırlık ve raporlama testi (depo kökünden) `node tools/test/dyn-dll.cjs`.
 
 ## v3.3 yenilikleri
 

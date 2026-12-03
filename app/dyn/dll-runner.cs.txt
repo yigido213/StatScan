@@ -1,0 +1,40 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+// Compiled and executed by the collector inside Windows Sandbox.
+internal static class DllRunner
+{
+    private const uint SearchDllDirectory = 0x00000100;
+    private const uint SearchSystem32 = 0x00000800;
+    private const uint FailCriticalErrors = 0x00000001;
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern uint SetErrorMode(uint mode);
+
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadLibraryExW(string fileName, IntPtr file, uint flags);
+
+    private static int Main(string[] args)
+    {
+        int seconds;
+        if (args.Length != 3 || !int.TryParse(args[2], out seconds) || seconds < 1 || seconds > 905)
+            return 1;
+
+        // Return loader errors to the collector instead of waiting on a guest dialog.
+        SetErrorMode(FailCriticalErrors);
+        IntPtr module = LoadLibraryExW(args[0], IntPtr.Zero, SearchDllDirectory | SearchSystem32);
+        if (module == IntPtr.Zero)
+        {
+            int error = Marshal.GetLastWin32Error();
+            File.WriteAllText(args[1], "win32:" + error.ToString(CultureInfo.InvariantCulture));
+            return 1;
+        }
+
+        File.WriteAllText(args[1], "loaded");
+        Thread.Sleep(TimeSpan.FromSeconds(seconds));
+        return 0;
+    }
+}

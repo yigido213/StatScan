@@ -320,6 +320,8 @@ try {
     $launchErr = $null
     $launchedProg = ''
     $launchedArgs = ''
+    $dllStatusPath = $null
+    $dllLoader = -not $Panel -and $launch.dllPlatform -in @('x86', 'x64')
     $LaunchAt = Get-Date
     if (-not $existsBefore) {
         $launchErr = 'Ornek dosyasi kopyalandiktan sonra kayboldu (buyuk olasilikla Defender karantinaya aldi).'
@@ -328,12 +330,29 @@ try {
     } else {
         foreach ($s in @($Cfg.preSteps)) { if ($s) { try { Invoke-Expression ([string]$s) } catch { Add-Err 'preStep' $_ } } }
         try {
-            $prog = ([string]$launch.program).Replace('{sample}', $SamplePath).Replace('{dir}', $RunDir).Replace('{name}', $SampleName).Replace('{java}', $JavaExe)
-            $argList = @()
-            foreach ($a in @($launch.args)) {
-                $x = ([string]$a).Replace('{sample}', $SamplePath).Replace('{dir}', $RunDir).Replace('{name}', $SampleName).Replace('{java}', $JavaExe)
-                if ($x -match '\s') { $x = '"' + $x + '"' }
-                $argList += $x
+            if ($dllLoader) {
+                if ($InDir -ne 'C:\Users\WDAGUtilityAccount\Desktop\in' -or $env:USERNAME -ne 'WDAGUtilityAccount') {
+                    throw 'DLL yukleyicisi yalnizca Windows Sandbox icinde calisir.'
+                }
+                $runnerDir = 'C:\KovanDllRunner'
+                New-Item -ItemType Directory -Path $runnerDir -Force -ErrorAction Stop | Out-Null
+                $prog = Join-Path $runnerDir 'KovanDllRunner.exe'
+                $compiler = Join-Path $env:windir 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
+                $runnerSource = Join-Path $InDir 'dll-runner.cs.txt'
+                & $compiler /nologo /target:winexe ("/platform:" + $launch.dllPlatform) ("/out:" + $prog) $runnerSource | Out-Null
+                if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $prog -PathType Leaf)) {
+                    throw 'DLL yukleyicisi Sandbox icinde derlenemedi.'
+                }
+                $dllStatusPath = Join-Path $runnerDir 'status.txt'
+                $argList = @(('"' + $SamplePath + '"'), ('"' + $dllStatusPath + '"'), ($Plan + 5))
+            } else {
+                $prog = ([string]$launch.program).Replace('{sample}', $SamplePath).Replace('{dir}', $RunDir).Replace('{name}', $SampleName).Replace('{java}', $JavaExe).Replace('{system32}', (Join-Path $env:windir 'System32')).Replace('{syswow64}', (Join-Path $env:windir 'SysWOW64'))
+                $argList = @()
+                foreach ($a in @($launch.args)) {
+                    $x = ([string]$a).Replace('{sample}', $SamplePath).Replace('{dir}', $RunDir).Replace('{name}', $SampleName).Replace('{java}', $JavaExe)
+                    if ($x -match '\s') { $x = '"' + $x + '"' }
+                    $argList += $x
+                }
             }
             $launchedProg = $prog
             $launchedArgs = ($argList -join ' ')
@@ -435,6 +454,18 @@ try {
     $aliveEnd = $false
     if ($rootProc) {
         try { $rootProc.Refresh(); $aliveEnd = (-not $rootProc.HasExited); if ($aliveEnd) { $cpuSec = [math]::Round($rootProc.TotalProcessorTime.TotalSeconds, 2) } else { if (-not $rootExited) { $rootExited = $true; try { $exitCode = $rootProc.ExitCode } catch { } } } } catch { }
+    }
+    if ($dllLoader -and $rootProc) {
+        $dllStatus = ''
+        if ((Test-Path -LiteralPath $dllStatusPath -PathType Leaf) -and (Get-Item -LiteralPath $dllStatusPath).Length -le 32) {
+            $dllStatus = Get-Content -LiteralPath $dllStatusPath -Raw
+        }
+        $code = 0
+        if ($dllStatus -match '^win32:([0-9]+)$' -and [int]::TryParse($Matches[1], [ref]$code)) {
+            $launchErr = 'DLL yuklenemedi (Win32 ' + $code + '): ' + ([ComponentModel.Win32Exception]::new($code)).Message
+        } elseif ($dllStatus -ne 'loaded') {
+            $launchErr = 'DLL yuklemesinin tamamlandigi dogrulanamadi.'
+        }
     }
 
     if ($Panel -and $AfterSample) { & $AfterSample }
@@ -628,7 +659,7 @@ try {
     try { $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop } catch { }
     $sampleInfo = [ordered]@{
         name = $SampleName; sha256 = $sha0; existedAfterCopy = [bool]$existsBefore; existsAfter = [bool]$existsAfter
-        launchError = $launchErr; program = $launchedProg; args = $launchedArgs
+        launchError = $launchErr; program = $launchedProg; args = $launchedArgs; dllLoader = [bool]$dllLoader
         rootPid = $(if ($rootProc) { [int]$rootProc.Id } else { 0 })
         exited = [bool]$rootExited; exitCode = $exitCode; aliveAtEnd = [bool]$aliveEnd; cpuSec = $cpuSec
     }

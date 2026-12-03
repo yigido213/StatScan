@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- StatScan Dinamik Analiz yerel x86 ve x64 DLL’leri ayrı bir Windows Sandbox sürecinde yükler ve yükleme hatasını raporlar. Kovan beta 0.5.7 — Codex: bitti. İki mimari gerçek Sandbox’ta, hazırlık ve raporlama birim testinde doğrulandı.
 - HOTFIX: Sabitlenen kartlarda sürüm etiketi ile kaldırma düğmesi için ayrı alan ayrıldı (Kovan beta 0.5.6).
 - Kovan sürüm etiketi beta 0.5.5 oldu. Uygulama yayınlarında sürüm haneleri 9’dan sonra devreder.
 - Home karşılama paneli küçültüldü, araçlar kategorilere göre listelendi ve Ayarlar’a arka plan paletleri eklendi.
