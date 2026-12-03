@@ -80,6 +80,7 @@ Blitz, Riot API ile kendi ve aranan oyuncunun profil simgesi/seviyesini Summoner
 Birlikte oynadıklarım tablosu eşitlemede alınan en güncel profil simgesini gösterir. Simge bilgisi yoksa baş harf görünür. Tablo eşleşen Riot adı ve etiketi üzerinden LCU/Riot API kimliklerini birleştirir. Aynı PUUID ile gelen ad değişiklikleri ve yinelenen maçlar da tek sayılır.
 
 `app.js` şampiyon seçiminde iki takımı gösteren, odak almayan bir pencereyi oturum başına bir kez açar. Seçim bitince kapanır. Satırlar `lol:lcu` yerel verisinden gelir.
+Blitz, oyuncunun koridorundaki rakibin karşı seçimlerini OP.GG’den alır. Windows’ta bu istek sistemin `curl.exe` istemcisini kullanır. Bağlantı hatası 10 saniye sonra tekrar denenebilir.
 
 Başka oyuncunun özet maçında kadro eksikse analiz ekranı `lol:player:match` çağırır. Yalnız önbellekteki profil maçlarına izin verilir; ortak yerel kayıt, LCU ayrıntısı ve yapılandırılmış Riot API sırayla denenir.
 

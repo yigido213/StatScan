@@ -146,6 +146,7 @@ const mkHost = (extra, dir) => wrapH(L.createLolHost(Object.assign({ dataDir: di
     get: async (host, url) => {
       if (host === 'op.gg') {
         opggCalls.push(url);
+        if (url === '/lol/champions/jinx/counters/top') throw new Error('HTTP 503');
         if (url.endsWith('/mid')) return sample;
         if (url === '/lol/champions/darius/counters/top') {
           return '<title>Darius Top Counters Patch 16.23: Counter Picks | OP.GG</title><span>Win rate</span></div><div><span>Games</span></div></div><ul>' +
@@ -191,6 +192,18 @@ const mkHost = (extra, dir) => wrapH(L.createLolHost(Object.assign({ dataDir: di
     opggCalls.at(-1) === '/lol/champions/darius/counters/top', 'Blitz: Top oynarken Katarina ve Jinx elenir, Darius için yalnız beş karşı seçim gösterilir');
   draft.theirTeam[2].assignedPosition = 'top';
   ok((await pollDraft()).counters[0]?.id === 'Jinx' && !(await pollDraft()).counters[0]?.inferred, 'Blitz: kesin Top bilgisi alışılmadık şampiyonda da tahmini geçer');
+  draftClock += 2000;
+  await pollDraft();
+  await new Promise(setImmediate);
+  ok((await pollDraft()).counters[0]?.state === 'unavailable', 'Blitz: ağ hatası karşı seçim kartına yansır');
+  const failedCalls = opggCalls.length;
+  draftClock += 9999;
+  await pollDraft();
+  ok(opggCalls.length === failedCalls, 'Blitz: ağ hatasında her yoklamada yeniden istek atılmaz');
+  draftClock += 1;
+  await pollDraft();
+  await new Promise(setImmediate);
+  ok(opggCalls.length === failedCalls + 1, 'Blitz: OP.GG bağlantısı 10 saniye sonra yeniden denenir');
 
   const hmac = mkHost({ platform: 'darwin' }); ok((await hmac.handlers['lol:lcu']()).state === 'noclient', 'LCU: Windows dışında bulunmaz → noclient');
 

@@ -1528,6 +1528,21 @@ const LOLMOD = (() => {
         res.on('data', (d) => { n += d.length; if (n > (maxBody || LIM.icon)) { req.destroy(new Error('yanıt çok büyük')); return; } parts.push(d); }); res.on('end', () => resolve(Buffer.concat(parts))); res.on('error', reject);
       }); req.on('timeout', () => req.destroy(new Error('zaman aşımı'))); req.on('error', reject);
     }));
+    function getOpggPage(urlPath) {
+      const maxBody = 2 * 1024 * 1024;
+      const curl = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe');
+      if (deps.get || (deps.platform || process.platform) !== 'win32' || !fs.existsSync(curl)) {
+        return httpGet(OPGG_HOST, urlPath, maxBody);
+      }
+      // OP.GG can fail on the Node HTTPS transport. Use the Windows system client for this public page.
+      const args = ['--disable', '--fail', '--silent', '--show-error', '--max-time', '8',
+        '--max-filesize', String(maxBody), '--header', 'Accept: text/html',
+        '--header', 'Accept-Language: en', 'https://' + OPGG_HOST + urlPath];
+      return new Promise((resolve, reject) => {
+        cp.execFile(curl, args, { timeout: 9000, maxBuffer: maxBody, encoding: 'utf8', windowsHide: true },
+          (error, stdout) => error ? reject(error) : resolve(stdout));
+      });
+    }
     let iconActive = 0; const iconWait = []; const iconMem = new Map();
     const iconSlot = (fn) => new Promise((res, rej) => { const go = () => { iconActive++; Promise.resolve().then(fn).then(res, rej).finally(() => { iconActive--; const nx = iconWait.shift(); if (nx) nx(); }); }; if (iconActive < 6) go(); else iconWait.push(go); });
     let roster = null; let rosterMeta = null; const tipsCache = new Map(); let itemData = null;
@@ -1690,7 +1705,7 @@ const LOLMOD = (() => {
         counterNext = now() + 2000;
         const patchNumber = (version) => { const [major, minor] = String(version).split('.').map(Number); return major * 100 + minor; };
         const path = '/lol/champions/' + slug + '/counters/' + (role === 'bot' ? 'adc' : role);
-        void Promise.resolve().then(() => httpGet(OPGG_HOST, path, 2 * 1024 * 1024)).then((html) => {
+        void Promise.resolve().then(() => getOpggPage(path)).then((html) => {
           const data = parseOpggCounters(html, champion, role);
           if (!data || patchNumber(data.patch) < patchNumber(rosterMeta?.version)) return { state: 'none' };
           const names = new Map(roster.map((c) => [c.id.toLowerCase(), c.name]));
@@ -1699,7 +1714,8 @@ const LOLMOD = (() => {
             picks: data.picks.map((pick) => ({ ...pick, name: names.get(pick.id.toLowerCase()) || pick.id })) };
         }).catch(() => ({ state: 'unavailable' })).then((result) => {
           if (selectCounters.size >= 200) selectCounters.delete(selectCounters.keys().next().value);
-          selectCounters.set(key, { result, expires: now() + (result.state === 'ok' ? 30 * 60e3 : 60e3) });
+          const ttl = { ok: 30 * 60e3, none: 60e3, unavailable: 10e3 }[result.state];
+          selectCounters.set(key, { result, expires: now() + ttl });
         }).finally(() => { counterPending = false; });
       }
       return { state: 'loading' };

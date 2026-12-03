@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- HOTFIX: Blitz OP.GG bağlantısı Windows sistem istemcisini kullanır ve geçici ağ hatasını 10 saniye sonra yeniden dener. Blitz 0.10.2 — Codex: bitti. Gerçek OP.GG yanıtıyla Gragas Üst için beş karşı seçim doğrulandı.
 - EXE Dumper PE bellek dökümü — Codex: bitti (Kovan beta 0.1.44). Dökümü kaydet, seçili sürecin ana modülündeki PE başlık ve bölümlerini salt okunur erişimle `-dump.exe` çıktısına yazar. Windows’ta x86/x64 test süreçleri, PID kimliği, kaynak dosyayı koruma ve hata temizliği doğrulandı. EXE Dumper arayüzü, dil ve güncelleyici kontrolleri geçti.
 - Güvenlik kartlarını sıralama — Codex: bitti (beta 0.1.43). Kartlar fareyle sürüklenebilir ve Alt + Sol/Sağ ile taşınabilir. Düzen yerelde kalır. Chromium’da sürükleme, yeniden yükleme ve normal tıklama doğrulandı.
 - Blitz hesap geçişi — Codex: bitti (HOTFIX 0.10.1). Profil, maç ve LP kayıtları PUUID ile ayrılır. Boş hesap, yarıda kesilen senkron ve yeniden açılıştan sonra eski hesaba dönüş host testinde doğrulandı.
