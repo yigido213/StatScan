@@ -658,6 +658,7 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
 .cv-f select { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 14px var(--f-body); max-width: 100%; }
 #app-mccompat .cv-f input { width: 100%; min-width: 0; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 14px var(--f-body); }
 #app-mccompat summary { overflow-wrap: anywhere; }
+.mccrash-evidence { margin: 4px 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; direction: ltr; unicode-bidi: isolate; }
 .cv-live { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--muted); }
 .cv-res { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; background: var(--surface); display: grid; gap: 12px; }
 .cv-res h2 { margin: 0; font-size: 18px; } .cv-sum { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
@@ -1461,6 +1462,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 </section>
 <section id="app-texpack" class="kv" aria-label="Doku paketi dönüştürücü" hidden></section>
 <section id="app-modconv" class="kv" aria-label="Mod sürüm ayarlayıcı" hidden></section>
+<section id="app-mccrash" class="kv" aria-label="Çökme Raporu Okuyucu" hidden></section>
 <section id="app-mccompat" class="kv" aria-label="Mod ve Plugin Uyumluluk Denetçisi" hidden></section>
 <section id="app-compiler" class="kv" aria-label="Derleyici" hidden></section>
 <section id="app-obfuscate" class="kv" aria-label="Obfuscate" hidden></section>
@@ -4922,6 +4924,54 @@ async function mcCheckCompatibility(files, target, progress = () => {}) {
   return { rows };
 }
 /*#endregion mccompat*/
+/*#region mccrash*/
+// Read-only classification of messages emitted by Minecraft mod loaders and the JVM.
+const MC_CRASH_LIMIT = 12;
+const MC_CRASH_RULES = {
+  dependency: [
+    /\bmissing(?: or unsupported)? (?:mandatory |required )?(?:mod )?(?:dependenc(?:y|ies)|mods?)\b/i,
+    /\brequires\b.{0,500}(?:which is missing|is not installed|could not be found|but only the wrong versions? (?:is|are) present)\b/i,
+    /\brequires\s+\{.{1,500}\}\s+but\s+(?:none (?:is|are) present|only\b)|\bmod id:.{1,500}\brequested by:.{1,500}\bexpected range:/i
+  ],
+  java: [
+    /\b(?:UnsupportedClassVersionError|recognizes class file versions? up to|class file has wrong version|compiled by a more recent version of the Java Runtime)\b/i,
+    /\brequires\s+(?:Java(?: version)?\s+\d+|[^,]{0,150}\s+of\s+['"]?(?:Java|OpenJDK)\b)/i,
+    /\b(?:Java(?: runtime)?(?: version)?\s+\S+\s+(?:or later\s+)?(?:is )?required|(?:unsupported|incompatible) Java(?: runtime)? version)\b/i
+  ],
+  mod: [
+    /^(?:--\s*MOD\b.{1,180}\s*--$|(?:Suspected Mods?|Mod File|Mod ID|Mod Name|Failure message):\s*(?!(?:none|unknown|n\/a)\s*$)\S)/i,
+    /\bmixin\b.{0,400}\bfrom mod\s+\S+.{0,300}(?:failed|error)\b/i,
+    /\bcould not execute\b.{0,200}\bprovided by\s+['"][\w.-]+['"]/i
+  ]
+};
+
+function mcReadCrashReport(text) {
+  const findings = Object.fromEntries(Object.keys(MC_CRASH_RULES).map((kind) => [kind, []]));
+  const seen = Object.fromEntries(Object.keys(MC_CRASH_RULES).map((kind) => [kind, new Set()]));
+  let limited = false;
+  const lines = text.split(/\r\n|[\r\n]/);
+  for (const [index, raw] of lines.entries()) {
+    const evidence = raw.trim().slice(0, 1600);
+    if (!evidence) continue;
+    const prefix = /^\[[\d:.]+\]\s+\[[^\]]*\/([A-Z]+)\]:\s*/.exec(evidence);
+    if (prefix && /^(INFO|DEBUG|TRACE)$/.test(prefix[1])) continue;
+    const message = prefix ? evidence.slice(prefix[0].length) : evidence;
+    const java = MC_CRASH_RULES.java.some((rule) => rule.test(message));
+    for (const [kind, rules] of Object.entries(MC_CRASH_RULES)) {
+      if (kind === 'dependency' && java) continue;
+      const matches = kind === 'java' ? java : rules.some((rule) => rule.test(message));
+      if (!matches || seen[kind].has(message)) continue;
+      if (findings[kind].length === MC_CRASH_LIMIT) {
+        limited = true;
+        continue;
+      }
+      seen[kind].add(message);
+      findings[kind].push({ line: index + 1, evidence });
+    }
+  }
+  return { findings, limited };
+}
+/*#endregion mccrash*/
 /*#region dotnet*/
 /* ---------- v3.6: .NET meta veri (ECMA-335) ayristirma ----------
    Gercek tablo ayristirmasi: TypeRef/MemberRef/P-Invoke (ImplMap)/AssemblyRef/ManifestResource.
@@ -7078,7 +7128,7 @@ function mmReportText(r, srcName) {
   return L.join('\n');
 }
 /*#endregion modconv*/
-const api = { mcCheckCompatibility, xorRecover, x86Decode, nativeAnalyze: natAnalyze, mzRead, mzWrite, mzData, mzCrc, MzError, javaScan, javaPlan, srcScan, srcPlan, srcLangOf, srcLangName, SRC_LANGS, srcObf, srcObfSupport, sigAudit, packAudit, sigBrandMatch, ramScan, ramReportText, mcConvertPack, mcDetectPack, mcReportText, MC_VERS, MC_TEX_PREFIX, mcVer, mmAnalyze, mmConvert, mmReportText, methodMatrix, familyGroups, fuzzyCompare, ctph, confusableName, pdbPaths, trustSnapshot, trustNameKey, iocTree: collectIocTree, iocExport, SRC, REFS, DETECT, SKIP_LABELS, loadRulePack, scanFile, scanBuffer, diffResults, compareModes, flatTree, verdict, parsePE, parseClass, readZip, STR_RULES, MODES, AXES, version: '5.0.0', md5, EXT, obf: (u8, name, o) => obfRun(u8, name, o), obfKind, OBF_TOOLS };
+const api = { mcReadCrashReport, mcCheckCompatibility, xorRecover, x86Decode, nativeAnalyze: natAnalyze, mzRead, mzWrite, mzData, mzCrc, MzError, javaScan, javaPlan, srcScan, srcPlan, srcLangOf, srcLangName, SRC_LANGS, srcObf, srcObfSupport, sigAudit, packAudit, sigBrandMatch, ramScan, ramReportText, mcConvertPack, mcDetectPack, mcReportText, MC_VERS, MC_TEX_PREFIX, mcVer, mmAnalyze, mmConvert, mmReportText, methodMatrix, familyGroups, fuzzyCompare, ctph, confusableName, pdbPaths, trustSnapshot, trustNameKey, iocTree: collectIocTree, iocExport, SRC, REFS, DETECT, SKIP_LABELS, loadRulePack, scanFile, scanBuffer, diffResults, compareModes, flatTree, verdict, parsePE, parseClass, readZip, STR_RULES, MODES, AXES, version: '5.0.0', md5, EXT, obf: (u8, name, o) => obfRun(u8, name, o), obfKind, OBF_TOOLS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StatScan = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -7437,6 +7487,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
      KAPSAM DISI: StatScan'in analiz ekranlari ve olusturulan raporlar (.md) / motorun uyari ayrintilari — Turkce kalir. */
   const KL = (function () {
     const EN = {
+      "Çökme Raporu Okuyucu": "Crash Report Reader",
+      "Minecraft raporlarında eksik bağımlılıkları, Java uyuşmazlıklarını ve adı geçen modları gösterir.": "Finds missing dependencies, Java mismatches, and named mods in Minecraft reports.",
+      "Rapor seç": "Choose report",
+      "Raporu buraya bırak": "Drop your report here",
+      "latest.log veya çökme raporu (.txt)": "latest.log or crash report (.txt)",
+      "Minecraft hata satırlarını bu cihazda incele.": "Review Minecraft error lines on this device.",
+      ".log veya .txt uzantılı bir rapor seç.": "Choose a .log or .txt report.",
+      "Rapor 8 MiB sınırını aşıyor.": "The report exceeds the 8 MiB limit.",
+      "Okunabilir bir metin raporu seç.": "Choose a readable text report.",
+      "Eksik veya uyumsuz mod bağımlılığı": "Missing or incompatible mod dependency",
+      "Java sürümü uyuşmazlığı": "Java version mismatch",
+      "Raporda adı geçen mod": "Mod named in the report",
+      "Satır {0}": "Line {0}",
+      "Bu raporda tanınan bir hata satırı bulunamadı.": "No recognized error lines were found in this report.",
+      "Her başlık için ilk 12 farklı satır gösteriliyor.": "Showing the first 12 unique lines in each category.",
+      "Listelenen mod adları rapordaki ipuçlarıdır. Çökmenin nedeni ayrıca doğrulanmalıdır.": "The mod names are clues from the report. Confirm the cause of the crash separately.",
       "Mod ve Plugin Uyumluluk Denetçisi": "Mod and Plugin Compatibility Checker",
       "Minecraft modlarını ve sunucu eklentilerini topluca kontrol eder. Eksik bağımlılıkları, çift yüklemeleri ve sürüm uyuşmazlıklarını gösterir.": "Check Minecraft mods and server plugins in bulk for missing dependencies, duplicates, and version mismatches.",
       "Bir mods veya plugins klasörü seç. JAR dosyaları bu cihazda yalnızca okunur.": "Choose a mods or plugins folder. JAR files are read locally and never run.",
@@ -8544,7 +8610,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -8572,7 +8638,91 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.6.2';
+  const KOVAN_VER = 'beta 0.6.3';
+  (function kovanMinecraftCrash() {
+    const root = $('#app-mccrash');
+    const labels = {
+      dependency: 'Eksik veya uyumsuz mod bağımlılığı',
+      java: 'Java sürümü uyuşmazlığı',
+      mod: 'Raporda adı geçen mod'
+    };
+    const input = h('input', { type: 'file', accept: '.log,.txt', id: 'mccrash-file', hidden: true });
+    const pick = h('button', { type: 'button', class: 'cv-btn' }, 'Rapor seç');
+    const zone = h('div', { class: 'cv-drop' },
+      h('div', {}, h('strong', {}, 'Raporu buraya bırak'), h('span', {}, 'latest.log veya çökme raporu (.txt)')), pick);
+    const name = h('p', { class: 'cv-file', id: 'mccrash-name' });
+    const live = h('p', { class: 'cv-live', role: 'status' });
+    const results = h('div', { class: 'cv-res', hidden: true });
+    const title = 'Çökme Raporu Okuyucu';
+    root.append(h('header', { class: 'cv-head' }, pageHeading(title, 'Minecraft'),
+      h('p', { class: 'cv-lead' }, 'Minecraft hata satırlarını bu cihazda incele.')), zone, input, name, live, results);
+
+    let request = 0;
+    async function read(file) {
+      const current = ++request;
+      results.hidden = true;
+      results.replaceChildren();
+      name.textContent = file.name;
+      if (!/\.(?:log|txt)$/i.test(file.name)) {
+        live.textContent = KT('.log veya .txt uzantılı bir rapor seç.');
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        live.textContent = KT('Rapor 8 MiB sınırını aşıyor.');
+        return;
+      }
+      live.textContent = KT('Okunuyor…');
+      try {
+        const bytes = await file.arrayBuffer();
+        if (current !== request) return;
+        const start = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 2));
+        let encoding = 'utf-8';
+        if (start[0] === 0xff && start[1] === 0xfe) encoding = 'utf-16le';
+        if (start[0] === 0xfe && start[1] === 0xff) encoding = 'utf-16be';
+        const log = new TextDecoder(encoding).decode(bytes);
+        if (!log.trim() || log.includes('\0')) {
+          live.textContent = KT('Okunabilir bir metin raporu seç.');
+          return;
+        }
+        const { findings, limited } = StatScan.mcReadCrashReport(log);
+        for (const [kind, entries] of Object.entries(findings)) {
+          if (!entries.length) continue;
+          const list = h('ul', {});
+          for (const { line, evidence } of entries) {
+            const quoted = h('pre', { class: 'mccrash-evidence' });
+            quoted.textContent = evidence;
+            list.append(h('li', {}, h('b', {}, KT('Satır {0}', line)), quoted));
+          }
+          results.append(h('details', { class: 'cv-sec', open: true },
+            h('summary', {}, KT(labels[kind]) + ' (' + entries.length + ')'), list));
+        }
+        results.hidden = !results.childElementCount;
+        live.textContent = results.hidden ? KT('Bu raporda tanınan bir hata satırı bulunamadı.')
+          : KT(limited ? 'Her başlık için ilk 12 farklı satır gösteriliyor.' :
+            'Listelenen mod adları rapordaki ipuçlarıdır. Çökmenin nedeni ayrıca doğrulanmalıdır.');
+      } catch {
+        if (current === request) live.textContent = KT('Dosya okunamadı.');
+      }
+    }
+    pick.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => {
+      const file = input.files[0];
+      input.value = '';
+      if (file) read(file);
+    });
+    zone.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      zone.classList.add('over');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+    zone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      zone.classList.remove('over');
+      const file = event.dataTransfer.files[0];
+      if (file) read(file);
+    });
+  })();
+
   (function kovanMcCompatibility() {
     const root = $('#app-mccompat');
     const pluginTargets = new Set(['paper', 'bukkit']);
@@ -11770,6 +11920,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'texpack', cat: 'minecraft', name: 'Doku paketi dönüştürücü', icon: 'cube', beta: true, desc: 'Minecraft Java kaynak paketinin pack.mcmeta biçimini ve vanilla doku adlarını seçtiğin sürüme göre günceller. Yeniden çizilen dokuları çevirmez; rapor açıkça listeler.', actions: [] },
       { id: 'modconv', cat: 'minecraft', name: 'Mod sürüm ayarlayıcı', icon: 'puzzle', beta: true, desc: 'Mod/eklenti bildirimindeki hedef Minecraft sürümünü günceller ve kırılma riskini raporlar. Derlenmiş kodu çevirmez; çalışacağını garanti etmez.', actions: [] },
       { id: "mccompat", cat: "minecraft", name: "Mod ve Plugin Uyumluluk Denetçisi", icon: "puzzle", beta: true, desc: "Minecraft modlarını ve sunucu eklentilerini topluca kontrol eder. Eksik bağımlılıkları, çift yüklemeleri ve sürüm uyuşmazlıklarını gösterir.", actions: [] },
+      { id: "mccrash", cat: "minecraft", name: "Çökme Raporu Okuyucu", icon: "note", beta: true, desc: "Minecraft raporlarında eksik bağımlılıkları, Java uyuşmazlıklarını ve adı geçen modları gösterir.", actions: [] },
       { id: 'compiler', cat: 'kodlama', name: 'Derleyici', icon: 'hammer', beta: true, desc: 'Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran ve D kaynak dosyalarını otomatik algılar, bilgisayarındaki derleyiciyle derler ve çıktıyı İndirilenler klasörüne kaydeder. Derleyicileri kendin kurarsın; yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'obfuscate', cat: 'kodlama', name: 'Obfuscate', icon: 'mask', beta: true, desc: 'Kaynak kodunu (Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran, D) yorumlardan/gereksiz boşluktan arındırır ve desteklenen dillerde yalnızca güvenli olduğu kanıtlanabilen yerel (fonksiyon içi) değişken adlarını anlamsız adlarla değiştirir. Dosyalar hiçbir yere gönderilmez; her şey bu cihazda, tarayıcıda çalışır. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'taskmgr', cat: 'windows', name: 'Görev Yöneticisi', icon: 'monitor', beta: true, ver: '0.0.1', desc: 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.', actions: [{ label: 'Görev Yöneticisi: Extended modu', run: () => { LS.set('kovan.tm.mode', 'ext'); if (location.hash === '#/taskmgr') location.reload(); else location.hash = '#/taskmgr'; } }] },

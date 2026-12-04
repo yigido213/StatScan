@@ -183,6 +183,12 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - En fazla 500 JAR, arşiv başına 128 MiB. Karmaşık sürüm ifadeleri, kısmi okumalar ve çalışma zamanında doğrulanması gereken uyumluluk raporda ayrı tutulur. Dosyalar çalıştırılmaz, değiştirilmez veya yüklenmez.
 - Test: node tools/test/mccompat.mjs.
 
+## Minecraft Çökme Raporu Okuyucu
+
+- Ana sayfa ve Minecraft kategorisindeki `mccrash` kartı `.log` ve `.txt` dosyalarını seçim veya sürükle-bırak ile açar. 8 MiB sınırı vardır. UTF-8 ve BOM işaretli UTF-16 metinler cihazda okunur.
+- `src/engine/108-mccrash.js` bilinen bağımlılık ve Java uyuşmazlığı ile mod referansı kalıplarını satır numarasıyla verir. Her başlıkta ilk 12 farklı satır gösterilir. Mod referansları inceleme ipucudur.
+- Test: `node tools/test/mccrash.mjs`.
+
 ## Testler (`tools/test/`)
 - Host: `node tools/test/lol-host.cjs` (sahte `deps.get/getBin/lcu/live/confirm`), `flow-host.cjs`, `game-host.cjs`, `mem-host.cjs`, `sys-host.cjs`, `access-host.cjs`, `compile-host.cjs`, `obf-host.cjs`, `srcobf.cjs` …
 - Arayüz (Playwright, gerçek host koduna köprü): `node tools/test/ui-lol.mjs`, `ui-flow.mjs`, `ui-shell.mjs`, `ui-lang.mjs`, `ui-conv.mjs`, `ui-game.mjs`, `ui-mem.mjs` … Playwright yolu testlerde `/home/claude/.npm-global/lib/node_modules/`. Ekran görüntüsü: `SHOT=<klasör> node tools/test/ui-lol.mjs`.
