@@ -16,6 +16,9 @@ h1.editorial, h2.editorial, .drop .editorial, .kv h1.editorial, .infowrap h2.edi
   color: var(--muted); font: 550 var(--type-label)/1.4 var(--f-body); letter-spacing: .18em; text-transform: uppercase;
 }
 .home { max-width: 1510px; margin-inline: auto; padding: clamp(16px, 3vw, 48px); isolation: isolate; }
+@media (min-width: 1100px) {
+  .app:has(> .upd-bar) .home { padding-top: calc(var(--upd-bar-bottom) + 18px); }
+}
 .home::before, html:not([data-fx="off"]) .home::after { content: none; }
 .work-hero, .drop {
   position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--line); border-radius: 16px;

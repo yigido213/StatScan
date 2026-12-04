@@ -45,6 +45,8 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 
 - Ana sayfada dikey fare tekerleği kaydırmasını `StatScan.html` içindeki `kovanFx` yumuşatır. Art arda tekerlek hareketleri tek kaydırma olarak devam eder. Kaydırma çubuğu tema rengini kullanır. Efekt, Arayüz animasyonları ayarına ve sistemin hareket azaltma tercihine uyar.
 
+- Geniş masaüstü görünümünde otomatik güncelleyici düğmesi varsa karşılama paneli ve asistan oku, düğmenin yüksekliğine göre aşağı yerleşir.
+
 ## Görev Yöneticisi kaynak kullanımı
 
 - `StatScan.html` içindeki `kovanSys`, Basic ve Extended süreç tablolarında işlemci ve bellek hücrelerine kullanımla orantılı renk verir. Basic görünümündeki Disk G/Ç sütunu da aynı vurguyu kullanır. Her sütunun renk ölçeği sabittir ve aramadan, sıralamadan veya şüphe puanından bağımsızdır.
