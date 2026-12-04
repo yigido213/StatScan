@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Minecraft Çökme Raporu Okuyucu — Codex: başladı.
 - HOTFIX: Kenar menüsünün klavye odağı düğmenin içinde kalır. Ana sayfada güncelleyici, karşılama paneli ve asistan arasında boşluk açıldı — Codex: bitti (beta 0.6.2).
 - HOTFIX: Ana sayfada kaydırma çubuğu tema renginde kalır — Codex: bitti (Kovan beta 0.6.1). Tekerlek animasyonu ve çubuğun rengi Chromium’da doğrulandı.
 - Görev Yöneticisi’nde kaynak kullanım hücreleri renklendirildi — Codex: bitti (Kovan beta 0.6.0). Bellek ve işlemci Basic ile Extended’da, Disk G/Ç Basic’te vurgulanır.
