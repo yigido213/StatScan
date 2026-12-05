@@ -21,6 +21,20 @@ async function freePort() {
   });
 }
 
+function requestAssistantChat(local, messages, { stream, think, tokens, context, signal, temperature }) {
+  return fetch(local ? local.base + '/v1/chat/completions' : 'http://127.0.0.1:11434/api/chat', {
+    method: 'POST', redirect: 'error', signal,
+    headers: { ...local?.headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify(local ? {
+      model: MODEL, stream, messages, max_tokens: tokens, temperature,
+      chat_template_kwargs: { enable_thinking: think }
+    } : {
+      model: MODEL, stream, think, messages,
+      options: { num_ctx: context, num_predict: tokens, temperature }
+    })
+  });
+}
+
 function createAssistantRuntime(directory = path.join(path.dirname(process.execPath), 'Kovan-AI')) {
   const executable = path.join(directory, 'llama-server.exe');
   const model = path.join(directory, 'qwen3.5-9b-q4_k_m.gguf');
@@ -102,4 +116,4 @@ function createAssistantRuntime(directory = path.join(path.dirname(process.execP
   return { ready, warm, close };
 }
 
-module.exports = { createAssistantRuntime, MODEL };
+module.exports = { createAssistantRuntime, requestAssistantChat, MODEL };
