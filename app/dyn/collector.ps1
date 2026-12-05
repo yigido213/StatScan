@@ -113,6 +113,15 @@ try {
     # --- Calistirma klasorune ornegi kopyala ---
     New-Item -ItemType Directory -Force -Path $RunDir | Out-Null
     Copy-Item -LiteralPath (Join-Path $SampleDir 'sample.dat') -Destination $SamplePath -Force
+    if ($Panel) {
+        foreach ($name in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            $dll = Join-Path $SampleDir $name
+            if (Test-Path -LiteralPath $dll -PathType Leaf) {
+                try { Copy-Item -LiteralPath $dll -Destination $RunDir -ErrorAction Stop }
+                catch { Add-Err 'vc-runtime' $_ }
+            }
+        }
+    }
     $sha0 = Get-Sha256Stream $SamplePath
     Start-Sleep -Milliseconds 1500
     $existsBefore = Test-Path -LiteralPath $SamplePath
