@@ -27,7 +27,51 @@ ok(await pg.evaluate(() => [...document.querySelectorAll('#side-nav .nav-item[da
 ok(JSON.stringify(await pg.evaluate(() => [...document.querySelectorAll('#toolgrid h3 a[data-open^="c-"]')].map((e) => e.dataset.open))) === JSON.stringify(['c-guvenlik', 'c-windows', 'c-oyun', 'c-minecraft', 'c-kodlama', 'c-belgeler', 'c-internet', 'c-utility']), 'Home kategori başlıkları aynı sırada');
 ok(await pg.evaluate(() => { const g = (c) => [...document.querySelectorAll('#app-c-' + c + ' .toolcard[data-open]:not(.empty)')].map((b) => b.dataset.open).join(','); return g('guvenlik') === 'statscan,malware-sandbox,imza,paketleyici,ioc,exedump,xorcozucu' && g('windows') === 'taskmgr,netmon,ramanaliz' && g('oyun') === 'lolcounter' && g('minecraft') === 'texpack,modconv,mccompat,mccrash' && g('kodlama') === 'compiler,obfuscate' && g('belgeler') === 'ocr' && g('internet') === 'qr' && g('utility') === 'screenshot-archive,translater'; }), 'araçlar doğru kategori sayfasında (Windows: Görev Yöneticisi + Ağ İzleyici + RAM Analizi; Oyun: Blitz; Kodlama: Derleyici + Obfuscate)');
 ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); const c = getComputedStyle(t); return document.documentElement.dataset.fx === 'off' || parseFloat(c.paddingRight) > 0 || c.webkitTextFillColor !== 'rgba(0, 0, 0, 0)'; }), 'italik başlığın sağ ucu kesilmez (parlama açıkken sağ dolgu var)');
-{ const wp = await page({}, { width: 1900, height: 800 }); await wp.goto(URL); await wp.waitForTimeout(300); ok(await wp.evaluate(() => { const h = document.querySelector('#app-home').getBoundingClientRect(); return h.right <= innerWidth && h.width > 1000 && document.documentElement.scrollWidth <= innerWidth; }), 'geniş ekranda Home arka planı tüm genişliğe yayılır (sağda sert kenar yok)'); }
+{
+  const wp = await page({ reducedMotion: 'reduce' }, { width: 1851, height: 982 });
+  await wp.addInitScript(() => {
+    if (!localStorage.getItem('kovan.home.pins')) localStorage.setItem('kovan.home.pins', JSON.stringify(['lolcounter', 'statscan']));
+  });
+  await wp.goto(URL);
+  await wp.evaluate(() => {
+    const updater = document.createElement('button');
+    updater.className = 'upd-bar';
+    updater.textContent = 'Otomatik güncelleyici';
+    document.querySelector('.app').append(updater);
+  });
+  ok(await wp.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const home = rect('#app-home'), stage = rect('.kstage'), hero = rect('.work-hero'), updater = rect('.upd-bar');
+    const categories = [...document.querySelectorAll('.home-tool-group')].map((group) => group.getBoundingClientRect());
+    return home.width === stage.width && hero.left - stage.left <= 40 && stage.right - hero.right <= 40 &&
+      hero.height < 210 && hero.top >= updater.bottom && new Set(categories.map((rect) => Math.round(rect.top))).size === 3 &&
+      categories.every((rect) => rect.bottom < innerHeight && rect.right <= innerWidth);
+  }), 'geniş Home: kenarlarda boşluk kalmaz, sekiz kategori üç sırada, güncelleyici başlığa değmez');
+  ok(await wp.evaluate(() => {
+    const form = document.querySelector('#home-pin-form').getBoundingClientRect();
+    const pins = [...document.querySelectorAll('.home-pin')];
+    return pins.length === 2 && pins.every((pin) => {
+      const box = pin.getBoundingClientRect();
+      const badge = pin.querySelector('.chip').getBoundingClientRect();
+      const remove = pin.querySelector('.home-pin-remove').getBoundingClientRect();
+      return box.height <= 72 && box.width < 340 && box.left > form.right && badge.right < remove.left;
+    });
+  }), 'geniş Home: pin seçici ve kartlar yan yana, sürüm etiketi kaldırma düğmesine değmez');
+  await wp.setViewportSize({ width: 390, height: 780 });
+  ok(await wp.evaluate(() => {
+    const form = document.querySelector('#home-pin-form').getBoundingClientRect();
+    const pins = document.querySelector('#home-pin-list').getBoundingClientRect();
+    return document.documentElement.scrollWidth <= innerWidth && pins.top >= form.bottom;
+  }), 'dar Home: sabitleme alanı taşmadan alt alta geçer');
+  const pins = wp.locator('#home-pin-list');
+  await pins.getByRole('button', { name: 'Blitz sabitlemesini kaldır' }).click();
+  ok(await pins.locator('[data-open=lolcounter]').count() === 0, 'Home: kompakt kartın kaldırma düğmesi çalışır');
+  await wp.reload();
+  ok(await pins.locator('[data-open=statscan]').count() === 1, 'Home: kalan pin korunur');
+  await pins.locator('[data-open=statscan]').click();
+  await wp.locator('#app-statscan').waitFor();
+  await wp.close();
+}
 // 2) StatScan'e gecis
 await pg.click('#side-nav a[data-route="c-guvenlik"]'); await pg.waitForTimeout(150); ok(await pg.evaluate(() => !document.querySelector('#app-c-guvenlik').hidden && location.hash === '#/c-guvenlik' && document.title === 'Güvenlik · Kovan'), 'Güvenlik kategorisi açıldı (#/c-guvenlik)'); await pg.click('#app-c-guvenlik .toolcard[data-open="statscan"]'); await pg.waitForTimeout(200);
 ok(await pg.evaluate(() => document.querySelector('#app-home').hidden && !document.querySelector('#app-statscan').hidden && location.hash === '#/statscan'), 'StatScan seçilince StatScan açıldı (#/statscan)');

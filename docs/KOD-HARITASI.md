@@ -45,6 +45,7 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 
 - Ana sayfada dikey fare tekerleği kaydırmasını `StatScan.html` içindeki `kovanFx` yumuşatır. Art arda tekerlek hareketleri tek kaydırma olarak devam eder. Kaydırma çubuğu tema rengini kullanır. Efekt, Arayüz animasyonları ayarına ve sistemin hareket azaltma tercihine uyar.
 
+- Ana sayfa çalışma alanının genişliğini kullanır. Araç kategorileri geniş ekranda kart sayılarına göre yan yana dizilir. Sabitleme denetimleri kompakt kartların yanında yer alır ve dar alanda alt alta geçer.
 - Geniş masaüstü görünümünde otomatik güncelleyici düğmesi varsa karşılama paneli ve asistan oku, düğmenin yüksekliğine göre aşağı yerleşir.
 
 ## Görev Yöneticisi kaynak kullanımı

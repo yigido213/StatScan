@@ -509,7 +509,7 @@ button.primary { font-weight: 700; box-shadow: 0 10px 26px -14px var(--accent); 
 html:has(#app-lolcounter:not([hidden])) { scrollbar-width: none; }
 html:has(#app-lolcounter:not([hidden]))::-webkit-scrollbar { display: none; }
 /* Home */
-.home { position: relative; padding: clamp(22px, 4vw, 44px) max(clamp(16px, 3vw, 44px), calc(100% - 1136px)) 72px clamp(16px, 3vw, 44px); } /* icerik ~1092px'te kalir, arka plan (noktalar/isik) ise tum genislige yayilir: eskiden max-width yuzunden sagda sert kenar olusuyordu */
+.home { position: relative; padding: clamp(16px, 2vw, 32px) clamp(16px, 2.4vw, 36px) 60px; }
 .home::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 300px; pointer-events: none; z-index: -1; opacity: .5; background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 35%, transparent) 1px, transparent 1.5px); background-size: 22px 22px; -webkit-mask-image: linear-gradient(var(--shadow), transparent); mask-image: linear-gradient(var(--shadow), transparent); }
 .home h1 { display: block; font: 800 italic clamp(28px, 5vw, 52px)/1.12 var(--f-body); letter-spacing: -.005em; margin: 0 0 10px; overflow-wrap: anywhere; }
 .tw { display: inline-grid; }
@@ -8856,7 +8856,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.6.7';
+  const KOVAN_VER = 'beta 0.6.8';
   (function kovanScreenshotArchive() {
     const root = $('#app-screenshot-archive');
     root.append(h('header', { class: 'cv-head' }, pageHeading('Ekran Görüntüsü Arşivi', 'Utility')));
@@ -12880,6 +12880,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       title.append(category);
       const cards = mk('div', { class: 'toolgrid' });
       cards.append(...MODULES.filter((m) => !m.owner && m.cat === cid).map(makeToolCard));
+      group.style.setProperty('--tool-count', String(Math.max(1, cards.childElementCount)));
       group.append(title, cards);
       grid.append(group);
     }
