@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Ana menü genişliği ve kart yerleşimi — Codex: başladı.
 - Utility / Ekran Görüntüsü Arşivi — Codex: bitti (Kovan beta 0.6.7). Windows Screenshots klasörü, yeni dosyaların yenilenmesi, önizleme ve onaylı Geri Dönüşüm Kutusu akışı doğrulandı.
 - Utility / Translater — Codex: bitti (Kovan beta 0.6.6). Ayrı kartta ekran görüntüsünden otomatik çeviri eklendi. Electron OCR akışı ve yerel modelle Türkçe ve İngilizce çeviri doğrulandı.
 - İnternet / QR Kutusu ve araç sayfası genişliği — Codex: bitti (Kovan beta 0.6.5). Çevrimdışı QR okuma ve üretme, OCR panelleri ve 25 araç/kategori rotası doğrulandı.
