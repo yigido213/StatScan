@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Ana menü kategorilerini alt alta dizme — Codex: başladı.
 - Ana menü genişliği ve kart yerleşimi — Codex: bitti (Kovan beta 0.6.8). Tam genişlik, kompakt sabitleme alanı ve geniş ekranda üç kategori sırası doğrulandı.
 - Utility / Ekran Görüntüsü Arşivi — Codex: bitti (Kovan beta 0.6.7). Windows Screenshots klasörü, yeni dosyaların yenilenmesi, önizleme ve onaylı Geri Dönüşüm Kutusu akışı doğrulandı.
 - Utility / Translater — Codex: bitti (Kovan beta 0.6.6). Ayrı kartta ekran görüntüsünden otomatik çeviri eklendi. Electron OCR akışı ve yerel modelle Türkçe ve İngilizce çeviri doğrulandı.
