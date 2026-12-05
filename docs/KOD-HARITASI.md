@@ -195,6 +195,11 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - `.kv` sayfaları kullanılabilir çalışma alanını doldurur. OCR'de görsel ve düzenlenebilir metin, QR Kutusu'nda okuma ve üretme panelleri geniş alanda yan yana, dar alanda alt alta yerleşir.
 - Test: `node tools/test/ui-tool-layout.mjs` araç ve kategori sayfalarını 1920, 1024 ve 390 pikselde kontrol eder.
 
+## Windows / Açık Dosyayı Kim Tutuyor?
+
+- Dosya masaüstü seçim penceresinde seçilir, ardından aynı yol yeniden sorgulanabilir. `file-holder.ps1`, Windows Restart Manager ile uygulama ve hizmetleri sorgular. Liste uygulama adı, PID ve varsa hizmet adını içerir. Program kapatma veya yeniden başlatma işlevi yoktur.
+- Test: `node tools/test/file-holder.mjs` ayrı bir Windows işleminin açık tuttuğu dosyayı bulur ve dosya bırakılınca listeyi yeniden denetler.
+
 ## Utility / Ekran Görüntüsü Arşivi
 
 - `#/screenshot-archive` Windows'ta Resimler klasörünün `Screenshots` altındaki PNG ve JPEG dosyalarını en yeni önce listeler. Görünürken dört saniyede bir yenilenir ve küçük resimleri ihtiyaç duydukça yükler.

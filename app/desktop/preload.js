@@ -5,6 +5,7 @@ const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 const gameReq = (r) => ({ preset: r && typeof r.preset === 'string' ? r.preset : undefined, resolution: r && r.resolution ? { w: Number(r.resolution.w), h: Number(r.resolution.h) } : undefined, resIdx: r && Number.isInteger(r.resIdx) ? r.resIdx : undefined });
 contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   desktop: true,
+  fileHolderScan: (pick) => call('fileholder:scan', pick),
   screenshotArchiveList: () => call('screenshots:list'),
   screenshotArchiveImage: (id, mode) => call('screenshots:image', id, mode),
   screenshotArchiveAct: (id, action, locale) => call('screenshots:act', id, action, locale),

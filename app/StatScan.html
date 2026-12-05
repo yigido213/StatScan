@@ -650,6 +650,8 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
   }
 }
 #app-screenshot-archive { container-type: inline-size; }
+.file-holder-results { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%, 240px),1fr)); gap:12px; list-style:none; margin:0; padding:0; }
+.file-holder-results b { overflow-wrap:anywhere; }
 .ss-archive-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
 .ss-archive-head > div { min-width:0; display:grid; gap:4px; }
 .ss-folder { overflow-wrap:anywhere; }
@@ -1516,6 +1518,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-texpack" class="kv" aria-label="Doku paketi dönüştürücü" hidden></section>
 <section id="app-modconv" class="kv" aria-label="Mod sürüm ayarlayıcı" hidden></section>
 <section id="app-qr" class="kv" aria-label="QR Kutusu" hidden></section>
+<section id="app-file-holder" class="kv" aria-label="Açık Dosyayı Kim Tutuyor?" hidden></section>
 <section id="app-screenshot-archive" class="kv" aria-label="Ekran Görüntüsü Arşivi" hidden></section>
 <section id="app-translater" class="kv" aria-label="Translater" hidden></section>
 <section id="app-ocr" class="kv" aria-label="Ekran Görüntüsünden Metin" hidden></section>
@@ -7601,6 +7604,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   const KL = (function () {
     const EN = {
       "Bağlantı": "Link",
+      "Açık Dosyayı Kim Tutuyor?": "Who Is Using This File?",
+      "Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.": "Choose a file and see the apps or services using it.",
+      "Yeniden kontrol et": "Check again",
+      "Dosya seçimi bekleniyor…": "Waiting for file selection…",
+      "Dosya kullanımı kontrol ediliyor…": "Checking file usage…",
+      "Dosya taşınmış, silinmiş veya okunamıyor.": "The file was moved, deleted, or cannot be read.",
+      "Windows dosya kullanımını sorgulayamadı.": "Windows could not query file usage.",
+      "Başka bir dosya sorgusu sürüyor.": "Another file check is in progress.",
+      "Dosya kullanımı kontrol edilemedi.": "Could not check file usage.",
+      "Windows bu dosyayı kullanan bir uygulama bildirmedi.": "Windows did not report any apps using this file.",
+      "Uygulama adı kullanılamıyor": "App name unavailable",
+      "Hizmet": "Service",
+      "{0} uygulama veya hizmet bulundu.": "{0} apps or services found.",
       "Ekran Görüntüsü Arşivi": "Screenshot Archive",
       "Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.": "Browse and manage screenshots saved by Windows.",
       "Ekran görüntüleri": "Screenshots",
@@ -8828,7 +8844,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -8856,7 +8872,77 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.6.9';
+  const KOVAN_VER = 'beta 0.7.0';
+  (function kovanFileHolder() {
+    const root = $('#app-file-holder');
+    const title = 'Açık Dosyayı Kim Tutuyor?';
+    root.append(h('header', { class: 'cv-head' }, h('h1', { 'data-focus': '', tabindex: '-1' }, title),
+      h('p', { class: 'cv-lead' }, 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.')));
+    const host = window.statscanHost;
+    const unsupported = 'Bu araç Windows’ta Kovan masaüstü uygulamasında çalışır.';
+    if (typeof host?.fileHolderScan !== 'function') {
+      root.append(h('p', { class: 'cv-live' }, unsupported));
+      return;
+    }
+    const choose = h('button', { type: 'button', class: 'cv-btn cv-primary' }, 'Dosya seç');
+    const refresh = h('button', { type: 'button', class: 'cv-btn', disabled: true }, 'Yeniden kontrol et');
+    const file = h('p', { class: 'cv-file' });
+    const status = h('p', { class: 'cv-live', role: 'status' });
+    const results = h('ul', { class: 'file-holder-results', hidden: true });
+    root.append(h('div', { class: 'cv-actions' }, choose, refresh), file, status, results);
+
+    let selected = false;
+    choose.addEventListener('click', () => run(true));
+    refresh.addEventListener('click', () => run(false));
+
+    async function run(pick) {
+      choose.disabled = refresh.disabled = true;
+      const previous = status.textContent;
+      status.textContent = KT(pick ? 'Dosya seçimi bekleniyor…' : 'Dosya kullanımı kontrol ediliyor…');
+      try {
+        const result = await host.fileHolderScan(pick);
+        if (result.cancelled) {
+          status.textContent = previous;
+          return;
+        }
+        if (result.file) {
+          selected = true;
+          file.textContent = result.file;
+        }
+        results.hidden = true;
+        results.replaceChildren();
+        if (result.error) {
+          const messages = {
+            unsupported,
+            file: 'Dosya taşınmış, silinmiş veya okunamıyor.',
+            query: 'Windows dosya kullanımını sorgulayamadı.',
+            busy: 'Başka bir dosya sorgusu sürüyor.'
+          };
+          status.textContent = KT(messages[result.error] || 'Dosya kullanımı kontrol edilemedi.');
+          return;
+        }
+        if (!result.holders.length) {
+          status.textContent = KT('Windows bu dosyayı kullanan bir uygulama bildirmedi.');
+          return;
+        }
+        const items = result.holders.map(({ application, service, pid }) => {
+          const details = 'PID ' + pid;
+          const name = application || service || KT('Uygulama adı kullanılamıyor');
+          const label = service ? details + ' · ' + KT('Hizmet') + ' ' + service : details;
+          return h('li', { class: 'cv-res' }, h('b', {}, name), h('span', { class: 'cv-file' }, label));
+        });
+        results.append(...items);
+        results.hidden = false;
+        status.textContent = KT('{0} uygulama veya hizmet bulundu.', items.length);
+      } catch {
+        status.textContent = KT('Dosya kullanımı kontrol edilemedi.');
+      } finally {
+        choose.disabled = false;
+        refresh.disabled = !selected;
+      }
+    }
+  })();
+
   (function kovanScreenshotArchive() {
     const root = $('#app-screenshot-archive');
     root.append(h('header', { class: 'cv-head' }, pageHeading('Ekran Görüntüsü Arşivi', 'Utility')));
@@ -12861,6 +12947,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'lolcounter', cat: 'oyun', name: 'Blitz', icon: 'swords', beta: true, ver: '0.10.2', desc: 'League of Legends’ta rakibine karşı ne seçeceğini gösterir (Blitz tarzı). Şampiyon verisini arka planda çeker, tarayıcı açmaz; şampiyon havuzuna ve kendi maç kaydına göre kişiselleşir. League istemcisinden şampiyon seçimini yalnızca okur; oyuna dokunmaz. Öneriler tahmindir, istatistik değildir. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'notes', name: 'Notlarım', icon: 'note', owner: true, desc: 'Aklına gelen fikirleri yaz; otomatik kaydedilir, yalnızca bu bilgisayarda durur. Yalnızca sahip modunda görünür.', actions: [{ label: 'Yeni not', run: () => { go('notes'); setTimeout(() => KovanAccess.newNote && KovanAccess.newNote(), 60); } }] },
       { id: 'qr', cat: 'internet', name: 'QR Kutusu', icon: 'qr', beta: true, desc: 'QR kodlarını çevrimdışı okur ve metin, bağlantı veya Wi-Fi için QR kod üretir.', actions: [] },
+      { id: 'file-holder', cat: 'windows', name: 'Açık Dosyayı Kim Tutuyor?', icon: 'key', beta: true, desc: 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.', actions: [] },
       { id: 'screenshot-archive', cat: 'utility', name: 'Ekran Görüntüsü Arşivi', icon: 'monitor', beta: true, desc: 'Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.', actions: [] },
       { id: 'translater', cat: 'utility', name: 'Translater', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki metni Türkçeye veya İngilizceye çevirir.', actions: [] },
       { id: 'ocr', cat: 'belgeler', name: 'Ekran Görüntüsünden Metin', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.', actions: [] },
