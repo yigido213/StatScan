@@ -151,7 +151,7 @@ function validProfile(value, name) {
   return value.launch === 'forge-args' || (value.type === 'forge' && ['forge-jar', 'forge-universal'].includes(value.launch));
 }
 
-function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, catalog = createCatalog(),
+function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, confirm, trash, catalog = createCatalog(),
   resolveJava = javaFor, fetchAsset = download, spawnServer = spawn, totalMemory = os.totalmem() }) {
   const settings = path.join(dataDir, 'kovan-mc-servers.json');
   const runtime = path.join(dataDir, 'kovan-mc-java');
@@ -242,8 +242,9 @@ function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, catal
     }
   }
 
-  async function start(name) {
-    if (busy || active) return { error: 'busy' };
+  async function start(name, restart = false) {
+    if (busy || (!restart && active)) return { error: 'busy' };
+    if (restart && (active?.name !== name || active?.state !== 'running')) return { error: 'not-running' };
     busy = true;
     try {
       const directory = await currentRoot();
@@ -254,6 +255,11 @@ function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, catal
         return { error: 'eula' };
       }
       const java = await resolveJava(profile.java, runtime, (step) => { task = { name, step }; });
+      if (restart) {
+        if (active?.name !== name || active.state !== 'running') return { error: 'not-running' };
+        task = { name, step: 'restart' };
+        if (await waitForStop(60000) !== 0) return { error: 'restart' };
+      }
       const child = spawnServer(java, launchArgs(profile), { ...javaOptions(), cwd, stdio: ['pipe', 'pipe', 'pipe'] });
       const item = { name, state: 'starting', child };
       active = item;
@@ -275,7 +281,7 @@ function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, catal
       });
       return { ok: true };
     } catch (error) {
-      return { error: 'start', message: String(error.message).slice(0, 900) };
+      return { error: restart ? 'restart' : 'start', message: String(error.message).slice(0, 900) };
     } finally {
       busy = false;
       task = null;
@@ -298,22 +304,48 @@ function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, catal
     return error ? { error: 'operation' } : { ok: true };
   }
 
-  function shutdown() {
-    if (busy) return Promise.reject(new Error('Minecraft sunucu işlemi sürüyor.'));
+  async function remove(name) {
+    if (!validName(name)) return { error: 'profile' };
+    if (busy) return { error: 'busy' };
+    if (active?.name === name) return { error: 'active-delete' };
+    busy = true;
+    try {
+      const directory = await currentRoot();
+      if (!await readProfile(directory, name)) return { error: 'profile' };
+      const accepted = await confirm({ title: 'Minecraft sunucusunu sil',
+        message: '“' + name + '” sunucusunun klasörü dünya ve ayarlarıyla birlikte Geri Dönüşüm Kutusu’na taşınacak.',
+        ok: 'Sil' });
+      if (!accepted) return { cancelled: true };
+      if (!await readProfile(directory, name)) return { error: 'profile' };
+      await trash(path.join(directory, name));
+      return { ok: true };
+    } catch (error) {
+      return { error: 'delete', message: String(error.message).slice(0, 900) };
+    } finally {
+      busy = false;
+    }
+  }
+
+  function waitForStop(timeout = 20000) {
     if (!active) return null;
     const child = active.child;
     return new Promise((resolve, reject) => {
-      const closed = () => { clearTimeout(timer); resolve(); };
+      const closed = (code) => { clearTimeout(timer); resolve(code); };
       const timer = setTimeout(() => {
         child.removeListener('close', closed);
         reject(new Error('Minecraft sunucusu hâlâ kapanıyor.'));
-      }, 20000);
+      }, timeout);
       child.once('close', closed);
       stop();
     });
   }
 
-  return { state, browse, install, start, stop, open, shutdown,
+  function shutdown() {
+    if (busy) return Promise.reject(new Error('Minecraft sunucu işlemi sürüyor.'));
+    return waitForStop();
+  }
+
+  return { state, browse, install, start: (name) => start(name), restart: (name) => start(name, true), stop, open, remove, shutdown,
     versions: (type, refresh) => catalog.versions(type, refresh) };
 }
 

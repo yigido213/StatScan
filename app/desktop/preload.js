@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   mcServerStart: (name) => call('mcserver:start', name),
   mcServerStop: () => call('mcserver:stop'),
   mcServerOpen: (name) => call('mcserver:open', name),
+  mcServerRestart: (name) => call('mcserver:restart', name),
+  mcServerRemove: (name) => call('mcserver:remove', name),
   fileHolderScan: (pick) => call('fileholder:scan', pick),
   screenshotArchiveList: () => call('screenshots:list'),
   screenshotArchiveImage: (id, mode) => call('screenshots:image', id, mode),

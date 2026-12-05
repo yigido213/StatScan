@@ -8921,7 +8921,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.7.1';
+  const KOVAN_VER = 'beta 0.7.2';
   (function kovanMcServers() {
     const root = $('#app-mc-server');
     root.append(h('header', { class: 'cv-head' }, pageHeading('Sunucu Yöneticisi', 'Minecraft'),
@@ -8986,10 +8986,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       eula: 'Bu sunucunun eula.txt dosyasında onay bulunamadı.',
       install: 'Kurulum tamamlanamadı.',
       start: 'Sunucu başlatılamadı.',
+      restart: 'Sunucu yeniden başlatılamadı.',
+      'not-running': 'Yeniden başlatmak için sunucuyu önce başlat.',
+      'active-delete': 'Silmek için sunucuyu önce durdur.',
+      delete: 'Sunucu Geri Dönüşüm Kutusu’na taşınamadı.',
       operation: 'İşlem tamamlanamadı.'
     };
     const steps = { catalog: 'Sürüm bilgisi kontrol ediliyor…', java: 'Uygun Java hazırlanıyor…',
-      server: 'Sunucu dosyaları indiriliyor…', installer: 'Sunucu kurucusu çalışıyor…' };
+      server: 'Sunucu dosyaları indiriliyor…', installer: 'Sunucu kurucusu çalışıyor…',
+      restart: 'Dünya kaydediliyor. Sunucu yeniden açılacak…' };
 
     function controls() {
       for (const control of [name, type, min, max, lan, change]) control.disabled = action || Boolean(state?.active);
@@ -9033,12 +9038,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           const play = button(isActive ? 'Durdur' : 'Başlat', isActive ? 'danger' : 'positive');
           play.disabled = action || Boolean(state.active && (!isActive || state.active.state === 'stopping'));
           play.addEventListener('click', () => run(() => isActive ? host.mcServerStop() : host.mcServerStart(server.name)));
+          const restart = button('Yeniden başlat', 'positive');
+          restart.disabled = action || !isActive || state.active.state !== 'running';
+          if (!isActive) restart.title = KT(messages['not-running']);
+          restart.addEventListener('click', () => run(() => host.mcServerRestart(server.name)));
           const show = button('Klasörü aç');
+          show.disabled = action;
           show.addEventListener('click', () => run(() => host.mcServerOpen(server.name)));
+          const remove = button('Sil', 'danger');
+          remove.disabled = action || isActive;
+          if (isActive) remove.title = KT(messages['active-delete']);
+          remove.addEventListener('click', () => run(() => host.mcServerRemove(server.name),
+            'Sunucu Geri Dönüşüm Kutusu’na taşındı.'));
           profileList.append(h('article', { class: 'mcserver-profile' }, h('div', {},
             h('b', {}, server.name), h('p', { class: 'cv-file' }, types[server.type] + ' · ' + server.version + ' · ' +
               server.min / 1024 + '–' + server.max / 1024 + ' GB · ' + KT(status))),
-            h('div', { class: 'cv-actions' }, play, show)));
+            h('div', { class: 'cv-actions' }, play, restart, show, remove)));
         }
       }
       consolePanel.hidden = !state.active && !state.log;

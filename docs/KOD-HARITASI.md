@@ -199,7 +199,7 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 
 - Yönetici seçilen kökte her sunucu için ayrı klasör oluşturur. Varsayılan kök masaüstündeki Worlds klasörüdür. Kurulum düğmesi EULA kabulünü içerir. Sunucu çalıştırması kendi bilgisayarında, varsayılan olarak loopback üzerinden yapılır. Yerel ağ seçeneği sunucunun yerel IP üzerinden dinlemesini sağlar.
 - `app/desktop/mc-server-catalog.js` Vanilla, Paper, Purpur, Fabric, Forge, NeoForge ve Quilt kataloglarını ve resmi indirmeleri çözümler. `mc-server-manager.js` uygun Java seçimini, Corretto veya Temurin indirmesini, profil ve başlangıç dosyalarını ve Java süreç yaşam döngüsünü yönetir.
-- Başlat ve kurulum eylemleri yeşil, durdurma kırmızıdır. Test: `node tools/test/mc-server-manager.mjs`.
+- Başlat, yeniden başlat ve kurulum yeşil, durdurma ve silme kırmızıdır. Yeniden başlatma açık süreci dünyayı kaydederek kapatır ve başarıyla çıktıktan sonra aynı profili açar. Kapalı sunucunun klasörü kullanıcı onayıyla Windows Geri Dönüşüm Kutusu’na taşınır. Test: `node tools/test/mc-server-manager.mjs`.
 
 ## Windows / Açık Dosyayı Kim Tutuyor?
 

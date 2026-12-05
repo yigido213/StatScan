@@ -4041,6 +4041,7 @@ function createHost(deps) {
     'mcserver:state': mcCall('state'), 'mcserver:browse': mcCall('browse'),
     'mcserver:versions': mcCall('versions'), 'mcserver:install': mcCall('install'),
     'mcserver:start': mcCall('start'), 'mcserver:stop': mcCall('stop'), 'mcserver:open': mcCall('open'),
+    'mcserver:restart': mcCall('restart'), 'mcserver:remove': mcCall('remove'),
     'ocr:recognize': (event, images, language, layout) => assistantFrame(event)
       ? recognizeScreenshot(images, language, layout) : { error: 'request' },
     'ocr:translate': translateScreenshot,

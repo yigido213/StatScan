@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { createRequire } from 'node:module';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,8 +17,19 @@ const root = path.join(scratch, 'Worlds');
 const dataDir = path.join(scratch, 'data');
 const java = path.join(scratch, 'java.exe');
 const launches = [];
+const events = [];
+let acceptDelete = false;
+let stopCode = 0;
 const options = {
   defaultRoot: root, dataDir, chooseRoot: async () => root, reveal: () => {},
+  confirm: async ({ message }) => {
+    assert.match(message, /Üçüncü.*Geri Dönüşüm Kutusu/);
+    return acceptDelete;
+  },
+  trash: (directory) => {
+    assert.equal(directory, path.join(root, 'Üçüncü'));
+    return rename(directory, path.join(scratch, 'trashed-server'));
+  },
   catalog: {
     versions: async () => ['26.3', '1.21.1'],
     resolve: async (_type, version) => ({ java: 25, version, asset: { url: 'fixture' } })
@@ -27,15 +38,20 @@ const options = {
   fetchAsset: async (_asset, file) => writeFile(file, 'fixture', { flag: 'wx' }),
   spawnServer: (command, args, opts) => {
     launches.push({ command, args, opts });
+    events.push('spawn');
     const child = new EventEmitter();
     child.stdin = new PassThrough();
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
     child.stdin.on('data', (data) => {
       assert.equal(String(data), 'stop\n');
-      setImmediate(() => child.emit('close', 0));
+      setImmediate(() => {
+        events.push('close');
+        child.emit('close', stopCode);
+      });
     });
-    setImmediate(() => child.stdout.write('[Server thread/INFO]: Done (0.2s)!\n'));
+    const launch = launches.length;
+    setImmediate(() => child.stdout.write('[Server thread/INFO]: Done (0.2s)! Launch ' + launch + '\n'));
     return child;
   },
   totalMemory: 8 * 1024 ** 3
@@ -64,6 +80,16 @@ try {
   assert.match(props, /server-ip=127\.0\.0\.1/);
   assert.deepEqual(await m.install({ ...profile, name: 'İkinci Dünya', type: 'fabric', lan: true }), { ok: true });
   assert.equal((await createMcServerManager(options).state()).profiles.length, 2);
+  assert.deepEqual(await m.remove('../Outside'), { error: 'profile' });
+  assert.deepEqual(await m.restart(profile.name), { error: 'not-running' });
+  await m.start(profile.name);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(await m.remove(profile.name), { error: 'active-delete' });
+  stopCode = 1;
+  assert.deepEqual(await m.restart(profile.name), { error: 'restart' });
+  assert.deepEqual(events, ['spawn', 'close']);
+  stopCode = 0;
+  launches.length = events.length = 0;
 
   const host = createHost({ service: {}, mcServers: options }).handlers;
   const frame = { senderFrame: { detached: false, parent: null } };
@@ -75,7 +101,7 @@ try {
   await page.exposeFunction('testMc', (method, ...args) => host['mcserver:' + method](frame, ...args));
   await page.addInitScript(() => {
     window.statscanHost = {};
-    for (const method of ['state', 'browse', 'versions', 'install', 'start', 'stop', 'open']) {
+    for (const method of ['state', 'browse', 'versions', 'install', 'start', 'stop', 'open', 'restart', 'remove']) {
       const id = 'mcServer' + method[0].toUpperCase() + method.slice(1);
       window.statscanHost[id] = (...args) => window.testMc(method, ...args);
     }
@@ -85,21 +111,37 @@ try {
   const view = page.locator('#app-mc-server');
   await view.getByText('İkinci Dünya', { exact: true }).waitFor();
   const first = view.locator('.mcserver-profile').filter({ hasText: profile.name });
-  await first.getByRole('button', { name: 'Başlat' }).click();
+  const restart = first.getByRole('button', { name: 'Yeniden başlat' });
+  assert.equal(await restart.isDisabled(), true);
+  assert.equal(await restart.getAttribute('data-tone'), 'positive');
+  await first.getByRole('button', { name: 'Başlat', exact: true }).click();
   const stop = first.getByRole('button', { name: 'Durdur' });
   await stop.waitFor();
   assert.equal(await stop.getAttribute('data-tone'), 'danger');
   assert.equal(await view.locator('.mcserver-profile').filter({ hasText: 'İkinci Dünya' })
-    .getByRole('button', { name: 'Başlat' }).isDisabled(), true);
+    .getByRole('button', { name: 'Başlat', exact: true }).isDisabled(), true);
   assert.deepEqual(launches[0].args, ['-Xms1024M', '-Xmx2048M', '-jar', 'server.jar', 'nogui']);
   await view.locator('#mcserver-console').getByText(/Done/).waitFor();
+  assert.equal(await first.getByRole('button', { name: 'Sil' }).isDisabled(), true);
+  await restart.click();
+  await view.locator('#mcserver-console').getByText(/Launch 2/).waitFor();
+  assert.deepEqual(events, ['spawn', 'close', 'spawn']);
   await stop.click();
-  await first.getByRole('button', { name: 'Başlat' }).waitFor();
+  await first.getByRole('button', { name: 'Başlat', exact: true }).waitFor();
   await view.locator('#mcserver-name').fill('Üçüncü');
   const install = view.getByRole('button', { name: 'EULA’yı kabul et ve kur' });
   assert.equal(await install.getAttribute('data-tone'), 'positive');
   await install.click();
   await view.getByText('Üçüncü', { exact: true }).waitFor();
+  const remove = view.locator('.mcserver-profile').filter({ hasText: 'Üçüncü' }).getByRole('button', { name: 'Sil' });
+  assert.equal(await remove.getAttribute('data-tone'), 'danger');
+  await remove.click();
+  assert.equal(await readFile(path.join(root, 'Üçüncü', 'eula.txt'), 'utf8'), 'eula=true\n');
+  acceptDelete = true;
+  await remove.click();
+  await remove.waitFor({ state: 'detached' });
+  assert.equal(await readFile(path.join(scratch, 'trashed-server', 'eula.txt'), 'utf8'), 'eula=true\n');
+  assert.equal(await readFile(path.join(folder, 'eula.txt'), 'utf8'), 'eula=true\n');
 
   await page.setViewportSize({ width: 390, height: 780 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -111,7 +153,7 @@ try {
   });
   assert.notEqual(...color);
   assert.deepEqual(uiErrors, []);
-  console.log('OK · EULA flow, profiles, RAM, start/stop, action colors and narrow layout');
+  console.log('OK · profiles, start/stop/restart, confirmed removal, action colors and narrow layout');
 } finally {
   await browser?.close();
   await rm(scratch, { recursive: true, force: true });
