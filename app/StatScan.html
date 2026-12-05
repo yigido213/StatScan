@@ -650,6 +650,21 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
   }
 }
 #app-screenshot-archive { container-type: inline-size; }
+#app-mc-server { container-type:inline-size; }
+@container (min-width:850px) { .mcserver-workspace { grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr); } }
+.mcserver-panel, .mcserver-profile > div { min-width:0; }
+.mcserver-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 160px),1fr)); gap:10px; }
+#app-mc-server .cv-f input { width:100%; min-width:0; color:var(--ink); background:var(--bg); border:1px solid var(--line);
+  border-radius:10px; padding:9px 11px; font:14px var(--f-body); }
+.mcserver-list { display:grid; gap:9px; }
+.mcserver-profile { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:9px; padding:10px;
+  border:1px solid var(--line); border-radius:10px; overflow-wrap:anywhere; }
+.mcserver-profile p { margin-top:4px; }
+.mcserver-root { align-items:center; overflow-wrap:anywhere; }
+.mcserver-console { max-height:48vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; margin:0;
+  padding:12px; background:var(--bg); border-radius:8px; }
+#app-mc-server :is(.cv-file,.cv-live):empty { display:none; }
+
 .file-holder-results { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%, 240px),1fr)); gap:12px; list-style:none; margin:0; padding:0; }
 .file-holder-results b { overflow-wrap:anywhere; }
 .ss-archive-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
@@ -670,7 +685,6 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
 .ss-archive-info h2 { overflow-wrap:anywhere; }
 #ss-archive-preview { width:100%; max-height:min(62vh, 720px); object-fit:contain; border-radius:8px; background:var(--bg); }
 .ss-archive-info p:empty { display:none; }
-.ss-delete { color:var(--s3); }
 @container (min-width:820px) {
   .ss-archive-work { grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); }
   .ss-archive-side { position:sticky; top:14px; }
@@ -1518,6 +1532,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-texpack" class="kv" aria-label="Doku paketi dönüştürücü" hidden></section>
 <section id="app-modconv" class="kv" aria-label="Mod sürüm ayarlayıcı" hidden></section>
 <section id="app-qr" class="kv" aria-label="QR Kutusu" hidden></section>
+<section id="app-mc-server" class="kv" aria-label="Sunucu Yöneticisi" hidden></section>
 <section id="app-file-holder" class="kv" aria-label="Açık Dosyayı Kim Tutuyor?" hidden></section>
 <section id="app-screenshot-archive" class="kv" aria-label="Ekran Görüntüsü Arşivi" hidden></section>
 <section id="app-translater" class="kv" aria-label="Translater" hidden></section>
@@ -7604,6 +7619,40 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   const KL = (function () {
     const EN = {
       "Bağlantı": "Link",
+      "Sunucu Yöneticisi": "Server Manager",
+      "Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.": "Set up and run Minecraft Java servers on this computer.",
+      "Ana klasörü seç": "Choose base folder",
+      "Sürüm listesini yenile": "Refresh versions",
+      "EULA’yı kabul et ve kur": "Accept EULA and install",
+      "Sunucu konsolu": "Server console",
+      "Yeni sunucu": "New server",
+      "Sunucu adı": "Server name",
+      "Sunucu türü": "Server type",
+      "Başlangıç RAM’i (GB)": "Initial RAM (GB)",
+      "En yüksek RAM (GB)": "Maximum RAM (GB)",
+      "Yerel ağdan bağlantıya izin ver": "Allow connections from the local network",
+      "Kurulumdan önce ": "Before installing, open the ",
+      " bağlantısını açabilirsin.": ".",
+      "Sunucularım": "My servers",
+      "Başka bir sunucu işlemi sürüyor. Çalışan sunucuyu önce durdur.": "A server operation is in progress. Stop the running server first.",
+      "Sunucu adını, sürümünü ve RAM aralığını kontrol et.": "Check the server name, version, and memory range.",
+      "Seçilen RAM miktarı bu bilgisayarın belleğini aşıyor.": "Selected RAM exceeds the computer's memory.",
+      "Bu isimde bir klasör zaten var. Başka bir ad yaz.": "A folder with this name already exists. Choose another name.",
+      "Sunucu profili bulunamadı.": "Could not find the server profile.",
+      "Bu sunucunun eula.txt dosyasında onay bulunamadı.": "This server has no acceptance in eula.txt.",
+      "Kurulum tamamlanamadı.": "Installation could not finish.",
+      "Sunucu başlatılamadı.": "The server could not start.",
+      "Sürüm bilgisi kontrol ediliyor…": "Checking version metadata…",
+      "Uygun Java hazırlanıyor…": "Preparing Java…",
+      "Sunucu dosyaları indiriliyor…": "Downloading server files…",
+      "Sunucu kurucusu çalışıyor…": "Running the server installer…",
+      "Sürümler yükleniyor…": "Loading versions…",
+      "Uyumlu sürümler yüklenemedi.": "Could not load compatible versions.",
+      "Henüz sunucu yok.": "No servers yet.",
+      "Kaydediliyor ve duruyor…": "Saving and stopping…",
+      "Sunucu kuruldu. Listeden başlatabilirsin.": "Server installed. Start it from the list.",
+      "İşlem sürüyor…": "Working…",
+      "Klasörü aç": "Open folder",
       "Açık Dosyayı Kim Tutuyor?": "Who Is Using This File?",
       "Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.": "Choose a file and see the apps or services using it.",
       "Yeniden kontrol et": "Check again",
@@ -8844,7 +8893,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -8872,7 +8921,197 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.7.0';
+  const KOVAN_VER = 'beta 0.7.1';
+  (function kovanMcServers() {
+    const root = $('#app-mc-server');
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Sunucu Yöneticisi', 'Minecraft'),
+      h('p', { class: 'cv-lead' }, 'Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.')));
+    const host = window.statscanHost;
+    const unsupported = 'Bu araç Windows’ta Kovan masaüstü uygulamasında çalışır.';
+    if (typeof host?.mcServerState !== 'function') {
+      root.append(h('p', { class: 'cv-live' }, unsupported));
+      return;
+    }
+    const types = { vanilla: 'Vanilla', paper: 'Paper', purpur: 'Purpur', fabric: 'Fabric',
+      forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' };
+    const button = (label, action = '') => h('button',
+      { type: 'button', class: 'cv-btn', ...(action && { 'data-tone': action }) }, label);
+    const select = (id, items) => h('select', { id }, items.map(([value, text]) => h('option', { value }, text)));
+    const field = (label, input) => h('label', { class: 'cv-f' }, h('span', {}, label), input);
+    const form = h('form', { class: 'cv-res mcserver-panel' });
+    const name = h('input', { id: 'mcserver-name', required: true, maxlength: '64', type: 'text', autocomplete: 'off' });
+    const type = select('mcserver-type', Object.entries(types));
+    type.value = 'paper';
+    const version = select('mcserver-version', []);
+    const min = h('input', { id: 'mcserver-min', type: 'number', value: '1', min: '.5', max: '128', step: '.5', required: true });
+    const max = h('input', { id: 'mcserver-max', type: 'number', value: '2', min: '.5', max: '128', step: '.5', required: true });
+    const lan = h('input', { id: 'mcserver-lan', type: 'checkbox' });
+    const folder = h('p', { id: 'mcserver-root', class: 'cv-file' });
+    const change = button('Ana klasörü seç');
+    const versions = button('Sürüm listesini yenile');
+    const install = h('button', { type: 'submit', class: 'cv-btn', 'data-tone': 'positive', disabled: true }, 'EULA’yı kabul et ve kur');
+    const notice = h('p', { role: 'status', class: 'cv-live', id: 'mcserver-notice' });
+    const versionStatus = h('p', { role: 'status', class: 'cv-file' });
+    const profileList = h('div', { class: 'mcserver-list' });
+    const console = h('pre', { class: 'mcserver-console', id: 'mcserver-console', tabindex: '0' });
+    const consolePanel = h('section', { class: 'cv-res', hidden: true }, h('h2', {}, 'Sunucu konsolu'), console);
+    form.append(h('h2', {}, 'Yeni sunucu'), field('Sunucu adı', name),
+      h('div', { class: 'mcserver-fields' }, field('Sunucu türü', type), field('Minecraft sürümü', version)),
+      h('div', { class: 'cv-actions' }, versions), versionStatus,
+      h('div', { class: 'mcserver-fields' }, field('Başlangıç RAM’i (GB)', min), field('En yüksek RAM (GB)', max)),
+      h('label', { class: 'qr-check' }, lan, h('span', {}, 'Yerel ağdan bağlantıya izin ver')),
+      h('p', { class: 'cv-file' }, 'Kurulumdan önce ', h('a', {
+        href: 'https://www.minecraft.net/en-us/eula', target: '_blank', rel: 'noopener'
+      }, 'Minecraft EULA'), ' bağlantısını açabilirsin.'),
+      h('div', { class: 'cv-actions' }, install), notice);
+    root.append(h('div', { class: 'cv-actions mcserver-root' }, change, folder),
+      h('div', { class: 'kv-workspace mcserver-workspace' }, form, h('div', { class: 'kv-workspace-pane' },
+        h('section', { class: 'cv-res' }, h('h2', {}, 'Sunucularım'), profileList), consolePanel)));
+
+    let state;
+    let action = false;
+    let loading = false;
+    let reading = false;
+    let generation = 0;
+    let timer;
+    let announce = null;
+    let previousProfiles = '';
+    const messages = {
+      unsupported,
+      busy: 'Başka bir sunucu işlemi sürüyor. Çalışan sunucuyu önce durdur.',
+      input: 'Sunucu adını, sürümünü ve RAM aralığını kontrol et.',
+      memory: 'Seçilen RAM miktarı bu bilgisayarın belleğini aşıyor.',
+      exists: 'Bu isimde bir klasör zaten var. Başka bir ad yaz.',
+      profile: 'Sunucu profili bulunamadı.',
+      eula: 'Bu sunucunun eula.txt dosyasında onay bulunamadı.',
+      install: 'Kurulum tamamlanamadı.',
+      start: 'Sunucu başlatılamadı.',
+      operation: 'İşlem tamamlanamadı.'
+    };
+    const steps = { catalog: 'Sürüm bilgisi kontrol ediliyor…', java: 'Uygun Java hazırlanıyor…',
+      server: 'Sunucu dosyaları indiriliyor…', installer: 'Sunucu kurucusu çalışıyor…' };
+
+    function controls() {
+      for (const control of [name, type, min, max, lan, change]) control.disabled = action || Boolean(state?.active);
+      version.disabled = action || loading || !version.options.length || Boolean(state?.active);
+      versions.disabled = action || loading || Boolean(state?.active);
+      install.disabled = !state?.root || !version.value || loading || action || Boolean(state?.active);
+    }
+
+    async function loadVersions(refresh = false) {
+      const ticket = ++generation;
+      const current = version.value;
+      loading = true;
+      version.replaceChildren();
+      versionStatus.textContent = KT('Sürümler yükleniyor…');
+      controls();
+      try {
+        const list = await host.mcServerVersions(type.value, refresh);
+        if (ticket !== generation) return;
+        if (Array.isArray(list) && list.length) {
+          version.replaceChildren(...list.map((id) => h('option', { value: id }, id)));
+          if (list.includes(current)) version.value = current;
+          versionStatus.textContent = '';
+        } else versionStatus.textContent = KT('Uyumlu sürümler yüklenemedi.');
+      } catch {
+        if (ticket === generation) versionStatus.textContent = KT('Uyumlu sürümler yüklenemedi.');
+      } finally {
+        if (ticket === generation) { loading = false; controls(); }
+      }
+    }
+
+    function draw() {
+      folder.textContent = state.root;
+      const view = JSON.stringify([state.profiles, state.active, action]);
+      if (view !== previousProfiles) {
+        previousProfiles = view;
+        profileList.replaceChildren();
+        if (!state.profiles.length) profileList.append(h('p', { class: 'cv-file' }, 'Henüz sunucu yok.'));
+        for (const server of state.profiles) {
+          const isActive = state.active?.name === server.name;
+          const status = isActive ? { starting: 'Başlatılıyor…', running: 'Çalışıyor', stopping: 'Kaydediliyor ve duruyor…' }[state.active.state] : 'Kapalı';
+          const play = button(isActive ? 'Durdur' : 'Başlat', isActive ? 'danger' : 'positive');
+          play.disabled = action || Boolean(state.active && (!isActive || state.active.state === 'stopping'));
+          play.addEventListener('click', () => run(() => isActive ? host.mcServerStop() : host.mcServerStart(server.name)));
+          const show = button('Klasörü aç');
+          show.addEventListener('click', () => run(() => host.mcServerOpen(server.name)));
+          profileList.append(h('article', { class: 'mcserver-profile' }, h('div', {},
+            h('b', {}, server.name), h('p', { class: 'cv-file' }, types[server.type] + ' · ' + server.version + ' · ' +
+              server.min / 1024 + '–' + server.max / 1024 + ' GB · ' + KT(status))),
+            h('div', { class: 'cv-actions' }, play, show)));
+        }
+      }
+      consolePanel.hidden = !state.active && !state.log;
+      if (console.textContent !== state.log) {
+        const atEnd = console.scrollHeight - console.scrollTop - console.clientHeight < 36;
+        console.textContent = state.log;
+        if (atEnd) console.scrollTop = console.scrollHeight;
+      }
+      if (state.task?.step) notice.textContent = KT(steps[state.task.step] || 'İşlem sürüyor…');
+      else if (announce !== null) notice.textContent = announce;
+      controls();
+    }
+
+    async function readState() {
+      if (reading || root.hidden) return;
+      reading = true;
+      try {
+        const result = await host.mcServerState();
+        if (result.error) { notice.textContent = KT(messages[result.error] || messages.operation); return; }
+        if (!state) {
+          const limit = Math.min(128, Math.floor(result.limit / 512) / 2);
+          if (limit >= .5) {
+            min.max = max.max = String(limit);
+            min.value = String(Math.min(1, limit));
+            max.value = String(Math.min(2, limit));
+          }
+        }
+        state = result;
+        draw();
+      } catch { notice.textContent = KT(messages.operation); }
+      finally { reading = false; }
+    }
+
+    async function run(operation, success = '') {
+      if (action) return;
+      action = true;
+      announce = KT('İşlem sürüyor…');
+      if (state) draw();
+      try {
+        const result = await operation();
+        announce = result.error ? KT(messages[result.error] || messages.operation) + (result.message ? ' ' + result.message : '')
+          : result.cancelled ? '' : KT(success);
+      } catch { announce = KT(messages.operation); }
+      finally {
+        action = false;
+        if (state) draw();
+        void readState();
+      }
+    }
+
+    change.addEventListener('click', () => run(() => host.mcServerBrowse()));
+    versions.addEventListener('click', () => loadVersions(true));
+    type.addEventListener('change', () => loadVersions());
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (install.disabled || !form.reportValidity()) return;
+      const request = { name: name.value.trim(), type: type.value, version: version.value,
+        min: Math.round(Number(min.value) * 1024), max: Math.round(Number(max.value) * 1024),
+        lan: lan.checked, acceptEula: true };
+      void run(() => host.mcServerInstall(request), 'Sunucu kuruldu. Listeden başlatabilirsin.');
+    });
+
+    let loaded = false;
+    const observer = new MutationObserver(() => {
+      clearInterval(timer);
+      if (root.hidden) return;
+      if (!loaded) { loaded = true; void loadVersions(); }
+      void readState();
+      timer = setInterval(readState, 1200);
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ['hidden'] });
+  })();
+
   (function kovanFileHolder() {
     const root = $('#app-file-holder');
     const title = 'Açık Dosyayı Kim Tutuyor?';
@@ -8967,7 +9206,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const actionStatus = h('p', { class: 'cv-file', role: 'status' });
     const copy = button('Panoya kopyala', { id: 'ss-archive-copy' });
     const reveal = button('Dosya konumunu aç', { id: 'ss-archive-reveal' });
-    const remove = button('Sil', { id: 'ss-archive-delete', class: 'cv-btn ss-delete' });
+    const remove = button('Sil', { id: 'ss-archive-delete', 'data-tone': 'danger' });
     const detail = h('div', { class: 'ss-archive-info', hidden: true },
       filename, meta, h('div', { class: 'cv-actions' }, copy, remove, reveal), actionStatus, previewImage, previewStatus);
     const right = h('aside', { class: 'cv-res ss-archive-side', 'aria-label': KT('Ekran görüntüsü önizlemesi') }, emptyPreview, detail);
@@ -10145,8 +10384,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const style = h('style', {}, '.sb-bar,.sb-tabs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}.sb-tabs button[aria-pressed=true]{border-color:var(--accent);font-weight:700}.sb-feed{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}.sb-entry{display:grid;grid-template-columns:minmax(78px,auto) minmax(0,1fr);gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.sb-entry time,.sb-entry small{opacity:.73}.sb-entry[data-kind=behavior]{border-inline-start:3px solid #f76d74}.sb-entry[data-kind=network]{border-inline-start:3px solid #66a6f7}.sb-entry[data-new=true]{animation:sb-arrive .55s ease-out}@keyframes sb-arrive{from{background:#5797dc38}to{background:transparent}}@media(prefers-reduced-motion:reduce){.sb-entry[data-new=true]{animation:none}}.sb-progress{max-width:360px;width:100%;accent-color:var(--accent)}');
       const pick = h('button', { type: 'button', class: 'cv-btn' }, 'EXE seç');
       const install = h('button', { type: 'button', class: 'cv-btn', hidden: true }, 'Sandbox araçlarını kur');
-      const start = h('button', { type: 'button', class: 'cv-btn cv-primary' }, 'Analizi başlat');
-      const stop = h('button', { type: 'button', class: 'cv-btn' }, 'Durdur');
+      const start = h('button', { type: 'button', class: 'cv-btn cv-primary', 'data-tone': 'positive' }, 'Analizi başlat');
+      const stop = h('button', { type: 'button', class: 'cv-btn', 'data-tone': 'danger' }, 'Durdur');
       style.append(document.createTextNode(`
         body:has(#app-malware-sandbox:not([hidden])){overflow:hidden}
         #app-malware-sandbox:not([hidden]){display:grid;grid-template-rows:auto auto minmax(0,1fr) 12px minmax(0,min(72%,var(--sb-risk-height,37%)));height:calc(100dvh - 95px);min-height:0;overflow:hidden}
@@ -10680,7 +10919,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const root = document.getElementById('app-notes'); if (!root || root.dataset.built) return; root.dataset.built = '1'; const st = { notes: [], cur: null, q: '', tag: '', dirty: false, saving: false, again: false, timer: 0 };
       const status = h('span', { class: 'nt-status', role: 'status', 'aria-live': 'polite' }, ''); const search = h('input', { type: 'search', class: 'nt-search', placeholder: 'Notlarda ara…', 'aria-label': 'Notlarda ara' }); const quick = h('input', { type: 'text', class: 'nt-quick', placeholder: 'Aklına gelen fikri yaz, Enter’a bas…', 'aria-label': 'Hızlı not', maxlength: '2000' });
       const list = h('ul', { class: 'nt-list', 'aria-label': 'Notlar' }); const chips = h('div', { class: 'nt-chips' }); const ta = h('textarea', { class: 'nt-text', id: 'nt-text', placeholder: 'Bir not seç ya da yeni not başlat…', 'aria-label': 'Not metni', spellcheck: 'true', disabled: true });
-      const pinB = h('button', { type: 'button', class: 'cv-btn', disabled: true }, 'Sabitle'); const delB = h('button', { type: 'button', class: 'cv-btn', disabled: true }, 'Sil'); const dateB = h('button', { type: 'button', class: 'cv-btn', disabled: true, title: 'İmlecin olduğu yere tarih/saat ekle' }, 'Tarih ekle'); const newB = h('button', { type: 'button', class: 'cv-btn cv-primary' }, 'Yeni not'); const expB = h('button', { type: 'button', class: 'cv-btn' }, 'Dışa aktar (.md)'); const count = h('span', { class: 'nt-count' }); const toast = h('div', { class: 'nt-toast', role: 'status', hidden: true });
+      const pinB = h('button', { type: 'button', class: 'cv-btn', disabled: true }, 'Sabitle'); const delB = h('button', { type: 'button', class: 'cv-btn', disabled: true, 'data-tone': 'danger' }, 'Sil'); const dateB = h('button', { type: 'button', class: 'cv-btn', disabled: true, title: 'İmlecin olduğu yere tarih/saat ekle' }, 'Tarih ekle'); const newB = h('button', { type: 'button', class: 'cv-btn cv-primary' }, 'Yeni not'); const expB = h('button', { type: 'button', class: 'cv-btn' }, 'Dışa aktar (.md)'); const count = h('span', { class: 'nt-count' }); const toast = h('div', { class: 'nt-toast', role: 'status', hidden: true });
       root.append(h('header', { class: 'cv-head' }, pageHeading('Notlarım', 'Kovan')),
         h('div', { class: 'nt' }, h('aside', { class: 'nt-side' }, h('div', { class: 'nt-top' }, newB, expB), quick, search, chips, list), h('section', { class: 'nt-main' }, h('div', { class: 'nt-bar' }, pinB, dateB, delB, count, status), ta)), toast);
       const title = (n) => (n.text.split('\n').find((l) => l.trim()) || 'Boş not').replace(/^#+\s*/, '').trim().slice(0, 70); const tagsOf = (t) => [...new Set((t.match(/(?:^|\s)#([\p{L}\p{N}_-]{1,30})/gu) || []).map((x) => x.trim().slice(1).toLocaleLowerCase('tr')))];
@@ -10720,7 +10959,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const root = document.getElementById('app-admin'); if (!root || root.dataset.built) return; root.dataset.built = '1';
       const keyLine = h('p', { class: 'cp-jdk', role: 'status' }); const keyBtn = h('button', { type: 'button', class: 'cv-btn cv-primary' }, 'Sahip anahtarını seç (private.pem)'); const lockBtn = h('button', { type: 'button', class: 'cv-btn' }, 'Kilidi kapat (anahtarı bellekten sil)'); const msg = h('p', { class: 'cv-live', role: 'status', 'aria-live': 'polite' });
       const idIn = h('input', { type: 'text', id: 'ad-id', placeholder: 'ABCD-EFGH-IJKL-MNOP', maxlength: '24', autocomplete: 'off', spellcheck: 'false' }); const noteIn = h('input', { type: 'text', id: 'ad-note', placeholder: 'Not (kimdi?)', maxlength: '200' }); const addB = h('button', { type: 'button', class: 'cv-btn' }, 'Listeye ekle');
-      const rows = h('ul', { class: 'ad-list' }); const live = h('p', { class: 'cp-jdk' }); const notice = h('input', { type: 'text', id: 'ad-notice', maxlength: '300', placeholder: 'Engellenenlere gösterilecek mesaj (isteğe bağlı)' }); const pubB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'ad-pub' }, 'İmzala ve blocklist.json oluştur'); const res = h('div', { class: 'cv-note', hidden: true });
+      const rows = h('ul', { class: 'ad-list' }); const live = h('p', { class: 'cp-jdk' }); const notice = h('input', { type: 'text', id: 'ad-notice', maxlength: '300', placeholder: 'Engellenenlere gösterilecek mesaj (isteğe bağlı)' }); const pubB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'ad-pub', 'data-tone': 'positive' }, 'İmzala ve blocklist.json oluştur'); const res = h('div', { class: 'cv-note', hidden: true });
       const myId = h('code', { class: 'bk-id' }, '…'); const myCopy = h('button', { type: 'button', class: 'cv-btn' }, 'Kopyala'); let draft = null;
       const fld = (id, label, ctl) => h('label', { class: 'cv-f', for: id }, h('span', {}, label), ctl);
       root.append(h('header', { class: 'cv-head' }, pageHeading('Yönetim', 'Kovan')),
@@ -10803,7 +11042,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const setCard = (c, big, sub, p) => { c.querySelector('b').textContent = big; c.querySelector('small').textContent = sub; const i = c.querySelector('i'); i.style.width = Math.max(0, Math.min(100, p || 0)) + '%'; i.className = p >= 90 ? 'crit' : p >= 70 ? 'hot' : ''; };
       const tabBar = tabs(BASIC, st.tab, (v) => { st.tab = v; st.sel = null; st.detail = null; refresh(); });
       const search = h('input', { type: 'search', id: 'tm-q', placeholder: 'Süreç adı veya PID ara (Extended: yol ve komut satırı da)', 'aria-label': 'Ara', autocomplete: 'off', spellcheck: 'false', oninput: (e) => { st.q = e.target.value.trim().toLowerCase(); draw(); } });
-      const endBtn = h('button', { type: 'button', class: 'cv-btn', id: 'tm-end', disabled: true, onclick: () => st.sel != null && kill(st.sel, () => { st.sel = null; st.detail = null; refresh(); }) }, 'Görevi sonlandır');
+      const endBtn = h('button', { type: 'button', class: 'cv-btn', id: 'tm-end', disabled: true, 'data-tone': 'danger', onclick: () => st.sel != null && kill(st.sel, () => { st.sel = null; st.detail = null; refresh(); }) }, 'Görevi sonlandır');
       const reloadBtn = h('button', { type: 'button', class: 'cv-btn', id: 'tm-reload', onclick: () => { st.lists = {}; st.listAt = {}; st.sigAt = 0; refresh(); } }, 'Yenile'); const expBtn = h('button', { type: 'button', class: 'cv-btn', id: 'tm-exp', onclick: exportCsv }, 'CSV olarak dışa aktar');
       const netLink = h('a', { class: 'cv-btn', href: '#/netmon', id: 'tm-net' }, 'Ağ İzleyici’yi aç');
       const note = h('p', { class: 'cv-note sm-note', id: 'tm-note' }); const stage = h('div', { id: 'tm-stage' }); const detail = h('div', { class: 'sm-detail', id: 'tm-detail', hidden: true, 'aria-live': 'polite' });
@@ -10968,7 +11207,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const symBox = h('fieldset', { class: 'rm-fs', id: 'rm-sym' }, h('legend', {}, 'Windows sembolleri (ağ)'),
       h('label', { class: 'rm-opt', for: 'rm-sym-off' }, symOff, h('span', {}, h('b', {}, 'Çevrimdışı (varsayılan)'), h('small', {}, 'Ağ KULLANILMAZ. Yalnızca Volatility’nin önbelleğindeki semboller kullanılır; yoksa bunu net söyleriz.'))),
       h('label', { class: 'rm-opt', for: 'rm-sym-on' }, symOn, h('span', {}, h('b', {}, 'Sembol indirmeye izin iste'), h('small', {}, 'Başlatınca neyin indirileceğini anlatan bir onay penceresi çıkar. Sen onaylamadan ağ kullanılmaz; reddedersen çevrimdışı devam edilir.'))));
-    const startB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'rm-start', disabled: true, onclick: start }, 'Analizi başlat'); const cancelB = h('button', { type: 'button', class: 'cv-btn', id: 'rm-cancel', hidden: true, onclick: cancel }, 'İptal et');
+    const startB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'rm-start', disabled: true, onclick: start, 'data-tone': 'positive' }, 'Analizi başlat'); const cancelB = h('button', { type: 'button', class: 'cv-btn', id: 'rm-cancel', hidden: true, 'data-tone': 'danger', onclick: cancel }, 'İptal et');
     const retryB = h('button', { type: 'button', class: 'cv-btn', id: 'rm-retry', hidden: true, onclick: () => { symOn.checked = true; start(); } }, 'Sembol indirmeye izin vererek yeniden dene');
     const steps = h('ol', { class: 'cp-steps', id: 'rm-steps', hidden: true, 'aria-label': 'Analiz adımları' }); const logPre = h('pre', { class: 'cp-log' }); const logBox = h('details', { class: 'cv-sec warn', hidden: true }, h('summary', {}, 'Volatility çıktısı'), logPre);
     const res = h('section', { class: 'rm-res', id: 'rm-res', hidden: true, 'aria-label': 'Analiz sonucu' });
@@ -12947,6 +13186,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'lolcounter', cat: 'oyun', name: 'Blitz', icon: 'swords', beta: true, ver: '0.10.2', desc: 'League of Legends’ta rakibine karşı ne seçeceğini gösterir (Blitz tarzı). Şampiyon verisini arka planda çeker, tarayıcı açmaz; şampiyon havuzuna ve kendi maç kaydına göre kişiselleşir. League istemcisinden şampiyon seçimini yalnızca okur; oyuna dokunmaz. Öneriler tahmindir, istatistik değildir. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'notes', name: 'Notlarım', icon: 'note', owner: true, desc: 'Aklına gelen fikirleri yaz; otomatik kaydedilir, yalnızca bu bilgisayarda durur. Yalnızca sahip modunda görünür.', actions: [{ label: 'Yeni not', run: () => { go('notes'); setTimeout(() => KovanAccess.newNote && KovanAccess.newNote(), 60); } }] },
       { id: 'qr', cat: 'internet', name: 'QR Kutusu', icon: 'qr', beta: true, desc: 'QR kodlarını çevrimdışı okur ve metin, bağlantı veya Wi-Fi için QR kod üretir.', actions: [] },
+      { id: 'mc-server', cat: 'minecraft', name: 'Sunucu Yöneticisi', icon: 'cube', beta: true, desc: 'Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.', actions: [] },
       { id: 'file-holder', cat: 'windows', name: 'Açık Dosyayı Kim Tutuyor?', icon: 'key', beta: true, desc: 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.', actions: [] },
       { id: 'screenshot-archive', cat: 'utility', name: 'Ekran Görüntüsü Arşivi', icon: 'monitor', beta: true, desc: 'Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.', actions: [] },
       { id: 'translater', cat: 'utility', name: 'Translater', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki metni Türkçeye veya İngilizceye çevirir.', actions: [] },
@@ -13165,7 +13405,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     setCollapsed(LS.get('kovan.collapsed') === '1', false); toggle.addEventListener('click', () => setCollapsed(!app.classList.contains('collapsed'), true));
     function applyName(n) { user = n; GREETING = user + '.'; if (!tw.classList.contains('done')) { played = true; finish(); } $('#home-title').setAttribute('aria-label', KT('Hoş geldin,') + ' ' + GREETING); tw.querySelector('.ghost').textContent = GREETING; typed.textContent = GREETING; tw.dataset.highlight = GREETING; }
     function editName() {
-      go('home'); const slot = $('#name-slot'); const f = mk('form', { class: 'nameform' }, '<label class="sr" for="name-in">Kullanıcı adı</label><input id="name-in" maxlength="24" autocomplete="off" spellcheck="false"><button type="submit" class="primary">Kaydet</button><button type="button" id="name-reset">Varsayılan</button><button type="button" id="name-cancel">Vazgeç</button>');
+      go('home'); const slot = $('#name-slot'); const f = mk('form', { class: 'nameform' }, '<label class="sr" for="name-in">Kullanıcı adı</label><input id="name-in" maxlength="24" autocomplete="off" spellcheck="false"><button type="submit" class="primary" data-tone="positive">Kaydet</button><button type="button" id="name-reset">Varsayılan</button><button type="button" id="name-cancel">Vazgeç</button>');
       const old = slot.firstChild; slot.replaceChildren(f); const inp = $('#name-in'); inp.value = user; inp.focus(); inp.select();
       const close = (focusBtn) => { slot.replaceChildren(old); if (focusBtn) old.focus(); };
       f.addEventListener('submit', (e) => { e.preventDefault(); const v = inp.value.trim().replace(/\s+/g, ' ').slice(0, 24); if (v && v !== user) { applyName(v); LS.set('kovan.user', v === DEFAULT_USER ? null : v); } close(true); });
@@ -13802,7 +14042,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   function obfPanel(r) {
     const file = fileOf.get(r); if (!file) return null; const body = h('div', { class: 'dbody' }); const ctl = { dirToken: null }; let started = false, running = null;
     const det = h('details', { class: 'cover dtl', style: 'margin:8px 0' }, h('summary', null, 'Obfuscation analizi ve açma · otomatik tür tespiti, statik deobfuscation / yapı dökümü'), body);
-    function idle() { body.replaceChildren(h('p', { class: 'fine' }, 'Dosya türü otomatik belirlenir, obfuscation aranır; kaynak kodunda güvenli statik dönüşümlerle çözme, derlenmiş dosyada yapı dökümü yapılır. Dosya ÇALIŞTIRILMAZ, ağ kullanılmaz.'), h('button', { type: 'button', class: 'primary', onclick: go }, 'Analizi başlat')); }
+    function idle() { body.replaceChildren(h('p', { class: 'fine' }, 'Dosya türü otomatik belirlenir, obfuscation aranır; kaynak kodunda güvenli statik dönüşümlerle çözme, derlenmiş dosyada yapı dökümü yapılır. Dosya ÇALIŞTIRILMAZ, ağ kullanılmaz.'), h('button', { type: 'button', class: 'primary', onclick: go, 'data-tone': 'positive' }, 'Analizi başlat')); }
     async function go() {
       if (running) return; const lim = /^(js|mjs|cjs|jse|ps1|psm1|vbs|vbe|bas|vba|bat|cmd|py|pyw|sh)$/i.test((file.name.split('.').pop() || '')) ? OBF_MAX.src : OBF_MAX.bin;
       if (file.size > OBF_MAX.bin) { body.replaceChildren(h('div', { class: 'note warn' }, 'Dosya ' + fmt(file.size) + ' — güvenli sınır ' + fmt(OBF_MAX.bin) + ' aşıldığı için arayüzü kilitlememek adına işlem durduruldu; dosya okunmadı.'), h('button', { type: 'button', onclick: idle }, 'Tamam')); return; }
@@ -14448,7 +14688,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
   function dynConsent(r) {
     return new Promise((resolve) => {
       const dlg = h('dialog', { class: 'consent', 'aria-labelledby': 'cons-t' });
-      const ok = h('button', { type: 'button', class: 'primary', disabled: '' }, 'Sandbox’ta çalıştır'); const no = h('button', { type: 'button' }, 'Vazgeç');
+      const ok = h('button', { type: 'button', class: 'primary', disabled: '', 'data-tone': 'positive' }, 'Sandbox’ta çalıştır'); const no = h('button', { type: 'button' }, 'Vazgeç');
       const cb = h('input', { type: 'checkbox', id: 'cons-cb' }); cb.addEventListener('change', () => { if (cb.checked) ok.removeAttribute('disabled'); else ok.setAttribute('disabled', ''); });
       const warns = dynWarnings();
       dlg.append(h('h3', { id: 'cons-t' }, 'Bu dosya Windows Sandbox’ta çalıştırılsın mı?'),

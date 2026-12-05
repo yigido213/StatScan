@@ -5,6 +5,13 @@ const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 const gameReq = (r) => ({ preset: r && typeof r.preset === 'string' ? r.preset : undefined, resolution: r && r.resolution ? { w: Number(r.resolution.w), h: Number(r.resolution.h) } : undefined, resIdx: r && Number.isInteger(r.resIdx) ? r.resIdx : undefined });
 contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   desktop: true,
+  mcServerState: () => call('mcserver:state'),
+  mcServerBrowse: () => call('mcserver:browse'),
+  mcServerVersions: (type, refresh) => call('mcserver:versions', type, refresh),
+  mcServerInstall: (profile) => call('mcserver:install', profile),
+  mcServerStart: (name) => call('mcserver:start', name),
+  mcServerStop: () => call('mcserver:stop'),
+  mcServerOpen: (name) => call('mcserver:open', name),
   fileHolderScan: (pick) => call('fileholder:scan', pick),
   screenshotArchiveList: () => call('screenshots:list'),
   screenshotArchiveImage: (id, mode) => call('screenshots:image', id, mode),

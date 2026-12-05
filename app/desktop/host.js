@@ -3830,6 +3830,7 @@ function createWatcher(deps) {
 
 function createHost(deps) {
   const svc = deps.service;
+  const mc = deps.mcServers && require('./mc-server-manager.js').createMcServerManager(deps.mcServers);
   const recognizeScreenshot = require('./screenshot-ocr.js').createScreenshotOcr();
   const fileHolder = deps.chooseFileHolder && require('./file-holder.js').createFileHolder(deps.chooseFileHolder);
   const archive = deps.screenshots && require('./screenshot-archive.js').createScreenshotArchive(deps.screenshots);
@@ -4030,7 +4031,16 @@ function createHost(deps) {
       assistBusy = false;
     }
   };
+  const mcCall = (method) => async (event, ...args) => {
+    if (!assistantFrame(event)) return { error: 'request' };
+    if (!mc) return { error: 'unsupported' };
+    try { return await mc[method](...args); }
+    catch (error) { return { error: 'operation', message: String(error.message).slice(0, 500) }; }
+  };
   const handlers = {
+    'mcserver:state': mcCall('state'), 'mcserver:browse': mcCall('browse'),
+    'mcserver:versions': mcCall('versions'), 'mcserver:install': mcCall('install'),
+    'mcserver:start': mcCall('start'), 'mcserver:stop': mcCall('stop'), 'mcserver:open': mcCall('open'),
     'ocr:recognize': (event, images, language, layout) => assistantFrame(event)
       ? recognizeScreenshot(images, language, layout) : { error: 'request' },
     'ocr:translate': translateScreenshot,
@@ -4134,7 +4144,7 @@ function createHost(deps) {
     access = ACCESSMOD.createAccessHost(Object.assign({ downloadsDir: deps.downloadsDir, showItemInFolder: deps.showItemInFolder }, deps.access)); Object.assign(handlers, access.handlers);
     for (const [k, fn] of Object.entries(handlers)) { if (/^(access|owner|notes|settings):|^app:/.test(k)) continue; handlers[k] = async (...a) => (access.isBlocked() ? { error: 'blocked', message: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.' } : fn(...a)); }
   }
-  return { handlers, obf, access, closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
+  return { handlers, obf, access, closeMcServer: () => mc?.shutdown(), closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
 }
 
 module.exports = { createHost, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD };

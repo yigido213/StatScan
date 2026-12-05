@@ -63,9 +63,13 @@ function start(ctx) {
     const r = await dialog.showMessageBox(win, { type: 'warning', buttons: [o.cancel || 'Vazgeç', o.ok || 'Tamam'], defaultId: 0, cancelId: 0, title: o.title, message: o.title, detail: o.message, noLink: true });
     return r.response === 1;
   }
+  async function stopMcForRestart() {
+    try { await host?.closeMcServer(); return true; }
+    catch (error) { dialog.showErrorBox('Minecraft', error.message); return false; }
+  }
   async function offerRestart(version, notes) {
     const r = await dialog.showMessageBox(win, { type: 'info', buttons: ['Sonra', 'Şimdi yeniden başlat'], defaultId: 1, cancelId: 0, title: 'StatScan güncellendi', message: 'Sürüm ' + version + ' hazır.', detail: (notes ? notes + '\n\n' : '') + 'Yeni sürüm uygulama yeniden başlatılınca geçerli olur. Devam eden bir dinamik analiz varsa bitmesini bekle.', noLink: true });
-    if (r.response === 1) { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0); }
+    if (r.response === 1 && await stopMcForRestart()) { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0); }
   }
   async function checkFeed(manual) {
     if (updating) return; const cfg = appConfig();
@@ -88,6 +92,7 @@ function start(ctx) {
   }
   async function resetRepo() {
     if (!(await confirm({ title: 'Depodan yüklenen sürümü sıfırla', message: 'GitHub’dan indirilmiş sürümler silinir; uygulama yeniden açılınca uygulamayla gelen sürüm çalışır, sonra depodan yine güncellenir.', ok: 'Sıfırla ve yeniden başlat' }))) return;
+    if (!await stopMcForRestart()) return;
     repoModule.reset(app.getPath('userData')); try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0);
   }
   async function applyFile() {
@@ -356,7 +361,15 @@ function start(ctx) {
       const result = await dialog.showOpenDialog(win, { properties: ['openFile'] });
       return result.canceled ? null : result.filePaths[0];
     } : null;
-    host = createHost({ screenshots, chooseFileHolder, obfOutputRoot: path.join(app.getPath('documents'), 'StatScan-Cikti'), obfToolsDir: userFile('tools'), storePath: userFile('store.json'), historyPath: userFile('tarama-gecmisi.json'), downloadsDir: app.getPath('downloads'), modsDirs: (() => { const o = []; const ad = app.getPath('appData'); o.push({ label: 'Minecraft mods (.minecraft)', path: path.join(ad, '.minecraft', 'mods') }); return o; })(), chooseFolder: async () => { const r = await dialog.showOpenDialog({ title: 'İzlenecek klasörü seç', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; }, notify: (t, b) => { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title: t, body: b }).show(); } catch (e) { /* yoksay */ } }, service: buildService(), confirm, openExternal: (u) => shell.openExternal(u), showItemInFolder: (p) => shell.showItemInFolder(p), configPath: configPath(), version: ctx.repo ? ctx.version + '+' + ctx.repo.commit.slice(0, 7) : ctx.version, settings: settingsDeps, upd: { fetch: (url, options) => session.defaultSession.fetch(url, options) }, lol: { dataDir: app.getPath('userData') }, flow: { dataDir: app.getPath('userData'), chooseApp: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'Akışa eklenecek uygulamayı seç (.exe / .lnk)', properties: ['openFile'], filters: [{ name: 'Uygulama veya kısayol', extensions: ['exe', 'lnk', 'url'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; }, fileIcon: async (p) => {
+    const mcServers = process.platform === 'win32' ? {
+      defaultRoot: path.join(app.getPath('desktop'), 'Worlds'), dataDir: app.getPath('userData'),
+      chooseRoot: async (initial) => {
+        const r = await dialog.showOpenDialog(win, { defaultPath: initial, properties: ['openDirectory', 'createDirectory'] });
+        return r.canceled ? null : r.filePaths[0];
+      },
+      reveal: (directory) => shell.openPath(directory)
+    } : null;
+    host = createHost({ screenshots, chooseFileHolder, mcServers, obfOutputRoot: path.join(app.getPath('documents'), 'StatScan-Cikti'), obfToolsDir: userFile('tools'), storePath: userFile('store.json'), historyPath: userFile('tarama-gecmisi.json'), downloadsDir: app.getPath('downloads'), modsDirs: (() => { const o = []; const ad = app.getPath('appData'); o.push({ label: 'Minecraft mods (.minecraft)', path: path.join(ad, '.minecraft', 'mods') }); return o; })(), chooseFolder: async () => { const r = await dialog.showOpenDialog({ title: 'İzlenecek klasörü seç', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; }, notify: (t, b) => { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title: t, body: b }).show(); } catch (e) { /* yoksay */ } }, service: buildService(), confirm, openExternal: (u) => shell.openExternal(u), showItemInFolder: (p) => shell.showItemInFolder(p), configPath: configPath(), version: ctx.repo ? ctx.version + '+' + ctx.repo.commit.slice(0, 7) : ctx.version, settings: settingsDeps, upd: { fetch: (url, options) => session.defaultSession.fetch(url, options) }, lol: { dataDir: app.getPath('userData') }, flow: { dataDir: app.getPath('userData'), chooseApp: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'Akışa eklenecek uygulamayı seç (.exe / .lnk)', properties: ['openFile'], filters: [{ name: 'Uygulama veya kısayol', extensions: ['exe', 'lnk', 'url'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; }, fileIcon: async (p) => {
         /* .lnk icin once hedefin/kisayolun kendi simgesi (genel 'kisayol' simgesi gelmesin); olmazsa kisayolun kendisi */
         const tryIcon = async (q) => { try { const im = await app.getFileIcon(q, { size: 'large' }); return im && !im.isEmpty() ? im.toDataURL() : null; } catch (e) { return null; } };
         const fs = require('fs'); const cand = [];
@@ -390,7 +403,19 @@ function start(ctx) {
     const cfg = appConfig(); if (cfg.repo) { if (cfg.auto) setTimeout(() => checkRepo(false), 10000); } else if (cfg.feedUrl && cfg.auto) setTimeout(() => checkFeed(false), 10000);
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
+  let mcQuitPending = false;
   app.on('before-quit', event => {
+    if (mcQuitPending) { event.preventDefault(); return; }
+    const saving = host?.closeMcServer();
+    if (saving) {
+      event.preventDefault();
+      mcQuitPending = true;
+      saving.then(() => { mcQuitPending = false; app.quit(); }, (error) => {
+        mcQuitPending = false;
+        dialog.showErrorBox('Minecraft', error.message);
+      });
+      return;
+    }
     host?.closeAssistant();
     try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ }
     if (sandboxQuit) return;

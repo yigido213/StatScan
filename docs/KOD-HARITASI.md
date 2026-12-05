@@ -195,6 +195,12 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - `.kv` sayfaları kullanılabilir çalışma alanını doldurur. OCR'de görsel ve düzenlenebilir metin, QR Kutusu'nda okuma ve üretme panelleri geniş alanda yan yana, dar alanda alt alta yerleşir.
 - Test: `node tools/test/ui-tool-layout.mjs` araç ve kategori sayfalarını 1920, 1024 ve 390 pikselde kontrol eder.
 
+## Minecraft / Sunucu Yöneticisi
+
+- Yönetici seçilen kökte her sunucu için ayrı klasör oluşturur. Varsayılan kök masaüstündeki Worlds klasörüdür. Kurulum düğmesi EULA kabulünü içerir. Sunucu çalıştırması kendi bilgisayarında, varsayılan olarak loopback üzerinden yapılır. Yerel ağ seçeneği sunucunun yerel IP üzerinden dinlemesini sağlar.
+- `app/desktop/mc-server-catalog.js` Vanilla, Paper, Purpur, Fabric, Forge, NeoForge ve Quilt kataloglarını ve resmi indirmeleri çözümler. `mc-server-manager.js` uygun Java seçimini, Corretto veya Temurin indirmesini, profil ve başlangıç dosyalarını ve Java süreç yaşam döngüsünü yönetir.
+- Başlat ve kurulum eylemleri yeşil, durdurma kırmızıdır. Test: `node tools/test/mc-server-manager.mjs`.
+
 ## Windows / Açık Dosyayı Kim Tutuyor?
 
 - Dosya masaüstü seçim penceresinde seçilir, ardından aynı yol yeniden sorgulanabilir. `file-holder.ps1`, Windows Restart Manager ile uygulama ve hizmetleri sorgular. Liste uygulama adı, PID ve varsa hizmet adını içerir. Program kapatma veya yeniden başlatma işlevi yoktur.

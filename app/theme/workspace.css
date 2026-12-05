@@ -332,3 +332,16 @@ html[data-paused] #app-lolcounter .bz-match::before, html[data-paused] .flow::af
   .side #side-theme { width: 38px; height: 44px; padding: 0; justify-content: center; }
   .side #side-theme span { display: none; }
 }
+
+/* Action colors mark the outcome; labels remain visible in both themes. */
+button[data-tone="positive"] { --action-bg:#214b35; --action-ink:#dcf7e4; --action-line:#66b485; }
+button[data-tone="danger"] { --action-bg:#53292b; --action-ink:#ffe4e4; --action-line:#d78787; }
+:root[data-theme="light"] button[data-tone="positive"] { --action-bg:#d8ecdf; --action-ink:#18452b; --action-line:#42845a; }
+:root[data-theme="light"] button[data-tone="danger"] { --action-bg:#f6dcdb; --action-ink:#762727; --action-line:#b94f55; }
+button[data-tone] { background:var(--action-bg); color:var(--action-ink); border-color:var(--action-line); }
+button[data-tone]:hover:not(:disabled) { background:color-mix(in srgb,var(--action-bg) 80%,var(--action-line)); color:var(--action-ink); border-color:var(--action-line); }
+button[data-tone]:focus-visible { outline:2px solid var(--action-line); outline-offset:3px; }
+button[data-tone]:disabled { opacity:.55; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-fx="off"]) button[data-tone]:active:not(:disabled) { scale:.975; }
+}
