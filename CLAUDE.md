@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Belgeler / Ekran Görüntüsü Çevirisi — Codex: başladı.
 - İnternet / QR Kutusu ve araç sayfası genişliği — Codex: bitti (Kovan beta 0.6.5). Çevrimdışı QR okuma ve üretme, OCR panelleri ve 25 araç/kategori rotası doğrulandı.
 - Belgeler / Ekran Görüntüsünden Metin — Codex: bitti (Kovan beta 0.6.4). Yerel Türkçe ve İngilizce OCR, 6 kontrollü ekran görüntüsünde 373 karakter ve arayüz kontrolleriyle doğrulandı.
 - Minecraft Çökme Raporu Okuyucu — Codex: bitti (Kovan beta 0.6.3). Minecraft kartı, örnek raporlarla satır sınıflandırması, dosya seçimi ve bırakma, dar görünüm ve İngilizce arayüz doğrulandı.
