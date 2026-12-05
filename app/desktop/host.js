@@ -3831,6 +3831,7 @@ function createWatcher(deps) {
 function createHost(deps) {
   const svc = deps.service;
   const recognizeScreenshot = require('./screenshot-ocr.js').createScreenshotOcr();
+  const archive = deps.screenshots && require('./screenshot-archive.js').createScreenshotArchive(deps.screenshots);
   const { createAssistantRuntime, requestAssistantChat } = require('./assistant-runtime.js');
   const { searchWeb } = require('./assistant-search.js');
   const { createAssistantSettings, planInstructions, parsePlan, webIntent } = require('./assistant-settings.js');
@@ -4032,6 +4033,11 @@ function createHost(deps) {
     'ocr:recognize': (event, images, language, layout) => assistantFrame(event)
       ? recognizeScreenshot(images, language, layout) : { error: 'request' },
     'ocr:translate': translateScreenshot,
+    'screenshots:list': (event) => assistantFrame(event) ? archive?.list() ?? { error: 'unsupported' } : { error: 'request' },
+    'screenshots:image': (event, id, mode) => assistantFrame(event)
+      ? archive?.image(id, mode) ?? { error: 'unsupported' } : { error: 'request' },
+    'screenshots:act': (event, id, action, locale) => assistantFrame(event)
+      ? archive?.act(id, action, locale) ?? { error: 'unsupported' } : { error: 'request' },
     'assist:chat': assistChat,
     'assist:warm': assistWarm,
     'assist:settings:get': event => assistantFrame(event) ? { ok: true, settings: settings.get() } : { error: 'request' },

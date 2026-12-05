@@ -649,6 +649,34 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+#app-screenshot-archive { container-type: inline-size; }
+.ss-archive-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.ss-archive-head > div { min-width:0; display:grid; gap:4px; }
+.ss-folder { overflow-wrap:anywhere; }
+.ss-archive-work { display:grid; grid-template-columns:minmax(0, 1fr); gap:16px; align-items:start; }
+.ss-archive-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 155px), 1fr)); gap:10px; }
+.ss-archive-card { min-width:0; display:grid; grid-template-columns:minmax(0, 1fr); gap:6px; padding:7px; text-align:start;
+  color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:12px; font:13px var(--f-body); }
+.ss-archive-card:hover, .ss-archive-card[aria-pressed=true] { border-color:var(--accent); }
+.ss-archive-card[aria-pressed=true] { background:var(--surface2); }
+.ss-archive-card b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ss-archive-card time { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+.ss-archive-thumb { display:block; width:100%; aspect-ratio:16/10; overflow:hidden; border-radius:7px; background:var(--bg); }
+.ss-archive-thumb img { display:block; width:100%; height:100%; object-fit:contain; }
+.ss-archive-thumb img:not([src]) { visibility:hidden; }
+.ss-archive-info { display:grid; min-width:0; gap:10px; }
+.ss-archive-info h2 { overflow-wrap:anywhere; }
+#ss-archive-preview { width:100%; max-height:min(62vh, 720px); object-fit:contain; border-radius:8px; background:var(--bg); }
+.ss-archive-info p:empty { display:none; }
+.ss-delete { color:var(--s3); }
+@container (min-width:820px) {
+  .ss-archive-work { grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); }
+  .ss-archive-side { position:sticky; top:14px; }
+}
+@container (max-width:819px) {
+  .ss-archive-side:has(.ss-archive-info:not([hidden])) { grid-row:1; }
+}
+
 .ocr-result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 #qr-preview { display: block; width: min(100%, 360px); height: auto; image-rendering: pixelated; border-radius: 6px; }
 .qr-check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
@@ -1488,6 +1516,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-texpack" class="kv" aria-label="Doku paketi dönüştürücü" hidden></section>
 <section id="app-modconv" class="kv" aria-label="Mod sürüm ayarlayıcı" hidden></section>
 <section id="app-qr" class="kv" aria-label="QR Kutusu" hidden></section>
+<section id="app-screenshot-archive" class="kv" aria-label="Ekran Görüntüsü Arşivi" hidden></section>
 <section id="app-translater" class="kv" aria-label="Translater" hidden></section>
 <section id="app-ocr" class="kv" aria-label="Ekran Görüntüsünden Metin" hidden></section>
 <section id="app-mccrash" class="kv" aria-label="Çökme Raporu Okuyucu" hidden></section>
@@ -7572,6 +7601,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   const KL = (function () {
     const EN = {
       "Bağlantı": "Link",
+      "Ekran Görüntüsü Arşivi": "Screenshot Archive",
+      "Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.": "Browse and manage screenshots saved by Windows.",
+      "Ekran görüntüleri": "Screenshots",
+      "Ekran görüntüsü önizlemesi": "Screenshot preview",
+      "Bu araç Windows’ta Kovan masaüstü uygulamasında çalışır.": "This tool runs in the Kovan desktop app on Windows.",
+      "Önizlemek için bir ekran görüntüsü seç.": "Select a screenshot to preview it.",
+      "Panoya kopyala": "Copy to clipboard",
+      "Dosya konumunu aç": "Open file location",
+      "Sil": "Delete",
+      "Ekran görüntüleri yükleniyor…": "Loading screenshots…",
+      "Önizleme yükleniyor…": "Loading preview…",
+      "Önizleme açılamadı.": "Could not load the preview.",
+      "Ekran görüntüsü klasörü okunamadı.": "Could not read the screenshots folder.",
+      "{0} ekran görüntüsü": "{0} screenshots",
+      "Ekran görüntüsü klasörü henüz oluşmadı. Windows’ta otomatik kaydetmeyi kontrol et.": "The Screenshots folder does not exist yet. Check automatic saving in Windows.",
+      "Bu klasörde kayıtlı ekran görüntüsü yok.": "No screenshots are saved in this folder.",
+      "Görsel panoya kopyalandı.": "Image copied to the clipboard.",
+      "Dosya konumu açıldı.": "File location opened.",
+      "Dosya taşınmış veya artık bu klasörde değil.": "The file was moved or is no longer in this folder.",
+      "Dosya Geri Dönüşüm Kutusu’na taşınamadı.": "Could not move the file to the Recycle Bin.",
+      "İşlem tamamlanamadı.": "Could not complete the action.",
       "Hedef dil": "Target language",
       "Ekran görüntüsünü bırak. Kovan metni okuyup seçtiğin dile çevirsin.": "Drop a screenshot to extract and translate its text.",
       "Ekran görüntülerindeki metni Türkçeye veya İngilizceye çevirir.": "Translates screenshot text into Turkish or English.",
@@ -8778,7 +8828,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -8806,7 +8856,213 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.6.6';
+  const KOVAN_VER = 'beta 0.6.7';
+  (function kovanScreenshotArchive() {
+    const root = $('#app-screenshot-archive');
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Ekran Görüntüsü Arşivi', 'Utility')));
+    const host = window.statscanHost;
+    const unsupported = 'Bu araç Windows’ta Kovan masaüstü uygulamasında çalışır.';
+    if (typeof host?.screenshotArchiveList !== 'function') {
+      root.append(h('p', { class: 'cv-live' }, unsupported));
+      return;
+    }
+
+    const button = (label, attrs = {}) => h('button', { type: 'button', class: 'cv-btn', ...attrs }, label);
+    const directory = h('p', { class: 'cv-file ss-folder' });
+    const count = h('p', { class: 'cv-file', role: 'status' });
+    const refreshButton = button('Yenile');
+    const more = button('Daha fazla göster', { hidden: true });
+    const cards = h('div', { id: 'ss-archive-cards', class: 'ss-archive-cards', 'aria-label': KT('Ekran görüntüleri') });
+    const emptyPreview = h('p', { class: 'cv-file' }, 'Önizlemek için bir ekran görüntüsü seç.');
+    const filename = h('h2', { id: 'ss-archive-name' });
+    const meta = h('p', { class: 'cv-file' });
+    const previewImage = h('img', { id: 'ss-archive-preview', alt: '', hidden: true });
+    const previewStatus = h('p', { class: 'cv-file', role: 'status' });
+    const actionStatus = h('p', { class: 'cv-file', role: 'status' });
+    const copy = button('Panoya kopyala', { id: 'ss-archive-copy' });
+    const reveal = button('Dosya konumunu aç', { id: 'ss-archive-reveal' });
+    const remove = button('Sil', { id: 'ss-archive-delete', class: 'cv-btn ss-delete' });
+    const detail = h('div', { class: 'ss-archive-info', hidden: true },
+      filename, meta, h('div', { class: 'cv-actions' }, copy, remove, reveal), actionStatus, previewImage, previewStatus);
+    const right = h('aside', { class: 'cv-res ss-archive-side', 'aria-label': KT('Ekran görüntüsü önizlemesi') }, emptyPreview, detail);
+    const workspace = h('div', { class: 'ss-archive-work' },
+      h('div', { class: 'kv-workspace-pane' }, cards, h('div', { class: 'cv-actions' }, more)), right);
+    root.append(h('div', { class: 'ss-archive-head' },
+      h('div', {}, directory, count), refreshButton), workspace);
+    count.textContent = KT('Ekran görüntüleri yükleniyor…');
+
+    const date = new Intl.DateTimeFormat(KL.lang === 'en' ? 'en-US' : 'tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+    const pageSize = 40;
+    let visible = pageSize;
+    let items = [];
+    let selected = null;
+    let listing = false;
+    let acting = false;
+    let timer;
+    let thumbActive = 0;
+    const thumbnails = new Map();
+    const thumbQueue = [];
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        thumbQueue.push(entry.target);
+      }
+      pumpThumbnails();
+    }, { rootMargin: '100px' });
+
+    function pumpThumbnails() {
+      while (thumbActive < 3 && thumbQueue.length) {
+        const img = thumbQueue.shift();
+        if (!img.isConnected) continue;
+        const id = img.dataset.id;
+        if (thumbnails.has(id)) {
+          img.src = thumbnails.get(id);
+          continue;
+        }
+        thumbActive++;
+        host.screenshotArchiveImage(id, 'thumb').then((result) => {
+          if (!img.isConnected || !result?.url) return;
+          img.src = result.url;
+          thumbnails.set(id, result.url);
+          if (thumbnails.size > 120) thumbnails.delete(thumbnails.keys().next().value);
+        }).catch(() => {}).finally(() => {
+          thumbActive--;
+          pumpThumbnails();
+        });
+      }
+    }
+
+    function clearPreview() {
+      selected = null;
+      detail.hidden = true;
+      emptyPreview.hidden = false;
+      previewImage.hidden = true;
+      previewImage.removeAttribute('src');
+    }
+
+    async function selectImage(item) {
+      if (acting) return;
+      selected = item.id;
+      emptyPreview.hidden = true;
+      detail.hidden = false;
+      filename.textContent = item.name;
+      meta.textContent = date.format(item.timestamp) + ' · ' + fmt(item.size);
+      actionStatus.textContent = '';
+      previewImage.hidden = true;
+      previewImage.removeAttribute('src');
+      previewStatus.textContent = KT('Önizleme yükleniyor…');
+      for (const card of cards.children) card.setAttribute('aria-pressed', String(card.dataset.id === selected));
+      if (workspace.clientWidth < 820) right.scrollIntoView({ block: 'nearest' });
+      try {
+        const result = await host.screenshotArchiveImage(item.id, 'preview');
+        if (selected !== item.id) return;
+        if (result.url) {
+          previewImage.src = result.url;
+          previewImage.hidden = false;
+          previewStatus.textContent = '';
+          return;
+        }
+      } catch { /* display a readable error */ }
+      if (selected === item.id) previewStatus.textContent = KT('Önizleme açılamadı.');
+    }
+
+    function draw() {
+      observer.disconnect();
+      thumbQueue.length = 0;
+      const images = [];
+      const nodes = items.slice(0, visible).map((item) => {
+        const img = h('img', { alt: '', 'data-id': item.id, decoding: 'async' });
+        const rendered = thumbnails.get(item.id);
+        if (rendered) img.src = rendered;
+        else images.push(img);
+        const card = h('button', { type: 'button', class: 'ss-archive-card', 'data-id': item.id,
+          'aria-pressed': String(item.id === selected), title: item.name },
+          h('span', { class: 'ss-archive-thumb' }, img),
+          h('b', {}, item.name), h('time', { datetime: new Date(item.timestamp).toISOString() }, date.format(item.timestamp)));
+        card.addEventListener('click', () => selectImage(item));
+        return card;
+      });
+      cards.replaceChildren(...nodes);
+      more.hidden = items.length <= visible;
+      for (const img of images) observer.observe(img);
+    }
+
+    async function refresh() {
+      if (root.hidden || listing) return;
+      listing = true;
+      try {
+        const result = await host.screenshotArchiveList();
+        if (result.directory) directory.textContent = result.directory;
+        if (result.error) {
+          count.textContent = KT(result.error === 'unsupported' ? unsupported : 'Ekran görüntüsü klasörü okunamadı.');
+          return;
+        }
+        const next = result.items;
+        const changed = next.length !== items.length || next.some((item, index) => item.id !== items[index].id);
+        items = next;
+        if (selected && !items.some(({ id }) => id === selected)) clearPreview();
+        if (changed) draw();
+        count.textContent = items.length ? KT('{0} ekran görüntüsü', items.length) : KT(result.missing
+          ? 'Ekran görüntüsü klasörü henüz oluşmadı. Windows’ta otomatik kaydetmeyi kontrol et.'
+          : 'Bu klasörde kayıtlı ekran görüntüsü yok.');
+      } catch {
+        count.textContent = KT('Ekran görüntüsü klasörü okunamadı.');
+      } finally {
+        listing = false;
+      }
+    }
+
+    async function act(action) {
+      if (!selected || acting) return;
+      acting = true;
+      for (const control of [copy, reveal, remove]) control.disabled = true;
+      const id = selected;
+      try {
+        const result = await host.screenshotArchiveAct(id, action, KL.lang);
+        if (result.cancelled) return;
+        if (result.ok) {
+          if (action === 'trash') {
+            clearPreview();
+            items = items.filter((item) => item.id !== id);
+            draw();
+            count.textContent = items.length ? KT('{0} ekran görüntüsü', items.length) : KT('Bu klasörde kayıtlı ekran görüntüsü yok.');
+            void refresh();
+          } else if (selected === id) {
+            actionStatus.textContent = KT(action === 'copy' ? 'Görsel panoya kopyalandı.' : 'Dosya konumu açıldı.');
+          }
+          return;
+        }
+        if (result.error === 'missing') {
+          void refresh();
+          actionStatus.textContent = KT('Dosya taşınmış veya artık bu klasörde değil.');
+          return;
+        }
+        actionStatus.textContent = KT(action === 'trash' ? 'Dosya Geri Dönüşüm Kutusu’na taşınamadı.' : 'İşlem tamamlanamadı.');
+      } catch {
+        actionStatus.textContent = KT('İşlem tamamlanamadı.');
+      } finally {
+        acting = false;
+        for (const control of [copy, reveal, remove]) control.disabled = false;
+      }
+    }
+
+    refreshButton.addEventListener('click', refresh);
+    more.addEventListener('click', () => { visible += pageSize; draw(); });
+    copy.addEventListener('click', () => act('copy'));
+    reveal.addEventListener('click', () => act('reveal'));
+    remove.addEventListener('click', () => act('trash'));
+    const routeObserver = new MutationObserver(() => {
+      clearInterval(timer);
+      if (!root.hidden) {
+        void refresh();
+        timer = setInterval(refresh, 4000);
+      }
+    });
+    routeObserver.observe(root, { attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('focus', refresh);
+  })();
+
   (function kovanQrBox() {
     const root = $('#app-qr');
     const labels = { url: 'Bağlantı', text: 'Metin', wifi: 'Wi-Fi', bytes: 'Ham baytlar' };
@@ -12605,6 +12861,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'lolcounter', cat: 'oyun', name: 'Blitz', icon: 'swords', beta: true, ver: '0.10.2', desc: 'League of Legends’ta rakibine karşı ne seçeceğini gösterir (Blitz tarzı). Şampiyon verisini arka planda çeker, tarayıcı açmaz; şampiyon havuzuna ve kendi maç kaydına göre kişiselleşir. League istemcisinden şampiyon seçimini yalnızca okur; oyuna dokunmaz. Öneriler tahmindir, istatistik değildir. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'notes', name: 'Notlarım', icon: 'note', owner: true, desc: 'Aklına gelen fikirleri yaz; otomatik kaydedilir, yalnızca bu bilgisayarda durur. Yalnızca sahip modunda görünür.', actions: [{ label: 'Yeni not', run: () => { go('notes'); setTimeout(() => KovanAccess.newNote && KovanAccess.newNote(), 60); } }] },
       { id: 'qr', cat: 'internet', name: 'QR Kutusu', icon: 'qr', beta: true, desc: 'QR kodlarını çevrimdışı okur ve metin, bağlantı veya Wi-Fi için QR kod üretir.', actions: [] },
+      { id: 'screenshot-archive', cat: 'utility', name: 'Ekran Görüntüsü Arşivi', icon: 'monitor', beta: true, desc: 'Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.', actions: [] },
       { id: 'translater', cat: 'utility', name: 'Translater', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki metni Türkçeye veya İngilizceye çevirir.', actions: [] },
       { id: 'ocr', cat: 'belgeler', name: 'Ekran Görüntüsünden Metin', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.', actions: [] },
       { id: 'admin', name: 'Yönetim', icon: 'key', owner: true, desc: 'Kurulum kimliği ve imzalı engelli listesi. Yalnızca sahip modunda görünür.', actions: [] }];

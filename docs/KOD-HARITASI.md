@@ -194,6 +194,12 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - `.kv` sayfaları kullanılabilir çalışma alanını doldurur. OCR'de görsel ve düzenlenebilir metin, QR Kutusu'nda okuma ve üretme panelleri geniş alanda yan yana, dar alanda alt alta yerleşir.
 - Test: `node tools/test/ui-tool-layout.mjs` araç ve kategori sayfalarını 1920, 1024 ve 390 pikselde kontrol eder.
 
+## Utility / Ekran Görüntüsü Arşivi
+
+- `#/screenshot-archive` Windows'ta Resimler klasörünün `Screenshots` altındaki PNG ve JPEG dosyalarını en yeni önce listeler. Görünürken dört saniyede bir yenilenir ve küçük resimleri ihtiyaç duydukça yükler.
+- `app/desktop/screenshot-archive.js` dosyaları yalnız bu klasörde tarar. Önizleme ve işlemler dosya yolu yerine geçerli liste kimliğini kabul eder. Panoya kopyalama özgün resmi kullanır. Silme, yerel onaydan sonra Windows Geri Dönüşüm Kutusu’na taşır.
+- Test: `node tools/test/screenshot-archive.mjs`.
+
 ## Utility / Translater
 
 - `#/translater` ayrı bir araç olarak ekran görüntüsünü seçim, bırakma veya yapıştırma ile alır. Varsayılan hedef Türkçedir. Hedef İngilizce seçilebilir ve dil tercihi cihazda saklanır.
