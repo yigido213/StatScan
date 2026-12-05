@@ -183,6 +183,17 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - En fazla 500 JAR, arşiv başına 128 MiB. Karmaşık sürüm ifadeleri, kısmi okumalar ve çalışma zamanında doğrulanması gereken uyumluluk raporda ayrı tutulur. Dosyalar çalıştırılmaz, değiştirilmez veya yüklenmez.
 - Test: node tools/test/mccompat.mjs.
 
+## İnternet / QR Kutusu
+
+- Ana sayfa ve İnternet kategorisindeki QR Kutusu, PNG, JPG, WebP veya BMP içindeki ilk tanınan QR kodunu cihazda okur. Dosya seçimi, sürükle-bırak ve görsel yapıştırma desteklenir. İçerik metin olarak gösterilir ve kullanıcı isterse kopyalanır.
+- Metin, HTTP(S) bağlantısı ve Wi-Fi için PNG üretir. WPA/WPA2, WEP, şifresiz ve gizli ağ seçenekleri vardır. Wi-Fi alanları ZXing'in WIFI biçimine uygun olarak kaçışlanır.
+- Motor `src/engine/109-qr.js` içinde yer alır. Paket için hazırlık klasörüne `npm install --prefix <klasör> jsqr@1.4.0 qrcode@1.5.4 esbuild@0.28.1` ile bağımlılıkları kur. Ardından `node tools/vendor-qr.cjs <klasör>` ve `node tools/inject.mjs` çalıştır. Test: `node tools/test/qr-box.mjs`.
+
+## Araç sayfalarının genişliği
+
+- `.kv` sayfaları kullanılabilir çalışma alanını doldurur. OCR'de görsel ve düzenlenebilir metin, QR Kutusu'nda okuma ve üretme panelleri geniş alanda yan yana, dar alanda alt alta yerleşir.
+- Test: `node tools/test/ui-tool-layout.mjs` araç ve kategori sayfalarını 1920, 1024 ve 390 pikselde kontrol eder.
+
 ## Belgeler / Ekran Görüntüsünden Metin
 
 - `#/ocr` ekranında PNG, JPG, WebP veya BMP dosyası seçilir, bırakılır ya da panodan yapıştırılır. Önizlemede sürüklenerek yalnız yazının olduğu bölge seçilebilir. Girdi sınırı 24 MiB. Arayüz iki PNG hazırlar: özgün görüntü ve küçük yazıları büyüten, kontrastı düzelten varyant. Tanınan metin düzenlenebilir ve kopyalanabilir.

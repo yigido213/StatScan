@@ -103,8 +103,6 @@ html:not([data-fx="off"]) .toolcard .chip::before { content: none; }
 .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-block: 1px solid var(--line); }
 .facts li { background: transparent; border: 0; padding: 14px 8px 14px 0; overflow-wrap: anywhere; }
 .facts span { font: 500 13px/1.4 var(--f-body); }
-.kv { margin-inline: auto; width: 100%; max-width: 1080px; padding: clamp(24px, 4vw, 56px); }
-.kv-wide { max-width: 1600px; }
 .kv .cv-head, .kv-cat > .editorial { padding-block: 12px 20px; border-bottom: 1px solid var(--line); }
 .kv-back { width: fit-content; color: var(--muted); }
 #app-statscan > .kv-back { margin: 12px 24px 6px; }
