@@ -1,0 +1,2 @@
+/app/ocr/eng-*.txt text eol=lf -diff
+/app/ocr/tur-*.txt text eol=lf -diff

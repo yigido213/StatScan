@@ -183,6 +183,12 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - En fazla 500 JAR, arşiv başına 128 MiB. Karmaşık sürüm ifadeleri, kısmi okumalar ve çalışma zamanında doğrulanması gereken uyumluluk raporda ayrı tutulur. Dosyalar çalıştırılmaz, değiştirilmez veya yüklenmez.
 - Test: node tools/test/mccompat.mjs.
 
+## Belgeler / Ekran Görüntüsünden Metin
+
+- `#/ocr` ekranında PNG, JPG, WebP veya BMP dosyası seçilir, bırakılır ya da panodan yapıştırılır. Önizlemede sürüklenerek yalnız yazının olduğu bölge seçilebilir. Girdi sınırı 24 MiB. Arayüz iki PNG hazırlar: özgün görüntü ve küçük yazıları büyüten, kontrastı düzelten varyant. Tanınan metin düzenlenebilir ve kopyalanabilir.
+- Electron `ocr:recognize` çağrısı yalnız üst çerçeveden çalışır. `app/desktop/screenshot-ocr.js`, tek eşzamanlı işi ve 90 saniyelik süre sınırını yönetir. `app/ocr` Tesseract.js 7.0.0 LSTM motorunu ve sabit bir tessdata_best revizyonuna ait Türkçe ve İngilizce modelleri taşır. Görsel, ağ isteği ve geçici dosya kullanılmadan worker içinde okunur.
+- `tools/test/screenshot-ocr.mjs` arayüzden worker’a giden yolu ve üretilen ekran görüntülerindeki karakter doğruluğunu ölçer. Varlıkları yeniden üretmek için bir hazırlık klasörüne `npm install --prefix <klasör> tesseract.js@7.0.0 esbuild@0.28.1` ile bağımlılıkları kur, araçtaki model revizyonundan `eng.traineddata`, `tur.traineddata` ve `LICENSE` dosyalarını al, ardından `node tools/vendor-ocr.cjs <klasör>` çalıştır.
+
 ## Minecraft Çökme Raporu Okuyucu
 
 - Ana sayfa ve Minecraft kategorisindeki `mccrash` kartı `.log` ve `.txt` dosyalarını seçim veya sürükle-bırak ile açar. 8 MiB sınırı vardır. UTF-8 ve BOM işaretli UTF-16 metinler cihazda okunur.

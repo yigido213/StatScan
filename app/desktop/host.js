@@ -3830,6 +3830,7 @@ function createWatcher(deps) {
 
 function createHost(deps) {
   const svc = deps.service;
+  const recognizeScreenshot = require('./screenshot-ocr.js').createScreenshotOcr();
   const { createAssistantRuntime, MODEL } = require('./assistant-runtime.js');
   const { searchWeb } = require('./assistant-search.js');
   const { createAssistantSettings, planInstructions, parsePlan, webIntent } = require('./assistant-settings.js');
@@ -3997,6 +3998,8 @@ function createHost(deps) {
     }
   };
   const handlers = {
+    'ocr:recognize': (event, images, language, layout) => assistantFrame(event)
+      ? recognizeScreenshot(images, language, layout) : { error: 'request' },
     'assist:chat': assistChat,
     'assist:warm': assistWarm,
     'assist:settings:get': event => assistantFrame(event) ? { ok: true, settings: settings.get() } : { error: 'request' },
