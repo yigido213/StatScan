@@ -43,10 +43,15 @@ ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); con
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
     const home = rect('#app-home'), stage = rect('.kstage'), hero = rect('.work-hero'), updater = rect('.upd-bar');
     const categories = [...document.querySelectorAll('.home-tool-group')].map((group) => group.getBoundingClientRect());
+    const securityCards = [...document.querySelectorAll('#toolgrid [aria-labelledby="home-group-guvenlik"] .toolcard')];
+    const stacked = categories.length === 8 && categories.every((rect, index) =>
+      Math.abs(rect.left - hero.left) <= 1 && Math.abs(rect.right - hero.right) <= 1 &&
+      (index === 0 || rect.top >= categories[index - 1].bottom));
+    const toolsInOneRow = securityCards.length === 7 &&
+      new Set(securityCards.map((card) => Math.round(card.getBoundingClientRect().top))).size === 1;
     return home.width === stage.width && hero.left - stage.left <= 40 && stage.right - hero.right <= 40 &&
-      hero.height < 210 && hero.top >= updater.bottom && new Set(categories.map((rect) => Math.round(rect.top))).size === 3 &&
-      categories.every((rect) => rect.bottom < innerHeight && rect.right <= innerWidth);
-  }), 'geniş Home: kenarlarda boşluk kalmaz, sekiz kategori üç sırada, güncelleyici başlığa değmez');
+      hero.height < 210 && hero.top >= updater.bottom && stacked && toolsInOneRow;
+  }), 'geniş Home: kategoriler alt alta, kategori kartları yan yana, güncelleyici başlığa değmez');
   ok(await wp.evaluate(() => {
     const form = document.querySelector('#home-pin-form').getBoundingClientRect();
     const pins = [...document.querySelectorAll('.home-pin')];

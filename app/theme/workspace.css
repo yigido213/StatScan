@@ -179,15 +179,6 @@ dialog::backdrop { background: color-mix(in srgb, var(--shadow) 64%, transparent
 .tool-scope summary { color: var(--ink); }
 #toolgrid { display: grid; gap: 13px 10px; margin-bottom: 18px; }
 .home-tool-group { min-width: 0; }
-@container (min-width: 1100px) {
-  #toolgrid { --home-tracks: 7; grid-template-columns: repeat(var(--home-tracks), minmax(0, 1fr)); }
-  .home-tool-group { grid-column: span min(var(--home-tracks), var(--tool-count)); }
-  .home-tool-group[aria-labelledby="home-group-guvenlik"] { grid-column: 1 / -1; }
-  #toolgrid .home-tool-group .toolgrid { grid-template-columns: repeat(min(var(--tool-count), var(--home-tracks)), minmax(0, 1fr)); }
-}
-@container (min-width: 1440px) {
-  #toolgrid { --home-tracks: 8; }
-}
 .home-tool-group h3[id] { margin: 0 0 6px; font: 650 15px var(--f-body); }
 .home-tool-group h3 a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
 .home-tool-group h3 a:hover { color: var(--accent); }

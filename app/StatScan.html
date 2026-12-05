@@ -8856,7 +8856,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.6.8';
+  const KOVAN_VER = 'beta 0.6.9';
   (function kovanScreenshotArchive() {
     const root = $('#app-screenshot-archive');
     root.append(h('header', { class: 'cv-head' }, pageHeading('Ekran Görüntüsü Arşivi', 'Utility')));
@@ -12880,7 +12880,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       title.append(category);
       const cards = mk('div', { class: 'toolgrid' });
       cards.append(...MODULES.filter((m) => !m.owner && m.cat === cid).map(makeToolCard));
-      group.style.setProperty('--tool-count', String(Math.max(1, cards.childElementCount)));
       group.append(title, cards);
       grid.append(group);
     }
