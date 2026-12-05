@@ -201,6 +201,10 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - `app/desktop/mc-server-catalog.js` Vanilla, Paper, Purpur, Fabric, Forge, NeoForge ve Quilt kataloglarını ve resmi indirmeleri çözümler. `mc-server-manager.js` uygun Java seçimini, Corretto veya Temurin indirmesini, profil ve başlangıç dosyalarını ve Java süreç yaşam döngüsünü yönetir.
 - Başlat, yeniden başlat ve kurulum yeşil, durdurma ve silme kırmızıdır. Yeniden başlatma açık süreci dünyayı kaydederek kapatır ve başarıyla çıktıktan sonra aynı profili açar. Kapalı sunucunun klasörü kullanıcı onayıyla Windows Geri Dönüşüm Kutusu’na taşınır. Test: `node tools/test/mc-server-manager.mjs`.
 
+## Uygulama içi uyarılar
+
+- `app/desktop/app.js` bildirim, hata ve onayları `preload.js` üzerinden ana Kovan penceresine gönderir. `StatScan.html` bunları temayla uyumlu ortak pencerede sırayla gösterir. Ayrıcalıklı işlemlerin onayı ana süreçte beklenir. Pencere kapanır veya yeniden yüklenirse bekleyen onaylar iptal edilir.
+
 ## Windows / Açık Dosyayı Kim Tutuyor?
 
 - Dosya masaüstü seçim penceresinde seçilir, ardından aynı yol yeniden sorgulanabilir. `file-holder.ps1`, Windows Restart Manager ile uygulama ve hizmetleri sorgular. Liste uygulama adı, PID ve varsa hizmet adını içerir. Program kapatma veya yeniden başlatma işlevi yoktur.

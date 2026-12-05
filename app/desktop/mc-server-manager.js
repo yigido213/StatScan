@@ -314,7 +314,7 @@ function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, confi
       if (!await readProfile(directory, name)) return { error: 'profile' };
       const accepted = await confirm({ title: 'Minecraft sunucusunu sil',
         message: '“' + name + '” sunucusunun klasörü dünya ve ayarlarıyla birlikte Geri Dönüşüm Kutusu’na taşınacak.',
-        ok: 'Sil' });
+        ok: 'Sil', danger: true });
       if (!accepted) return { cancelled: true };
       if (!await readProfile(directory, name)) return { error: 'profile' };
       await trash(path.join(directory, name));

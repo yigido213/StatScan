@@ -145,6 +145,19 @@ try {
 
   await page.setViewportSize({ width: 390, height: 780 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.evaluate(() => {
+    window.dialogAnswers = Promise.all([
+      window.kovanMessage({ title: 'Silme onayı', message: '<b>Sunucu</b>', cancel: 'Vazgeç', ok: 'Sil', danger: true }),
+      window.kovanMessage({ title: 'Güncelleme hazır', ok: 'Yeniden başlat' })
+    ]);
+  });
+  const modal = page.getByRole('alertdialog');
+  assert.equal(await modal.locator('#kovan-message-body').textContent(), '<b>Sunucu</b>');
+  assert.equal(await modal.getByRole('button', { name: 'Vazgeç' }).evaluate((button) => button === document.activeElement), true);
+  await page.keyboard.press('Escape');
+  await modal.getByRole('heading', { name: 'Güncelleme hazır' }).waitFor();
+  await modal.getByRole('button', { name: 'Yeniden başlat' }).click();
+  assert.deepEqual(await page.evaluate(() => window.dialogAnswers), [false, true]);
   const color = await page.evaluate(() => {
     const button = document.querySelector('#app-mc-server button[data-tone="positive"]');
     const dark = getComputedStyle(button).backgroundColor;

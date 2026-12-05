@@ -1493,6 +1493,17 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <link rel="stylesheet" href="theme/workspace.css">
 </head>
 <body>
+<dialog id="kovan-message" role="alertdialog" aria-labelledby="kovan-message-title" aria-describedby="kovan-message-body">
+  <div class="kovan-message-header">
+    <span class="kovan-message-icon" aria-hidden="true"></span>
+    <h2 id="kovan-message-title"></h2>
+  </div>
+  <p id="kovan-message-body"></p>
+  <div class="kovan-message-actions">
+    <button type="button" class="cv-btn" autofocus></button>
+    <button type="button" class="cv-btn"></button>
+  </div>
+</dialog>
 <a class="skip" id="skip" href="#content">İçeriğe geç</a>
 <div class="app" id="app">
   <aside class="side" aria-label="Ana gezinme">
@@ -7265,6 +7276,52 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 </script>
 <script>
+  window.kovanMessage = (() => {
+    const modal = document.getElementById('kovan-message');
+    const heading = modal.querySelector('h2');
+    const body = modal.querySelector('p');
+    const [cancel, confirm] = modal.querySelectorAll('button');
+    const queue = [];
+    let current;
+    let previousFocus;
+    const label = (text, english) => document.documentElement.lang === 'en' ? english : text;
+    function next() {
+      if (current || !queue.length) return;
+      current = queue.shift();
+      previousFocus = document.activeElement;
+      const { options } = current;
+      modal.dataset.kind = options.type || 'info';
+      modal.querySelector('.kovan-message-icon').textContent = modal.dataset.kind === 'info' ? 'i' : '!';
+      heading.textContent = options.title;
+      body.textContent = [options.message === options.title ? '' : options.message, options.detail].filter(Boolean).join('\n\n');
+      body.hidden = !body.textContent;
+      cancel.hidden = !options.cancel;
+      cancel.textContent = options.cancel || '';
+      confirm.textContent = options.ok || label('Tamam', 'OK');
+      confirm.dataset.tone = options.danger ? 'danger' : 'positive';
+      modal.showModal();
+      (cancel.hidden ? confirm : cancel).focus();
+    }
+    function finish(accepted) {
+      if (!current) return;
+      const { resolve } = current;
+      current = null;
+      modal.close();
+      if (previousFocus?.isConnected) previousFocus.focus();
+      resolve(accepted);
+      next();
+    }
+    cancel.addEventListener('click', () => finish(false));
+    confirm.addEventListener('click', () => finish(true));
+    modal.addEventListener('cancel', (event) => { event.preventDefault(); finish(false); });
+    return (options) => new Promise((resolve) => { queue.push({ options, resolve }); next(); });
+  })();
+  window.statscanHost?.onKovanMessage?.(async (id, options) => {
+    const accepted = await window.kovanMessage(options);
+    window.statscanHost.answerKovanMessage(id, accepted);
+  });
+</script>
+<script>
 (function () {
   'use strict';
   const $ = (s) => document.querySelector(s);
@@ -7488,7 +7545,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     async function clear() {
       if (hostOk) return H.historyClear();
-      if (!window.confirm('Tarama geçmişi silinsin mi?')) return { canceled: true }; lsWrite([]); return { ok: true };
+      if (!await window.kovanMessage({ title: 'Tarama geçmişi silinsin mi?', type: 'warning',
+        cancel: 'Vazgeç', ok: 'Geçmişi sil', danger: true })) return { canceled: true };
+      lsWrite([]); return { ok: true };
     }
     return { hostOk, entryOf, add, list, clear };
   })();
@@ -8921,7 +8980,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.7.2';
+  const KOVAN_VER = 'beta 0.7.3';
   (function kovanMcServers() {
     const root = $('#app-mc-server');
     root.append(h('header', { class: 'cv-head' }, pageHeading('Sunucu Yöneticisi', 'Minecraft'),

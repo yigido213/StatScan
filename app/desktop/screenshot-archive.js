@@ -96,6 +96,7 @@ function createScreenshotArchive({ directory, nativeImage, writeImage, reveal, t
           title: english ? 'Move screenshot to Recycle Bin?' : 'Ekran görüntüsü silinsin mi?',
           message: target.item.name + '\n\n' + (english ? 'This file will be moved to the Recycle Bin.' : 'Bu dosya Geri Dönüşüm Kutusu’na taşınacak.'),
           ok: english ? 'Delete' : 'Sil',
+          danger: true,
           cancel: english ? 'Cancel' : 'Vazgeç'
         });
         if (!approved) return { cancelled: true };

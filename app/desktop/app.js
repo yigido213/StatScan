@@ -27,8 +27,46 @@ function start(ctx) {
   const { createHost, repoModule } = require('./host.js');
   const U = ctx.updater;
   const HTML = path.join(ctx.root, 'StatScan.html');
+  const pageURL = require('node:url').pathToFileURL(HTML).href;
   const ICON = path.join(ctx.root, 'desktop', 'assets', 'icon.png');
   let win = null; let host = null; let updating = false;
+  let messageReady = false;
+  let windowCreated = false;
+  let messageId = 0;
+  const messages = new Map();
+
+  function sendMessages() {
+    if (!messageReady || !win || win.isDestroyed()) return;
+    for (const [id, entry] of messages) {
+      if (entry.sent) continue;
+      entry.sent = true;
+      win.webContents.send('kovan:message', id, entry.options);
+    }
+  }
+  function clearMessages() {
+    messageReady = false;
+    for (const entry of messages.values()) entry.resolve(false);
+    messages.clear();
+  }
+  function showMessage(options) {
+    if (windowCreated && (!win || win.isDestroyed())) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      messages.set(++messageId, { options, resolve, sent: false });
+      sendMessages();
+    });
+  }
+  function showError(title, message) {
+    return showMessage({ type: 'error', title, message });
+  }
+  ipcMain.on('kovan:message:answer', (event, id, accepted) => {
+    if (event.sender !== win?.webContents || typeof accepted !== 'boolean') return;
+    const frame = event.senderFrame;
+    if (!frame || frame !== event.sender.mainFrame || frame.url.split('#')[0] !== pageURL) return;
+    const entry = messages.get(id);
+    if (!entry?.sent) return;
+    messages.delete(id);
+    entry.resolve(accepted);
+  });
 
   const userFile = (n) => path.join(app.getPath('userData'), n);
   function configPath() {
@@ -56,29 +94,28 @@ function start(ctx) {
   const settingsDeps = { autostartSupport, getLogin: () => app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin, setLogin: (on) => app.setLoginItemSettings({ openAtLogin: !!on, args: LOGIN_ARGS }), getApp: appConfig, setApp: saveAppConfig, checkUpdate: () => (appConfig().repo ? checkRepo(true) : checkFeed(true)) };
   function buildService() {
     const engine = D.loadEngine(HTML); let cfg;
-    try { cfg = D.loadConfig(configPath()); } catch (e) { dialog.showErrorBox('StatScan yapılandırması okunamadı', String(e && e.message || e) + '\n\nVarsayılan (güvenli) ayarlarla devam ediliyor.'); cfg = D.loadConfig(null); }
+    try { cfg = D.loadConfig(configPath()); } catch (e) { showError('StatScan yapılandırması okunamadı', String(e && e.message || e) + '\n\nVarsayılan (güvenli) ayarlarla devam ediliyor.'); cfg = D.loadConfig(null); }
     return D.createService({ config: cfg, engine, deps: {} });
   }
-  async function confirm(o) {
-    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: [o.cancel || 'Vazgeç', o.ok || 'Tamam'], defaultId: 0, cancelId: 0, title: o.title, message: o.title, detail: o.message, noLink: true });
-    return r.response === 1;
+  function confirm(options) {
+    return showMessage({ type: 'warning', cancel: 'Vazgeç', ...options });
   }
   async function stopMcForRestart() {
     try { await host?.closeMcServer(); return true; }
-    catch (error) { dialog.showErrorBox('Minecraft', error.message); return false; }
+    catch (error) { showError('Minecraft', error.message); return false; }
   }
   async function offerRestart(version, notes) {
-    const r = await dialog.showMessageBox(win, { type: 'info', buttons: ['Sonra', 'Şimdi yeniden başlat'], defaultId: 1, cancelId: 0, title: 'StatScan güncellendi', message: 'Sürüm ' + version + ' hazır.', detail: (notes ? notes + '\n\n' : '') + 'Yeni sürüm uygulama yeniden başlatılınca geçerli olur. Devam eden bir dinamik analiz varsa bitmesini bekle.', noLink: true });
-    if (r.response === 1 && await stopMcForRestart()) { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0); }
+    const accepted = await showMessage({ type: 'info', cancel: 'Sonra', ok: 'Şimdi yeniden başlat', title: 'StatScan güncellendi', message: 'Sürüm ' + version + ' hazır.', detail: (notes ? notes + '\n\n' : '') + 'Yeni sürüm uygulama yeniden başlatılınca geçerli olur. Devam eden bir dinamik analiz varsa bitmesini bekle.' });
+    if (accepted && await stopMcForRestart()) { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0); }
   }
   async function checkFeed(manual) {
     if (updating) return; const cfg = appConfig();
-    if (!cfg.feedUrl) { if (manual) dialog.showMessageBox(win, { type: 'info', title: 'Güncelleme', message: 'Güncelleme kaynağı ayarlanmamış.', detail: 'Otomatik güncelleme için ' + cfg.file + ' dosyasındaki "feedUrl" alanına güncelleme bildirimi adresini (https) yaz.\n\nAdres olmadan da gönderilen .ssu güncelleme dosyasını Yardım > "Güncelleme dosyası uygula" ile kurabilirsin.' }); return; }
+    if (!cfg.feedUrl) { if (manual) showMessage({ type: 'info', title: 'Güncelleme', message: 'Güncelleme kaynağı ayarlanmamış.', detail: 'Otomatik güncelleme için ' + cfg.file + ' dosyasındaki "feedUrl" alanına güncelleme bildirimi adresini (https) yaz.\n\nAdres olmadan da gönderilen .ssu güncelleme dosyasını Yardım > "Güncelleme dosyası uygula" ile kurabilirsin.' }); return; }
     updating = true;
     try {
       const r = await U.checkAndInstall({ feedUrl: cfg.feedUrl, currentVersion: ctx.version, userData: app.getPath('userData'), publicKey: ctx.publicKey });
-      if (r.updated) await offerRestart(r.version, r.notes); else if (manual) dialog.showMessageBox(win, { type: 'info', title: 'Güncelleme', message: 'StatScan güncel.', detail: 'Sürüm ' + ctx.version + (r.latest ? ' (sunucudaki en yeni: ' + r.latest + ')' : '') });
-    } catch (e) { if (manual) dialog.showErrorBox('Güncelleme başarısız', String(e && e.message || e)); } finally { updating = false; }
+      if (r.updated) await offerRestart(r.version, r.notes); else if (manual) showMessage({ type: 'info', title: 'Güncelleme', message: 'StatScan güncel.', detail: 'Sürüm ' + ctx.version + (r.latest ? ' (sunucudaki en yeni: ' + r.latest + ')' : '') });
+    } catch (e) { if (manual) showError('Güncelleme başarısız', String(e && e.message || e)); } finally { updating = false; }
   }
   /* Depodan guncelleme denetimi: yeni app/ varsa indirir + dogrular + hazirlar, yeniden baslatinca gecerli olur (offerRestart). */
   async function checkRepo(manual) {
@@ -87,11 +124,11 @@ function start(ctx) {
       const r = await repoModule.check({ dataDir: app.getPath('userData') }); const s7 = r.commit.slice(0, 7);
       const restartPending = r.status === 'current' && r.tree !== ctx.repo?.tree;
       if (r.status === 'staged' || (manual && restartPending)) await offerRestart(s7, r.msg);
-      else if (manual) dialog.showMessageBox(win, { type: 'info', title: 'Güncelleme', message: r.status === 'blocked' ? 'Bu sürüm daha önce açılmadı, geri alındı.' : 'Kovan güncel.', detail: r.status === 'blocked' ? 'Depodaki son sürüm (' + s7 + ') açılışta sorun çıkardığı için kullanılmıyor; düzeltilmiş yeni bir sürüm gelince otomatik indirilir.' : 'GitHub deposundaki son sürüm: ' + s7 + (ctx.repo ? ' (çalışan: ' + ctx.repo.commit.slice(0, 7) + ')' : '') });
-    } catch (e) { if (manual) dialog.showErrorBox('Güncelleme başarısız', String(e && e.message || e)); } finally { updating = false; }
+      else if (manual) showMessage({ type: 'info', title: 'Güncelleme', message: r.status === 'blocked' ? 'Bu sürüm daha önce açılmadı, geri alındı.' : 'Kovan güncel.', detail: r.status === 'blocked' ? 'Depodaki son sürüm (' + s7 + ') açılışta sorun çıkardığı için kullanılmıyor; düzeltilmiş yeni bir sürüm gelince otomatik indirilir.' : 'GitHub deposundaki son sürüm: ' + s7 + (ctx.repo ? ' (çalışan: ' + ctx.repo.commit.slice(0, 7) + ')' : '') });
+    } catch (e) { if (manual) showError('Güncelleme başarısız', String(e && e.message || e)); } finally { updating = false; }
   }
   async function resetRepo() {
-    if (!(await confirm({ title: 'Depodan yüklenen sürümü sıfırla', message: 'GitHub’dan indirilmiş sürümler silinir; uygulama yeniden açılınca uygulamayla gelen sürüm çalışır, sonra depodan yine güncellenir.', ok: 'Sıfırla ve yeniden başlat' }))) return;
+    if (!(await confirm({ title: 'Depodan yüklenen sürümü sıfırla', message: 'GitHub’dan indirilmiş sürümler silinir; uygulama yeniden açılınca uygulamayla gelen sürüm çalışır, sonra depodan yine güncellenir.', ok: 'Sıfırla ve yeniden başlat', danger: true }))) return;
     if (!await stopMcForRestart()) return;
     repoModule.reset(app.getPath('userData')); try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0);
   }
@@ -102,7 +139,7 @@ function start(ctx) {
       const st = fs.statSync(r.filePaths[0]); if (st.size > 64 * 1024 * 1024) throw new Error('Dosya çok büyük.');
       const res = U.installPackage(fs.readFileSync(r.filePaths[0]), { publicKey: ctx.publicKey, userData: app.getPath('userData'), currentVersion: ctx.version });
       await offerRestart(res.version, res.notes);
-    } catch (e) { dialog.showErrorBox('Güncelleme uygulanmadı', String(e && e.message || e)); }
+    } catch (e) { showError('Güncelleme uygulanmadı', String(e && e.message || e)); }
   }
 
   function createWindow() {
@@ -110,6 +147,10 @@ function start(ctx) {
       width: 1280, height: 900, minWidth: 900, minHeight: 640, show: false, backgroundColor: windowTheme.backgroundColor, title: 'Kovan', icon: ICON,
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, devTools: !app.isPackaged }
     });
+    windowCreated = true;
+    win.webContents.on('did-navigate', () => { if (messageReady) clearMessages(); });
+    win.webContents.on('render-process-gone', clearMessages);
+    win.webContents.on('did-finish-load', () => { messageReady = true; sendMessages(); });
     const quietStart = process.argv.includes('--autostart') && appConfig().startMinimized;
     if (!quietStart) win.show(); /* koyu arka planli pencere hemen gorunur; icerik hazir olunca dolar */
     tmark('pencere olusturuldu');
@@ -118,7 +159,7 @@ function start(ctx) {
     win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
     win.webContents.once('did-finish-load', () => { tmark('sayfa yuklendi'); }); win.webContents.once('did-finish-load', () => setTimeout(() => { try { if (ctx.repo) repoModule.markGood(app.getPath('userData'), ctx.repo.tree); U.markGood(app.getPath('userData')); U.cleanOld(app.getPath('userData'), ctx.source === 'update' ? ctx.version : ''); } catch (e) { /* yoksay */ } }, 4000));
     win.loadFile(HTML);
-    win.on('closed', () => { win = null; if (selectWindow && !selectWindow.isDestroyed()) selectWindow.close(); });
+    win.on('closed', () => { clearMessages(); win = null; if (selectWindow && !selectWindow.isDestroyed()) selectWindow.close(); });
   }
   function setMenu() {
     const t = [
@@ -131,7 +172,7 @@ function start(ctx) {
         { label: 'Yapılandırma dosyasını göster', click: () => host && host.handlers['app:showConfig']() },
         { label: 'Uygulama ayarlarını göster (güncelleme kaynağı)', click: () => shell.showItemInFolder(appConfig().file) },
         { type: 'separator' },
-        { label: 'StatScan hakkında', click: () => dialog.showMessageBox(win, { type: 'info', title: 'StatScan', message: 'StatScan ' + ctx.version, detail: 'Statik tarama + isteğe bağlı Windows Sandbox dinamik analizi.\nSezgisel bir araçtır; her zararlıyı yakalayamaz.\nDosyalar ana sistemde asla çalıştırılmaz.\n\nKaynak: ' + (ctx.repo ? 'GitHub deposundan indirilen sürüm (' + ctx.repo.commit.slice(0, 7) + ')' : ctx.source === 'update' ? 'imzalı güncelleme' : 'uygulamayla gelen sürüm') }) }
+        { label: 'StatScan hakkında', click: () => showMessage({ type: 'info', title: 'StatScan', message: 'StatScan ' + ctx.version, detail: 'Statik tarama + isteğe bağlı Windows Sandbox dinamik analizi.\nSezgisel bir araçtır; her zararlıyı yakalayamaz.\nDosyalar ana sistemde asla çalıştırılmaz.\n\nKaynak: ' + (ctx.repo ? 'GitHub deposundan indirilen sürüm (' + ctx.repo.commit.slice(0, 7) + ')' : ctx.source === 'update' ? 'imzalı güncelleme' : 'uygulamayla gelen sürüm') }) }
       ] }
     ];
     if (!app.isPackaged) t[1].submenu.push({ role: 'toggleDevTools', label: 'Geliştirici araçları' });
@@ -393,14 +434,14 @@ function start(ctx) {
       ipcMain, dialog, window: () => win, pageURL: require('node:url').pathToFileURL(HTML).href
     });
     closeSandbox = require('./malware-sandbox.js').register({
-      ipcMain, dialog, window: () => win, pageURL: require('node:url').pathToFileURL(HTML).href
+      ipcMain, dialog, confirm, window: () => win, pageURL
     });
     try { startOverlay(); } catch (e) { /* bindirme acilmadi: ozellik devre disi */ }
     try { startGold(); } catch (e) { /* altin bindirmesi acilmadi: ozellik devre disi */ }
     try { host.access && host.access.start(); } catch (e) { /* engelli liste denetimi acilmadi: engel uygulanmaz */ }
     setMenu(); createWindow();
     startSelectPopup();
-    if (ctx.rolledBack) setTimeout(() => dialog.showMessageBox(win, { type: 'warning', title: 'Güncelleme geri alındı', message: 'Önceki güncelleme kullanılmadı; uygulamayla gelen sürüm açıldı.', detail: String(ctx.rolledBack) }), 1500);
+    if (ctx.rolledBack) setTimeout(() => showMessage({ type: 'warning', title: 'Güncelleme geri alındı', message: 'Önceki güncelleme kullanılmadı; uygulamayla gelen sürüm açıldı.', detail: String(ctx.rolledBack) }), 1500);
     const cfg = appConfig(); if (cfg.repo) { if (cfg.auto) setTimeout(() => checkRepo(false), 10000); } else if (cfg.feedUrl && cfg.auto) setTimeout(() => checkFeed(false), 10000);
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
@@ -413,7 +454,7 @@ function start(ctx) {
       mcQuitPending = true;
       saving.then(() => { mcQuitPending = false; app.quit(); }, (error) => {
         mcQuitPending = false;
-        dialog.showErrorBox('Minecraft', error.message);
+        showError('Minecraft', error.message);
       });
       return;
     }

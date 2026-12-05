@@ -342,6 +342,25 @@ button[data-tone] { background:var(--action-bg); color:var(--action-ink); border
 button[data-tone]:hover:not(:disabled) { background:color-mix(in srgb,var(--action-bg) 80%,var(--action-line)); color:var(--action-ink); border-color:var(--action-line); }
 button[data-tone]:focus-visible { outline:2px solid var(--action-line); outline-offset:3px; }
 button[data-tone]:disabled { opacity:.55; }
+#kovan-message {
+  box-sizing:border-box; width:min(520px, calc(100vw - 32px)); max-height:calc(100dvh - 32px);
+  margin:auto; overflow:auto; padding:24px; border:1px solid var(--line); border-radius:16px;
+  background:var(--surface); color:var(--ink); box-shadow:0 22px 75px #0006;
+}
+#kovan-message::backdrop { background:rgb(10 7 5 / .67); backdrop-filter:blur(3px); }
+.kovan-message-header { display:flex; align-items:center; gap:12px; }
+.kovan-message-icon {
+  display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:10px;
+  border:1px solid var(--line); color:var(--accent); background:var(--surface2); font:700 19px var(--f-mono);
+}
+#kovan-message[data-kind="error"] .kovan-message-icon { color:var(--s3); }
+#kovan-message-title { margin:0; font-size:18px; line-height:1.3; overflow-wrap:anywhere; }
+#kovan-message-body { margin:14px 0 0; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
+.kovan-message-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-fx="off"]) #kovan-message[open] { animation:kovan-message-enter 150ms ease-out; }
+  @keyframes kovan-message-enter { from { opacity:0; transform:translateY(6px) scale(.99); } }
+}
 @media (prefers-reduced-motion:no-preference) {
   html:not([data-fx="off"]) button[data-tone]:active:not(:disabled) { scale:.975; }
 }

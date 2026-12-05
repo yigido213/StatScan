@@ -820,7 +820,7 @@ const SYSMOD = (() => {
             const n = asPid(pid); if (n === null || n <= 4) return { error: 'bad', message: 'Bu süreç sonlandırılamaz.' }; if (n === ownPid) return { error: 'self', message: 'StatScan kendi sürecini buradan sonlandırmaz.' };
             const p = (procCache.list || []).find((x) => x.pid === n); if (!p) return { error: 'gone', message: 'Süreç artık yok.' };
             if (isWin() && /^(csrss|wininit|winlogon|services|lsass|smss|system|registry|memory compression|secure system)(\.exe)?$/i.test(p.name)) return { error: 'critical', message: 'Bu kritik bir Windows sürecidir; sonlandırmak sistemi çökertir. İşlem yapılmadı.' };
-            const ok = deps.confirm ? await deps.confirm({ title: 'Süreç sonlandırılsın mı?', message: p.name + ' (PID ' + n + ') zorla kapatılacak. Kaydedilmemiş veriler kaybolabilir.' + (p.path ? '\n\n' + p.path : ''), ok: 'Sonlandır', cancel: 'Vazgeç' }) : false; if (!ok) return { error: 'declined', message: 'İptal edildi.', status: 400 };
+            const ok = deps.confirm ? await deps.confirm({ title: 'Süreç sonlandırılsın mı?', message: p.name + ' (PID ' + n + ') zorla kapatılacak. Kaydedilmemiş veriler kaybolabilir.' + (p.path ? '\n\n' + p.path : ''), ok: 'Sonlandır', danger: true, cancel: 'Vazgeç' }) : false; if (!ok) return { error: 'declined', message: 'İptal edildi.', status: 400 };
             (deps.kill || process.kill)(n); procCache = { t: 0, list: [] }; return { ok: true };
           } catch (e) { return errObj(e); }
         }
@@ -2099,7 +2099,7 @@ const LOLMOD = (() => {
       'lol:hist': async () => { const rec = state.hist.slice(-LIM.recent).reverse(); const by = new Map(); for (const h of state.hist) { const k = h.role + '|' + h.me; const v = by.get(k) || { role: h.role, me: h.me, games: 0, wins: 0 }; v.games++; if (h.win) v.wins++; by.set(k, v); } return { total: state.hist.length, recent: rec, byChamp: [...by.values()].sort((a, b) => b.games - a.games).slice(0, 20) }; },
       'lol:hist:undo': async () => { if (!state.hist.length) return errE('Silinecek kayıt yok.'); const x = state.hist.pop(); save(); return { ok: true, removed: x, total: state.hist.length }; },
       'lol:hist:clear': async () => {
-        try { if (!state.hist.length) return { ok: true, total: 0 }; if (!deps.confirm) return errE('Onay penceresi yok; silinmedi.'); const okc = await deps.confirm({ title: 'Maç kayıtları silinsin mi?', message: state.hist.length + ' maç kaydı silinecek. Bu geri alınamaz.', ok: 'Sil', cancel: 'Vazgeç' }); if (!okc) return { canceled: true }; state.hist = []; save(); return { ok: true, total: 0 };
+        try { if (!state.hist.length) return { ok: true, total: 0 }; if (!deps.confirm) return errE('Onay penceresi yok; silinmedi.'); const okc = await deps.confirm({ title: 'Maç kayıtları silinsin mi?', message: state.hist.length + ' maç kaydı silinecek. Bu geri alınamaz.', ok: 'Sil', danger: true, cancel: 'Vazgeç' }); if (!okc) return { canceled: true }; state.hist = []; save(); return { ok: true, total: 0 };
         } catch (e) { return errE(String(e && e.message || e)); }
       },
       'lol:cp:get': async () => ({ on: !!state.cp, host: CP_HOST }),
@@ -2376,7 +2376,7 @@ const LOLMOD = (() => {
       },
       'lol:data:clear': async () => {
         try {
-          if (!deps.confirm) return errE('Onay penceresi yok; silinmedi.'); const n = Object.keys(state.matches).length; const okc = await deps.confirm({ title: 'League verileri silinsin mi?', message: 'Bu bilgisayarda saklanan ' + n + ' maç, LP geçmişi, profil bilgisi ve arkadaş listesi silinecek. Şampiyon havuzun ve elle girdiğin maç kayıtların silinmez. Bu geri alınamaz.', ok: 'Sil', cancel: 'Vazgeç' }); if (!okc) return { canceled: true };
+          if (!deps.confirm) return errE('Onay penceresi yok; silinmedi.'); const n = Object.keys(state.matches).length; const okc = await deps.confirm({ title: 'League verileri silinsin mi?', message: 'Bu bilgisayarda saklanan ' + n + ' maç, LP geçmişi, profil bilgisi ve arkadaş listesi silinecek. Şampiyon havuzun ve elle girdiğin maç kayıtların silinmez. Bu geri alınamaz.', ok: 'Sil', danger: true, cancel: 'Vazgeç' }); if (!okc) return { canceled: true };
           ++accountRevision; state.accounts = {}; delete state.legacyAccountData;
           state.me = null; state.lp = []; state.playerLp = {}; playerCache.clear(); state.matches = {}; state.rank = null;
           ++friendsRead; delete state.friendsSnapshot; save(); return { ok: true };
@@ -4131,7 +4131,7 @@ function createHost(deps) {
     'watch:notify': async (_e, title, body) => { const t = String(title || '').slice(0, 100); const b = String(body || '').slice(0, 300); const k = t + '\n' + b; const now = Date.now(); const last = recentNotes.get(k); if (last !== undefined && now - last < 600000) return { ok: true, suppressed: true }; recentNotes.set(k, now); if (recentNotes.size > 200) for (const [kk, v] of recentNotes) if (now - v >= 600000) recentNotes.delete(kk); if (deps.notify) deps.notify(t, b); return { ok: true }; },
     'history:add': async (_e, entry) => { const r = watcher.historyAdd(entry); return r ? { ok: true, id: r.id, count: r.count } : { error: 'bad', message: 'Geçersiz kayıt.' }; },
     'history:list': async (_e, o) => watcher.historyList(o),
-    'history:clear': async () => { if (deps.confirm) { const ok = await deps.confirm({ title: 'Tarama geçmişi silinsin mi?', message: 'Listelenen tüm tarama kayıtları silinir. Dosyalara dokunulmaz. Silinen içerikler klasör izlemede yeniden görülürse bir kez daha taranır ve bildirilebilir.', ok: 'Geçmişi sil', cancel: 'Vazgeç' }); if (!ok) return { canceled: true }; } watcher.historyClear(); return { ok: true }; }
+    'history:clear': async () => { if (deps.confirm) { const ok = await deps.confirm({ title: 'Tarama geçmişi silinsin mi?', message: 'Listelenen tüm tarama kayıtları silinir. Dosyalara dokunulmaz. Silinen içerikler klasör izlemede yeniden görülürse bir kez daha taranır ve bildirilebilir.', ok: 'Geçmişi sil', danger: true, cancel: 'Vazgeç' }); if (!ok) return { canceled: true }; } watcher.historyClear(); return { ok: true }; }
   });
   /* kalici ayar deposu: yalnizca bilinen anahtarlar, yalnizca dize degerler, boyut sinirli, atomik yazim */
   if (deps.storePath) {

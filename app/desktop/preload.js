@@ -14,6 +14,10 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   mcServerOpen: (name) => call('mcserver:open', name),
   mcServerRestart: (name) => call('mcserver:restart', name),
   mcServerRemove: (name) => call('mcserver:remove', name),
+  onKovanMessage: (listener) => {
+    ipcRenderer.on('kovan:message', (_event, id, options) => listener(id, options));
+  },
+  answerKovanMessage: (id, accepted) => ipcRenderer.send('kovan:message:answer', id, accepted),
   fileHolderScan: (pick) => call('fileholder:scan', pick),
   screenshotArchiveList: () => call('screenshots:list'),
   screenshotArchiveImage: (id, mode) => call('screenshots:image', id, mode),
