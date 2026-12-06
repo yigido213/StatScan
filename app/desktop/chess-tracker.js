@@ -135,6 +135,19 @@ function lastMoveSquares(masks) {
   return changed.length === 2 ? changed : [];
 }
 
+function promotionMenuVisible(masks, square) {
+  const target = squareIndex(square);
+  const step = square[1] === '8' ? 8 : -8;
+  const column = [1, 2, 3].map((offset) => masks[target + offset * step]);
+  const background = column[0]?.background;
+  if (!background) return false;
+  return column.every((mask) => {
+    const color = mask?.background;
+    if (!color || color.some((value, i) => Math.abs(value - background[i]) > 16)) return false;
+    return mask.reduce((count, pixel) => count + (pixel === 1), 0) >= mask.length * .12;
+  });
+}
+
 function tracker(Chess, masks) {
   let game = new Chess();
   const density = masks.map((mask) => mask.reduce((count, bit) => count + bit, 0) / mask.length);
@@ -297,10 +310,17 @@ function tracker(Chess, masks) {
     }
     return null;
   }
-  return { update, ply: () => {
+  function promotionComplete(nextMasks, move) {
+    const source = nextMasks[squareIndex(move.slice(0, 2))];
+    const target = nextMasks[squareIndex(move.slice(2, 4))];
+    if (cost(source, '.') >= .11 || cost(target, '.') <= .20) return false;
+    const pieces = game.turn() === 'w' ? 'QRBN' : 'qrbn';
+    return [...pieces].some((piece) => cost(target, piece) < .20);
+  }
+  return { update, promotionComplete, ply: () => {
     const [, turn, , , , fullMove] = game.fen().split(' ');
     return 2 * (Number(fullMove) - 1) + (turn === 'b' ? 1 : 0);
   }, position: () => ({ fen: game.fen(), turn: game.turn() }) };
 }
 
-module.exports = { alignBoard, readSquares, tracker };
+module.exports = { alignBoard, promotionMenuVisible, readSquares, tracker };

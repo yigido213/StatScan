@@ -5,7 +5,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
-const { alignBoard, readSquares, tracker } = require('./chess-tracker.js');
+const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const ARROW_HOLD_MS = 3000;
 const PROMOTION_HOLD_MS = 12000;
 const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
@@ -167,7 +167,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       await window.webContents.executeJavaScript(update.script);
       if (session !== current || fen !== current.fen) return;
       current.mask = update.mask;
-      current.promotion = Boolean(update.promotion);
+      current.promotion = update.promotion ? move : null;
       window.showInactive();
       status = update.status;
     }).catch(() => { if (session === current) stop('Hamle oku çizilemedi.'); });
@@ -216,8 +216,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (!position) {
         current.unread = (current.unread || 0) + 1;
         current.unreadSince ??= Date.now();
-        const hold = current.promotion ? PROMOTION_HOLD_MS : ARROW_HOLD_MS;
-        if (Date.now() - current.unreadSince < hold) return;
+        const menuVisible = current.promotion && promotionMenuVisible(masks, current.promotion.slice(2, 4));
+        const completed = current.promotion && !menuVisible && current.tracker.promotionComplete(masks, current.promotion);
+        const hold = menuVisible ? PROMOTION_HOLD_MS : ARROW_HOLD_MS;
+        if (!completed && Date.now() - current.unreadSince < hold) return;
       }
       if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
         const recovered = tracker(current.Chess, masks);
