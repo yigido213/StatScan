@@ -168,6 +168,16 @@ function tracker(Chess, masks) {
       : shape + Math.max(0, Math.abs(mask.shade - example.shade) - 2) * .04;
   }));
   const compare = (nextMasks) => nextMasks.map((mask) => new Map([...templates.keys()].map((piece) => [piece, cost(mask, piece)])));
+  function visibleTurn(nextMasks) {
+    const squares = lastMoveSquares(nextMasks);
+    if (squares.length !== 2) return null;
+    const [empty, filled] = squares.map((i) => nextMasks[i]).sort((a, b) => cost(a, '.') - cost(b, '.'));
+    if (cost(empty, '.') > .10 || cost(filled, '.') < .19) return null;
+    const white = Math.min(...[...'PNBRQK'].map((piece) => cost(filled, piece)));
+    const black = Math.min(...[...'pnbrqk'].map((piece) => cost(filled, piece)));
+    if (Math.min(white, black) > .20 || Math.abs(white - black) < .065) return null;
+    return white < black ? 'b' : 'w';
+  }
   const mismatch = (board) => board.reduce((count, piece, i) => count + ((piece !== '.') !== occupied[i]), 0);
   if (mismatch(INITIAL.split(''))) {
     // Recover a short opening only when the image matches a legal position.
@@ -230,9 +240,9 @@ function tracker(Chess, masks) {
       return recovered;
     } catch { return null; }
   }
-  function update(nextMasks, recover = false) {
+  function update(nextMasks, recover = false, observedTurn = visibleTurn(nextMasks)) {
     const current = pieceList(game);
-    if (current.every((piece, i) => cost(nextMasks[i], piece) < .14)) {
+    if ((!observedTurn || observedTurn === game.turn()) && current.every((piece, i) => cost(nextMasks[i], piece) < .14)) {
       lastRejected = null;
       recoveryFen = null;
       return { fen: game.fen(), turn: game.turn() };
@@ -246,6 +256,7 @@ function tracker(Chess, masks) {
       return { move, board, score: score(board) };
     }).sort((a, b) => a.score - b.score);
     const single = candidates(game);
+    const eligible = (entries) => observedTurn ? entries.filter(({ move }) => move.after.split(' ')[1] === observedTurn) : entries;
     function accept(line) {
       for (const move of line) game.move(move);
       lastRejected = null;
@@ -262,8 +273,9 @@ function tracker(Chess, masks) {
         })
         && best.board.filter((piece, i) => costs[i].get(piece) >= .19).length <= 2;
     }
-    if (confident(...single)) {
-      return accept([single[0].move]);
+    const [singleBest, singleRunnerUp] = eligible(single);
+    if (confident(singleBest, singleRunnerUp)) {
+      return accept([singleBest.move]);
     }
     // A fast reply can land between two screen captures.
     const seen = new Set();
@@ -279,8 +291,9 @@ function tracker(Chess, masks) {
         seen.add(key);
         return true;
       });
-    if (confident(...pairs)) {
-      return accept([pairs[0].first, pairs[0].move]);
+    const [pairBest, pairRunnerUp] = eligible(pairs);
+    if (confident(pairBest, pairRunnerUp)) {
+      return accept([pairBest.first, pairBest.move]);
     }
     if (recover && !repeated) {
       lastRejected = nextMasks;
@@ -302,7 +315,7 @@ function tracker(Chess, masks) {
           if (!matches.has(key)) matches.set(key, entry);
         }
       }
-      const [best, runnerUp] = [...matches.values()].sort((a, b) => a.score - b.score);
+      const [best, runnerUp] = eligible([...matches.values()].sort((a, b) => a.score - b.score));
       if (confident(best, runnerUp)) return accept(best.line);
     }
     if (recover) {
@@ -325,7 +338,7 @@ function tracker(Chess, masks) {
     const pieces = game.turn() === 'w' ? 'QRBN' : 'qrbn';
     return [...pieces].some((piece) => cost(target, piece) < .20);
   }
-  return { update, promotionComplete, ply: () => {
+  return { update, visibleTurn, promotionComplete, ply: () => {
     const [, turn, , , , fullMove] = game.fen().split(' ');
     return 2 * (Number(fullMove) - 1) + (turn === 'b' ? 1 : 0);
   }, position: () => ({ fen: game.fen(), turn: game.turn() }) };

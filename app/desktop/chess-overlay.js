@@ -294,14 +294,16 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
           width: Math.round(boardWidth / px), height: Math.round(boardHeight / py) });
       }
       if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk dört yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
-      let position = current.tracker.update(masks, current.unread >= 1 && !mask);
+      const observedTurn = current.tracker.visibleTurn(masks);
+      const opponentTurn = observedTurn && observedTurn !== current.side;
+      let position = current.tracker.update(masks, current.unread >= 1 && !mask, observedTurn);
       if (!position) {
         current.unread = (current.unread || 0) + 1;
         current.unreadSince ??= Date.now();
         const menuVisible = current.promotion && promotionMenuVisible(masks, current.promotion.slice(2, 4));
         const completed = current.promotion && !menuVisible && current.tracker.promotionComplete(masks, current.promotion);
         const hold = menuVisible ? PROMOTION_HOLD_MS : ARROW_HOLD_MS;
-        if (!completed && Date.now() - current.unreadSince < hold) return;
+        if (!completed && !opponentTurn && Date.now() - current.unreadSince < hold) return;
       }
       if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
         const recovered = tracker(current.Chess, masks);
@@ -323,14 +325,15 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         current.predictor?.set(null);
         if (position && position.turn !== current.side) suggestReply(current, position.fen);
       }
-      const fen = position?.turn === current.side ? position.fen : null;
+      const fen = !opponentTurn && position?.turn === current.side ? position.fen : null;
       if (fen !== current.fen) {
         current.fen = fen;
         hide(current);
         current.engine.set(fen);
         if (fen) status = 'Hamle hesaplanıyor…';
       }
-      if (!position) status = Date.now() - current.unreadSince < 8000
+      if (!position && opponentTurn) status = 'Rakibin hamlesi bekleniyor.';
+      else if (!position) status = Date.now() - current.unreadSince < 8000
         ? 'Tahta yeniden okunuyor…'
         : 'Konum doğrulanamadı. Taşların ve son hamle vurgusunun görünür kalmasını sağla.';
       else if (!fen) status = 'Rakibin hamlesi bekleniyor.';
