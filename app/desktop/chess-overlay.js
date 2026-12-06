@@ -6,6 +6,7 @@ const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { alignBoard, readSquares, tracker } = require('./chess-tracker.js');
+const ARROW_HOLD_MS = 3000;
 
 const ENGINE = 'stockfish-19-lite-single';
 const assets = [
@@ -87,19 +88,24 @@ function arrowMask(points) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const length = dx * dx + dy * dy;
-  const margin = .16 * Math.sqrt(length);
+  const margin = .13 * Math.sqrt(length);
   return (x, y) => {
     const t = ((x - x1) * dx + (y - y1) * dy) / length;
-    return (x - x2) ** 2 + (y - y2) ** 2 < .42 ** 2 ||
-      (t >= -.04 && t <= 1 && Math.abs((x - x1) * dy - (y - y1) * dx) < margin);
+    return (x - x2) ** 2 + (y - y2) ** 2 < .40 ** 2 ||
+      (x - x1) ** 2 + (y - y1) ** 2 < .17 ** 2 ||
+      (t >= 0 && t <= 1 && Math.abs((x - x1) * dy - (y - y1) * dx) < margin);
   };
 }
 
 function arrowPage() {
   return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>body{margin:0}svg{width:100vw;height:100vh;display:block}</style>'
-    + '<svg viewBox="0 0 8 8" preserveAspectRatio="none"><defs><marker id="tip" markerWidth="2.2" markerHeight="2.3" refX="1.8" refY="1.15" orient="auto"><path d="M0 0 L2.2 1.15 0 2.3Z" fill="#ffba31"/></marker></defs>'
-    + '<path class="arrow" stroke="#493106" stroke-opacity=".8" stroke-width=".22"/>'
-    + '<path class="arrow" stroke="#ffba31" stroke-opacity=".94" stroke-width=".15" marker-end="url(#tip)"/></svg>';
+    + '<svg viewBox="0 0 8 8" preserveAspectRatio="none"><defs>'
+    + '<linearGradient id="copper" x2="0" y2="1"><stop stop-color="#ffdfac"/><stop offset="1" stop-color="#e78a44"/></linearGradient>'
+    + '<marker id="tip" markerUnits="userSpaceOnUse" viewBox="0 0 .32 .34" markerWidth=".32" markerHeight=".34" refX=".29" refY=".17" orient="auto">'
+    + '<path d="M.035 .04 L.285 .17 L.035 .30Z" fill="url(#copper)" stroke="#432511" stroke-width=".045" stroke-linejoin="round"/></marker></defs>'
+    + '<g fill="none" stroke-linecap="round"><path class="arrow" stroke="#432511" stroke-width=".184"/>'
+    + '<path class="arrow" stroke="#ffbc7c" stroke-width=".118" marker-end="url(#tip)"/></g>'
+    + '<circle id="origin" r=".103" fill="#fff1d5" stroke="#432511" stroke-width=".04" visibility="hidden"/></svg>';
 }
 
 function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse }) {
@@ -125,7 +131,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const pathData = JSON.stringify('M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2);
     current.ready.then(async () => {
       if (session !== current || fen !== current.fen) return;
-      await window.webContents.executeJavaScript("document.querySelectorAll('.arrow').forEach(p => p.setAttribute('d', " + pathData + "))");
+      await window.webContents.executeJavaScript("(() => { document.querySelectorAll('.arrow').forEach(p => p.setAttribute('d', " + pathData + "));"
+        + "const origin = document.getElementById('origin'); origin.setAttribute('cx', " + x1 + ");"
+        + "origin.setAttribute('cy', " + y1 + "); origin.setAttribute('visibility', 'visible'); })()");
       if (session !== current || fen !== current.fen) return;
       current.mask = arrowMask(points);
       window.showInactive();
@@ -145,7 +153,16 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }, fetchWindowIcons: false });
       if (session !== current) return;
       const image = sources.find((source) => source.display_id === String(id))?.thumbnail;
-      if (!image || image.isEmpty()) throw new Error('Ekran görüntüsü alınamadı.');
+      if (!image || image.isEmpty()) {
+        if (Date.now() - (current.lastReadAt || current.captureStartedAt) >= ARROW_HOLD_MS) {
+          current.fen = null;
+          hide(current);
+          current.engine.set(null);
+          status = 'Ekran görüntüsü bekleniyor…';
+        }
+        return;
+      }
+      current.lastReadAt = Date.now();
       const { width, height } = image.getSize();
       const px = width / bounds.width;
       const py = height / bounds.height;
@@ -164,7 +181,11 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
       if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk dört yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
       let position = current.tracker.update(masks, current.unread >= 1 && !mask);
-      if (!position && (current.unread = (current.unread || 0) + 1) < 2) return;
+      if (!position) {
+        current.unread = (current.unread || 0) + 1;
+        current.unreadSince ??= Date.now();
+        if (Date.now() - current.unreadSince < ARROW_HOLD_MS) return;
+      }
       if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
         const recovered = tracker(current.Chess, masks);
         if (recovered && recovered.ply() > current.tracker.ply()) {
@@ -172,7 +193,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
           position = recovered.position();
         }
       }
-      if (position) current.unread = 0;
+      if (position) {
+        current.unread = 0;
+        current.unreadSince = null;
+      }
       const fen = position?.turn === current.side ? position.fen : null;
       if (fen !== current.fen) {
         current.fen = fen;
@@ -217,6 +241,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (session === current) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
     });
     current.timer = setInterval(() => void tick(current), 1000);
+    current.captureStartedAt = Date.now();
     void tick(current);
   }
   async function start(side) {
