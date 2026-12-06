@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Chess move strength setting (Codex): started.
 - İşlem renkleri ve Minecraft Sunucu Yöneticisi — Codex: tamamlandı. Yedi sağlayıcının kurulumu, otomatik Java indirme, profil akışı ve Paper/Fabric/Forge/Quilt başlatma ve durdurma doğrulandı (Kovan beta 0.7.1).
 - Minecraft Sunucu Yöneticisi silme ve yeniden başlatma — Codex: tamamlandı. Yeniden başlatma dünyayı kaydederek aynı profili açar. Silme, onaydan sonra sunucu klasörünü Geri Dönüşüm Kutusu’na taşır (Kovan beta 0.7.2).
 - Kovan uygulama içi uyarı ve onay pencereleri — Codex: tamamlandı. Ortak temalı pencere, güvenli iptal ve sıraya alma doğrulandı. Gerçek Electron ile açılış uyarısı, Minecraft silme onayı, Escape ve Geri Dönüşüm Kutusu test edildi (Kovan beta 0.7.3).
