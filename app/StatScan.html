@@ -8991,7 +8991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.9.4';
+  const KOVAN_VER = 'beta 0.9.5';
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -9132,6 +9132,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('option', { value: '0' }, 'Kapalı'), h('option', { value: '1' }, 'Tek tahmin'),
       h('option', { value: '3' }, 'Çoklu tahmin · 3 hamle'));
     const auto = h('input', { id: 'chess-auto', type: 'checkbox' });
+    const strength = h('input', { id: 'chess-strength', type: 'range', min: '0', max: '100', value: '100',
+      style: 'accent-color:var(--accent);width:min(180px,42vw);' });
+    const strengthValue = h('output', { for: 'chess-strength' }, '%100');
     const predictionTitle = h('p', { class: 'cv-file' });
     const predictions = h('ol', {});
     const preview = h('section', { class: 'cv-res', hidden: true }, h('b', {}, 'Rakip tahminleri'), predictionTitle, predictions);
@@ -9141,6 +9144,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('section', { class: 'cv-res' }, h('b', {}, 'Ayarlar'),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-predict' }, 'Rakip tahmini'), predict,
           h('label', {}, auto, ' Otomatik oyna')),
+        h('div', { class: 'cv-actions' }, h('label', { for: 'chess-strength' }, 'Hamle gücü'), strength, strengthValue),
         h('p', { class: 'cv-file' }, 'Bot maçlarında tahtayı önde tut. F9 takibi durdurur. Terfi taşını menüden sen seçersin.')),
       preview);
     let checking = false;
@@ -9157,7 +9161,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           auto.checked = state.options.auto;
           auto.disabled = !state.allowed;
           predict.value = String(state.options.predict);
-          predict.disabled = !state.allowed;
+          predict.disabled = strength.disabled = !state.allowed;
+          if (document.activeElement !== strength) {
+            strength.value = String(state.options.strength ?? 100);
+            strengthValue.value = '%' + strength.value;
+          }
           preview.hidden = !state.options.predict;
           predictionTitle.textContent = state.predictionError ? 'Tahmin alınamadı.'
             : state.predictionAfter ? state.predictionAfter + ' sonrası olası cevaplar'
@@ -9172,10 +9180,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     start.onclick = async () => { start.disabled = true; await host.chessStart(side.value).catch(() => {}); await refresh(); };
     stop.onclick = async () => { await host.chessStop().catch(() => {}); await refresh(); };
     async function saveOptions() {
-      await host?.chessOptions?.({ predict: Number(predict.value), auto: auto.checked }).catch(() => {});
+      await host?.chessOptions?.({
+        predict: Number(predict.value), auto: auto.checked, strength: strength.valueAsNumber
+      }).catch(() => {});
       await refresh();
     }
-    predict.onchange = auto.onchange = saveOptions;
+    strength.oninput = () => { strengthValue.value = '%' + strength.value; };
+    strength.onchange = predict.onchange = auto.onchange = saveOptions;
     window.addEventListener('hashchange', () => setTimeout(refresh, 0));
     setInterval(refresh, 750);
   })();
