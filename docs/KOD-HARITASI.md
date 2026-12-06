@@ -205,6 +205,11 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 
 - `app/desktop/app.js` bildirim, hata ve onayları `preload.js` üzerinden ana Kovan penceresine gönderir. `StatScan.html` bunları temayla uyumlu ortak pencerede sırayla gösterir. Ayrıcalıklı işlemlerin onayı ana süreçte beklenir. Pencere kapanır veya yeniden yüklenirse bekleyen onaylar iptal edilir.
 
+## Satranç Analizi
+
+- Windows aracı, yerleşik sahip kurulum kimliğine açıktır. `desktop/chess-overlay.js` F8 ile tahtanın iki köşesini alır, seçilen ekrana saniyede bir bakar ve oyunun üstüne tıklamaları geçiren bir hamle oku çizer. Analiz yereldir ve ekran kareleri kaydedilmez.
+- `desktop/chess-tracker.js` başlangıç taşlarından görünüm şablonlarını oluşturur ve yasal hamleleri izler. Tahta ve taş teması, boyut ve konum oturum boyunca sabit kalmalı. Stockfish ve chess.js bir kez indirilir, SHA-256 ile doğrulanır. Stockfish kaynak kodu: https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.1
+
 ## Windows / Açık Dosyayı Kim Tutuyor?
 
 - Dosya masaüstü seçim penceresinde seçilir, ardından aynı yol yeniden sorgulanabilir. `file-holder.ps1`, Windows Restart Manager ile uygulama ve hizmetleri sorgular. Liste uygulama adı, PID ve varsa hizmet adını içerir. Program kapatma veya yeniden başlatma işlevi yoktur.

@@ -30,6 +30,7 @@ function start(ctx) {
   const pageURL = require('node:url').pathToFileURL(HTML).href;
   const ICON = path.join(ctx.root, 'desktop', 'assets', 'icon.png');
   let win = null; let host = null; let updating = false;
+  let chess = null;
   let messageReady = false;
   let windowCreated = false;
   let messageId = 0;
@@ -159,7 +160,7 @@ function start(ctx) {
     win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
     win.webContents.once('did-finish-load', () => { tmark('sayfa yuklendi'); }); win.webContents.once('did-finish-load', () => setTimeout(() => { try { if (ctx.repo) repoModule.markGood(app.getPath('userData'), ctx.repo.tree); U.markGood(app.getPath('userData')); U.cleanOld(app.getPath('userData'), ctx.source === 'update' ? ctx.version : ''); } catch (e) { /* yoksay */ } }, 4000));
     win.loadFile(HTML);
-    win.on('closed', () => { clearMessages(); win = null; if (selectWindow && !selectWindow.isDestroyed()) selectWindow.close(); });
+    win.on('closed', () => { chess?.stop(); clearMessages(); win = null; if (selectWindow && !selectWindow.isDestroyed()) selectWindow.close(); });
   }
   function setMenu() {
     const t = [
@@ -430,6 +431,22 @@ function start(ctx) {
         return tryIcon(p);
       }, openPath: (p) => shell.openPath(p) }, game: { dataDir: app.getPath('userData'), chooseConfig: async (name) => { const r = await dialog.showOpenDialog(win || undefined, { title: (name ? name + ' — ' : '') + 'Ayar dosyasını seç (.ini / .cfg / .conf)', properties: ['openFile'], filters: [{ name: 'Ayar dosyası', extensions: ['ini', 'cfg', 'conf'] }] }); return r.canceled ? null : r.filePaths[0]; }, choosePm: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'PresentMon dosyasını seç (PresentMon-*.exe)', properties: ['openFile'], filters: [{ name: 'PresentMon', extensions: process.platform === 'win32' ? ['exe'] : ['*'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; } }, mem: { dataDir: app.getPath('userData'), engine: D.loadEngine(HTML), chooseDump: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'Bellek dökümünü seç (yalnızca okunur)', properties: ['openFile'], filters: [{ name: 'Bellek dökümü', extensions: ['raw', 'mem', 'dmp', 'vmem', 'lime'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; }, chooseVol: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'Volatility 3 dosyasını seç (vol / vol.exe / vol.py)', properties: ['openFile'], filters: [{ name: 'Volatility', extensions: process.platform === 'win32' ? ['exe', 'py'] : ['*'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; } }, access: { dataDir: app.getPath('userData'), publicKey: ctx.publicKey, chooseFile: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'Sahip anahtarını seç (private.pem)', properties: ['openFile'], filters: [{ name: 'PEM anahtarı', extensions: ['pem', 'key'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; } } });
     host.register(ipcMain);
+    if (process.platform === 'win32') {
+      const { desktopCapturer, screen, globalShortcut } = require('electron');
+      const { accessModule } = require('./host.js');
+      chess = require('./chess-overlay.js').createChessOverlay({
+        BrowserWindow, desktopCapturer, screen, globalShortcut, directory: userFile('kovan-chess'),
+        canUse: () => !!host.access && !host.access.isBlocked() && accessModule.OWNER_IDS.includes(host.access.id())
+      });
+      for (const method of ['state', 'start', 'stop']) {
+        ipcMain.handle('chess:' + method, (event, side) => {
+          const frame = event.senderFrame;
+          if (event.sender !== win?.webContents || !frame || frame.parent ||
+              frame.url.split('#')[0] !== pageURL || !chess.state().allowed) return { allowed: false };
+          return chess[method](...(method === 'start' ? [side] : []));
+        });
+      }
+    }
     require('./process-dump.js').register({
       ipcMain, dialog, window: () => win, pageURL: require('node:url').pathToFileURL(HTML).href
     });
@@ -459,6 +476,7 @@ function start(ctx) {
       return;
     }
     host?.closeAssistant();
+    chess?.stop();
     try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ }
     if (sandboxQuit) return;
     const pending = closeSandbox?.();

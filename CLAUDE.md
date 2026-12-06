@@ -36,6 +36,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - İşlem renkleri ve Minecraft Sunucu Yöneticisi — Codex: tamamlandı. Yedi sağlayıcının kurulumu, otomatik Java indirme, profil akışı ve Paper/Fabric/Forge/Quilt başlatma ve durdurma doğrulandı (Kovan beta 0.7.1).
 - Minecraft Sunucu Yöneticisi silme ve yeniden başlatma — Codex: tamamlandı. Yeniden başlatma dünyayı kaydederek aynı profili açar. Silme, onaydan sonra sunucu klasörünü Geri Dönüşüm Kutusu’na taşır (Kovan beta 0.7.2).
 - Kovan uygulama içi uyarı ve onay pencereleri — Codex: tamamlandı. Ortak temalı pencere, güvenli iptal ve sıraya alma doğrulandı. Gerçek Electron ile açılış uyarısı, Minecraft silme onayı, Escape ve Geri Dönüşüm Kutusu test edildi (Kovan beta 0.7.3).
+- Satranç Analizi — Codex: yerleşik sahip kurulumuna ekran takip ve Stockfish oku eklendi. Windows ekranından oka 2,9 saniyelik gerçek test ve iki yasal hamleyle takip doğrulandı (Kovan beta 0.7.4).
 - Windows / Açık Dosyayı Kim Tutuyor? — Codex: bitti (Kovan beta 0.7.0). Gerçek Windows dosya kilidi, PID ve dosya bırakıldıktan sonra yeniden kontrol doğrulandı.
 - Ana menü kategorileri tekrar alt alta dizildi — Codex: bitti (Kovan beta 0.6.9). Geniş menü ve kompakt sabitleme alanı korunarak kategori hizası doğrulandı.
 - Ana menü genişliği ve kart yerleşimi — Codex: bitti (Kovan beta 0.6.8). Tam genişlik, kompakt sabitleme alanı ve geniş ekranda üç kategori sırası doğrulandı.

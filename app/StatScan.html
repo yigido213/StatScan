@@ -1544,6 +1544,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-modconv" class="kv" aria-label="Mod sürüm ayarlayıcı" hidden></section>
 <section id="app-qr" class="kv" aria-label="QR Kutusu" hidden></section>
 <section id="app-mc-server" class="kv" aria-label="Sunucu Yöneticisi" hidden></section>
+<section id="app-chess" class="kv" aria-label="Satranç Analizi" hidden></section>
 <section id="app-file-holder" class="kv" aria-label="Açık Dosyayı Kim Tutuyor?" hidden></section>
 <section id="app-screenshot-archive" class="kv" aria-label="Ekran Görüntüsü Arşivi" hidden></section>
 <section id="app-translater" class="kv" aria-label="Translater" hidden></section>
@@ -8980,7 +8981,35 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.7.3';
+  const KOVAN_VER = 'beta 0.7.4';
+  (function chessOverlayPanel() {
+    const root = $('#app-chess');
+    const host = window.statscanHost;
+    const side = h('select', { id: 'chess-side' }, h('option', { value: 'w' }, 'Beyaz'), h('option', { value: 'b' }, 'Siyah'));
+    const start = h('button', { class: 'cv-btn', type: 'button', 'data-tone': 'positive', disabled: true }, 'Ekran analizini başlat');
+    const stop = h('button', { class: 'cv-btn', type: 'button', 'data-tone': 'danger', disabled: true }, 'Durdur');
+    const status = h('p', { class: 'cv-live', role: 'status' });
+    root.append(h('h2', {}, 'Satranç Analizi'),
+      h('p', { class: 'cv-file' }, 'Taşlar başlangıç dizilimindeyken başlat. F8 ile önce tahtanın sol üst, sonra sağ alt köşesini işaretle. Tahta görünür kalmalı.'),
+      h('div', { class: 'cv-actions' }, h('label', { for: 'chess-side' }, 'Taşların'), side, start, stop), status);
+    let checking = false;
+    async function refresh() {
+      if (root.hidden || checking || !host?.chessState) return;
+      checking = true;
+      try {
+        const state = await host.chessState();
+        status.textContent = state.allowed ? state.status : 'Bu araç bu kurulumda kullanılamıyor.';
+        start.disabled = !state.allowed || state.active;
+        side.disabled = start.disabled;
+        stop.disabled = !state.active;
+      } catch { status.textContent = 'Satranç analizi kullanılamıyor.'; }
+      finally { checking = false; }
+    }
+    start.onclick = async () => { start.disabled = true; await host.chessStart(side.value).catch(() => {}); await refresh(); };
+    stop.onclick = async () => { await host.chessStop().catch(() => {}); await refresh(); };
+    window.addEventListener('hashchange', () => setTimeout(refresh, 0));
+    setInterval(refresh, 750);
+  })();
   (function kovanMcServers() {
     const root = $('#app-mc-server');
     root.append(h('header', { class: 'cv-head' }, pageHeading('Sunucu Yöneticisi', 'Minecraft'),
@@ -13259,6 +13288,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'ramanaliz', cat: 'windows', name: 'RAM Analizi', icon: 'chip', beta: true, ver: '0.0.1', desc: 'Windows bellek dökümünü (.raw .mem .dmp .vmem .lime) kendi Volatility 3 kurulumunla çözer; gizli süreç, enjekte kod, silinmiş modül, taklit sistem süreci ve şüpheli komut/bağlantıları sezgisel olarak işaretler ve 0-100 şüphe puanı verir. “Temiz” hükmü vermez. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'lolcounter', cat: 'oyun', name: 'Blitz', icon: 'swords', beta: true, ver: '0.10.2', desc: 'League of Legends’ta rakibine karşı ne seçeceğini gösterir (Blitz tarzı). Şampiyon verisini arka planda çeker, tarayıcı açmaz; şampiyon havuzuna ve kendi maç kaydına göre kişiselleşir. League istemcisinden şampiyon seçimini yalnızca okur; oyuna dokunmaz. Öneriler tahmindir, istatistik değildir. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'notes', name: 'Notlarım', icon: 'note', owner: true, desc: 'Aklına gelen fikirleri yaz; otomatik kaydedilir, yalnızca bu bilgisayarda durur. Yalnızca sahip modunda görünür.', actions: [{ label: 'Yeni not', run: () => { go('notes'); setTimeout(() => KovanAccess.newNote && KovanAccess.newNote(), 60); } }] },
+      { id: 'chess', name: 'Satranç Analizi', icon: 'swords', owner: true, desc: 'Tahtayı ekrandan takip eder ve Stockfish hamlesini okla gösterir.', actions: [] },
       { id: 'qr', cat: 'internet', name: 'QR Kutusu', icon: 'qr', beta: true, desc: 'QR kodlarını çevrimdışı okur ve metin, bağlantı veya Wi-Fi için QR kod üretir.', actions: [] },
       { id: 'mc-server', cat: 'minecraft', name: 'Sunucu Yöneticisi', icon: 'cube', beta: true, desc: 'Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.', actions: [] },
       { id: 'file-holder', cat: 'windows', name: 'Açık Dosyayı Kim Tutuyor?', icon: 'key', beta: true, desc: 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.', actions: [] },
@@ -13447,7 +13477,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     $('#side-theme').addEventListener('click', () => $('#theme').click());
     let ownerOn = false; const ownerIds = MODULES.filter((m) => m.owner).map((m) => m.id);
     function parse() { const h = location.hash; if (h === '#bilgi') return 'statscan'; const m = /^#\/([a-z0-9-]+)/.exec(h); if (m) return ids.includes(m[1]) && (ownerOn || !ownerIds.includes(m[1])) ? m[1] : 'home'; return null; }
-    KovanAccess.onChange((s) => { const on = !!s.owner; if (on === ownerOn) return; ownerOn = on; for (const m of MODULES) if (m.owner) for (const n of m.nodes || []) n.hidden = !on; ownerBox.hidden = !on; if (!on && ownerIds.includes(current)) render('home'); else if (on) window.dispatchEvent(new Event('hashchange')); });
+    KovanAccess.onChange((s) => { const on = !!s.owner; if (on === ownerOn) return; ownerOn = on; for (const m of MODULES) if (m.owner) for (const n of m.nodes || []) n.hidden = !on || m.id === 'chess'; ownerBox.hidden = !on; if (!on && ownerIds.includes(current)) render('home'); else if (on) window.dispatchEvent(new Event('hashchange'));
+      if (on && host?.chessState) host.chessState().then((state) => { if (ownerOn && state.allowed) for (const node of MODULES.find((m) => m.id === 'chess').nodes) node.hidden = false; }).catch(() => {});
+    });
     function render(id) {
       if (id === current) return; current = id;
       for (const x of ids) { const v = $('#app-' + x); if (v) v.hidden = x !== id; const l = linkOf[x]; if (l) { if (x === id) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); } }

@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
     ipcRenderer.on('kovan:message', (_event, id, options) => listener(id, options));
   },
   answerKovanMessage: (id, accepted) => ipcRenderer.send('kovan:message:answer', id, accepted),
+  chessState: () => call('chess:state'),
+  chessStart: (side) => call('chess:start', side),
+  chessStop: () => call('chess:stop'),
   fileHolderScan: (pick) => call('fileholder:scan', pick),
   screenshotArchiveList: () => call('screenshots:list'),
   screenshotArchiveImage: (id, mode) => call('screenshots:image', id, mode),
