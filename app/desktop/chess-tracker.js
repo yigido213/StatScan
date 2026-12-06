@@ -121,6 +121,19 @@ function distance(mask, example) {
   return seen ? diff / seen : 1;
 }
 
+function shapeProfile(mask) {
+  const profile = Array(24).fill(0);
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] !== 1) continue;
+    const x = i % N;
+    const y = Math.floor(i / N);
+    profile[Math.floor(y / 3)]++;
+    profile[8 + Math.floor(x / 3)]++;
+    profile[16 + 2 * Math.floor(y / 6) + Number(x >= N / 2)]++;
+  }
+  return profile;
+}
+
 function lastMoveSquares(masks) {
   const changed = [];
   for (let parity = 0; parity < 2; parity++) {
@@ -148,26 +161,41 @@ function promotionMenuVisible(masks, square) {
   });
 }
 
-function tracker(Chess, masks) {
+function tracker(Chess, masks, direct = false) {
   let game = new Chess();
   const density = masks.map((mask) => mask.reduce((count, bit) => count + bit, 0) / mask.length);
   if (density.some((value) => value > .85)) return null;
   const occupied = density.map((value, i) => value >= (INITIAL[i] === '.' ? .10 : .065));
   const templates = new Map([['.', [new Uint8Array(N * N)]]]);
+  const sample = direct ? require('./chess-piece-profiles.js').classify : null;
+  const identified = sample && masks.map((mask, i) => sample(shapeProfile(mask), mask.shade, density[i]));
   for (let i = 0; i < 64; i++) {
-    const piece = INITIAL[i];
+    const piece = identified ? identified[i] : INITIAL[i];
     if (piece !== '.' && occupied[i]) {
       if (!templates.has(piece)) templates.set(piece, []);
       templates.get(piece).push(masks[i]);
     }
   }
-  if (templates.size !== 13) return null;
-  const cost = (mask, piece) => Math.min(...templates.get(piece).map((example) => {
+  if (!direct && templates.size !== 13) return null;
+  const recognized = new WeakMap();
+  function examplesFor(piece) {
+    return templates.get(piece) || templates.get(piece === piece.toUpperCase() ? piece.toLowerCase() : piece.toUpperCase()) || [];
+  }
+  const cost = (mask, piece) => {
+    if (sample && !templates.has(piece)) {
+      if (!recognized.has(mask)) {
+        const density = mask.reduce((count, pixel) => count + (pixel === 1), 0) / mask.length;
+        recognized.set(mask, sample(shapeProfile(mask), mask.shade, density));
+      }
+      if (recognized.get(mask) === piece) return .08;
+    }
+    return Math.min(1, ...examplesFor(piece).map((example) => {
     const shape = distance(mask, example);
     return mask.shade === undefined || example.shade === undefined ? shape
       : shape + Math.max(0, Math.abs(mask.shade - example.shade) - 2) * .04;
-  }));
-  const compare = (nextMasks) => nextMasks.map((mask) => new Map([...templates.keys()].map((piece) => [piece, cost(mask, piece)])));
+    }));
+  };
+  const compare = (nextMasks) => nextMasks.map((mask) => new Map([...'PNBRQKpnbrqk.'].map((piece) => [piece, cost(mask, piece)])));
   function visibleTurn(nextMasks) {
     const squares = lastMoveSquares(nextMasks);
     if (squares.length !== 2) return null;
@@ -179,7 +207,7 @@ function tracker(Chess, masks) {
     return white < black ? 'b' : 'w';
   }
   const mismatch = (board) => board.reduce((count, piece, i) => count + ((piece !== '.') !== occupied[i]), 0);
-  if (mismatch(INITIAL.split(''))) {
+  if (!direct && mismatch(INITIAL.split(''))) {
     // Recover a short opening only when the image matches a legal position.
     const costs = compare(masks);
     const matches = new Map();
@@ -210,10 +238,10 @@ function tracker(Chess, masks) {
   }
   let lastRejected;
   let recoveryFen;
-  function resync(nextMasks, costs) {
+  function resync(nextMasks, costs, identified) {
     const squares = lastMoveSquares(nextMasks);
     if (squares.length !== 2) return null;
-    const board = costs.map((row) => {
+    const board = identified || costs.map((row) => {
       const [[piece, error], [, alternative]] = [...row].sort((a, b) => a[1] - b[1]);
       return error < .20 && alternative - error >= .034 ? piece : '?';
     });
@@ -239,6 +267,10 @@ function tracker(Chess, masks) {
       }
       return recovered;
     } catch { return null; }
+  }
+  if (direct) {
+    game = resync(masks, null, identified);
+    if (!game) return null;
   }
   function update(nextMasks, recover = false, observedTurn = visibleTurn(nextMasks)) {
     const current = pieceList(game);
@@ -344,4 +376,4 @@ function tracker(Chess, masks) {
   }, position: () => ({ fen: game.fen(), turn: game.turn() }) };
 }
 
-module.exports = { alignBoard, promotionMenuVisible, readSquares, tracker };
+module.exports = { alignBoard, promotionMenuVisible, readSquares, shapeProfile, tracker };

@@ -320,6 +320,12 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       const masks = readSquares(image, rect, current.flipped, mask);
       if (masks && !current.tracker) {
         current.tracker = tracker(current.Chess, masks);
+        if (!current.tracker) {
+          const candidate = tracker(current.Chess, masks, true);
+          const fen = candidate?.position().fen;
+          if (fen && fen === current.initialCandidate) current.tracker = candidate;
+          current.initialCandidate = fen;
+        }
       }
       if (current.tracker && !current.rect) {
         current.rect = rect;
@@ -327,7 +333,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         current.overlay.setBounds({ x: bounds.x + Math.round(x / px), y: bounds.y + Math.round(y / py),
           width: Math.round(boardWidth / px), height: Math.round(boardHeight / py) });
       }
-      if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk dört yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
+      if (!current.tracker || !masks) { status = 'Konum doğrulanıyor… Tahtanın tamamı ve son hamle vurgusu görünür kalmalı.'; return; }
       const observedTurn = current.tracker.visibleTurn(masks);
       const opponentTurn = observedTurn && observedTurn !== current.side;
       let position = current.tracker.update(masks, current.unread >= 1 && !mask, observedTurn);

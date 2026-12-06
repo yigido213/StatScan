@@ -8990,7 +8990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.9.0';
+  const KOVAN_VER = 'beta 0.9.1';
   (function chessOverlayPanel() {
     const root = $('#app-chess');
     const host = window.statscanHost;
@@ -9006,7 +9006,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const predictions = h('ol', {});
     const preview = h('section', { class: 'cv-res', hidden: true }, h('b', {}, 'Rakip tahminleri'), predictionTitle, predictions);
     root.append(h('h2', {}, 'Satranç Analizi'),
-      h('p', { class: 'cv-file' }, 'Maçın başında başlat. F8 ile önce tahtanın sol üst, sonra sağ alt köşesini işaretle. Tahta görünür kalmalı.'),
+      h('p', { class: 'cv-file' }, 'F8 ile önce tahtanın sol üst, sonra sağ alt köşesini işaretle. Maç ortasında başlatırsan son hamle vurgusu da görünür olmalı.'),
       h('div', { class: 'cv-actions' }, h('label', { for: 'chess-side' }, 'Taşların'), side, start, stop), status,
       h('section', { class: 'cv-res' }, h('b', {}, 'Ayarlar'),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-predict' }, 'Rakip tahmini'), predict,
