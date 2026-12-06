@@ -7,6 +7,8 @@ const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { alignBoard, readSquares, tracker } = require('./chess-tracker.js');
 const ARROW_HOLD_MS = 3000;
+const PROMOTION_HOLD_MS = 12000;
+const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
 
 const ENGINE = 'stockfish-19-lite-single';
 const assets = [
@@ -82,7 +84,7 @@ function arrowPoints(move, flipped) {
   return [...index(move.slice(0, 2)), ...index(move.slice(2, 4))];
 }
 
-function arrowMask(points) {
+function arrowMask(points, badge) {
   if (!points) return undefined;
   const [x1, y1, x2, y2] = points;
   const dx = x2 - x1;
@@ -90,6 +92,8 @@ function arrowMask(points) {
   const length = dx * dx + dy * dy;
   const margin = .13 * Math.sqrt(length);
   return (x, y) => {
+    if (badge && x >= badge.x - .04 && x <= badge.x + 1.84 &&
+        y >= badge.y - .04 && y <= badge.y + .48) return true;
     const t = ((x - x1) * dx + (y - y1) * dy) / length;
     return (x - x2) ** 2 + (y - y2) ** 2 < .40 ** 2 ||
       (x - x1) ** 2 + (y - y1) ** 2 < .17 ** 2 ||
@@ -105,7 +109,33 @@ function arrowPage() {
     + '<path d="M.035 .04 L.285 .17 L.035 .30Z" fill="url(#copper)" stroke="#432511" stroke-width=".045" stroke-linejoin="round"/></marker></defs>'
     + '<g fill="none" stroke-linecap="round"><path class="arrow" stroke="#432511" stroke-width=".184"/>'
     + '<path class="arrow" stroke="#ffbc7c" stroke-width=".118" marker-end="url(#tip)"/></g>'
-    + '<circle id="origin" r=".103" fill="#fff1d5" stroke="#432511" stroke-width=".04" visibility="hidden"/></svg>';
+    + '<circle id="origin" r=".103" fill="#fff1d5" stroke="#432511" stroke-width=".04" visibility="hidden"/>'
+    + '<g id="promotion" visibility="hidden"><rect width="1.8" height=".44" rx=".12" fill="#25170f" stroke="#ffbc7c" stroke-width=".025"/>'
+    + '<text id="promotion-text" x=".9" y=".225" fill="#fff1d5" font-family="system-ui,sans-serif" font-size=".23" font-weight="700" text-anchor="middle" dominant-baseline="central"></text></g></svg>';
+}
+
+function arrowUpdate(move, flipped) {
+  const points = arrowPoints(move, flipped);
+  const [x1, y1, x2, y2] = points;
+  const promotion = PROMOTION_NAMES[move[4]];
+  const badge = promotion ? { x: x2 < 4 ? x2 + .62 : x2 - 2.42, y: y2 - .22 } : null;
+  const data = JSON.stringify({ x1, y1, path: `M${x1} ${y1} L${x2} ${y2}`, badge, label: promotion ? promotion + ' seç' : '' });
+  const script = `(() => {
+    const data = ${data};
+    document.querySelectorAll('.arrow').forEach(path => path.setAttribute('d', data.path));
+    const origin = document.getElementById('origin');
+    origin.setAttribute('cx', data.x1);
+    origin.setAttribute('cy', data.y1);
+    origin.setAttribute('visibility', 'visible');
+    const promotion = document.getElementById('promotion');
+    promotion.setAttribute('visibility', data.badge ? 'visible' : 'hidden');
+    if (data.badge) {
+      promotion.setAttribute('transform', 'translate(' + data.badge.x + ' ' + data.badge.y + ')');
+      document.getElementById('promotion-text').textContent = data.label;
+    }
+  })()`;
+  const status = 'Hamle: ' + move.slice(0, 2) + ' → ' + move.slice(2, 4) + (promotion ? ' · ' + promotion + ' seç' : '');
+  return { script, mask: arrowMask(points, badge), promotion, status };
 }
 
 function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse }) {
@@ -122,22 +152,22 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     old.engine?.close();
     if (old.overlay && !old.overlay.isDestroyed()) old.overlay.destroy();
   }
-  function hide(current) { current.overlay?.hide(); }
+  function hide(current) {
+    current.promotion = false;
+    current.overlay?.hide();
+  }
   function draw(current, move, fen) {
     if (session !== current || fen !== current.fen) return;
     const window = current.overlay;
-    const points = arrowPoints(move, current.flipped);
-    const [x1, y1, x2, y2] = points;
-    const pathData = JSON.stringify('M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2);
+    const update = arrowUpdate(move, current.flipped);
     current.ready.then(async () => {
       if (session !== current || fen !== current.fen) return;
-      await window.webContents.executeJavaScript("(() => { document.querySelectorAll('.arrow').forEach(p => p.setAttribute('d', " + pathData + "));"
-        + "const origin = document.getElementById('origin'); origin.setAttribute('cx', " + x1 + ");"
-        + "origin.setAttribute('cy', " + y1 + "); origin.setAttribute('visibility', 'visible'); })()");
+      await window.webContents.executeJavaScript(update.script);
       if (session !== current || fen !== current.fen) return;
-      current.mask = arrowMask(points);
+      current.mask = update.mask;
+      current.promotion = Boolean(update.promotion);
       window.showInactive();
-      status = 'Hamle: ' + move.slice(0, 2) + ' → ' + move.slice(2);
+      status = update.status;
     }).catch(() => { if (session === current) stop('Hamle oku çizilemedi.'); });
   }
   async function tick(current) {
@@ -184,7 +214,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (!position) {
         current.unread = (current.unread || 0) + 1;
         current.unreadSince ??= Date.now();
-        if (Date.now() - current.unreadSince < ARROW_HOLD_MS) return;
+        const hold = current.promotion ? PROMOTION_HOLD_MS : ARROW_HOLD_MS;
+        if (Date.now() - current.unreadSince < hold) return;
       }
       if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
         const recovered = tracker(current.Chess, masks);
@@ -270,4 +301,4 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   return { start, stop, state: () => ({ allowed: canUse(), active: Boolean(session), status }) };
 }
 
-module.exports = { createChessOverlay, arrowPage, createEngine };
+module.exports = { createChessOverlay, arrowPage, arrowUpdate, createEngine };
