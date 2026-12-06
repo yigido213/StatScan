@@ -3,13 +3,13 @@
 const INITIAL = 'rnbqkbnrpppppppp' + '.'.repeat(32) + 'PPPPPPPPRNBQKBNR';
 const N = 24;
 
-function readSquares(image, rect, flipped) {
+function readSquares(image, rect, flipped, obscured = () => false) {
   const { width, height } = image.getSize();
   const bitmap = image.toBitmap();
   const cellX = rect.width / 8;
   const cellY = rect.height / 8;
   function pixel(x, y) {
-    const i = (Math.round(y) * width + Math.round(x)) * 4;
+    const i = (Math.floor(y) * width + Math.floor(x)) * 4;
     return [bitmap[i], bitmap[i + 1], bitmap[i + 2]];
   }
   if (rect.x < 0 || rect.y < 0 || rect.x + rect.width > width || rect.y + rect.height > height) return null;
@@ -18,13 +18,19 @@ function readSquares(image, rect, flipped) {
     const x = rect.x + index % 8 * cellX;
     const y = rect.y + Math.floor(index / 8) * cellY;
     // Stay clear of rank/file labels and the rounded corners of the board.
-    const probes = [[.85, .12], [.12, .86], [.87, .87]].map(([a, b]) => pixel(x + a * cellX, y + b * cellY));
+    const covered = (a, b) => obscured(index % 8 + a, Math.floor(index / 8) + b);
+    const probes = [[.85, .12], [.12, .86], [.87, .87], [.86, .30], [.30, .86]]
+      .filter(([a, b]) => !covered(a, b)).slice(0, 3).map(([a, b]) => pixel(x + a * cellX, y + b * cellY));
+    if (!probes.length) return new Uint8Array(N * N).fill(2);
+    while (probes.length < 3) probes.push(probes[0]);
     const bg = probes[0].map((_channel, c) => probes.map((p) => p[c]).sort((a, b) => a - b)[1]);
     const mask = new Uint8Array(N * N);
     for (let j = 0; j < mask.length; j++) {
-      const color = pixel(x + (.13 + .74 * (j % N + .5) / N) * cellX,
-        y + (.10 + .80 * (Math.floor(j / N) + .5) / N) * cellY);
-      mask[j] = Math.max(...color.map((channel, c) => Math.abs(channel - bg[c]))) > 30 ? 1 : 0;
+      const a = .13 + .74 * (j % N + .5) / N;
+      const b = .10 + .80 * (Math.floor(j / N) + .5) / N;
+      if (covered(a, b)) { mask[j] = 2; continue; }
+      const c = (Math.floor(y + b * cellY) * width + Math.floor(x + a * cellX)) * 4;
+      mask[j] = Math.max(Math.abs(bitmap[c] - bg[0]), Math.abs(bitmap[c + 1] - bg[1]), Math.abs(bitmap[c + 2] - bg[2])) > 30 ? 1 : 0;
     }
     return mask;
   });
@@ -32,6 +38,17 @@ function readSquares(image, rect, flipped) {
 
 function pieceList(game) {
   return game.board().flat().map((piece) => piece ? (piece.color === 'w' ? piece.type.toUpperCase() : piece.type) : '.');
+}
+
+function distance(mask, example) {
+  let diff = 0;
+  let seen = 0;
+  for (let j = 0; j < mask.length; j++) {
+    if (mask[j] === 2) continue;
+    seen++;
+    diff += mask[j] !== example[j];
+  }
+  return seen ? diff / seen : 1;
 }
 
 function tracker(Chess, masks) {
@@ -48,13 +65,8 @@ function tracker(Chess, masks) {
     }
   }
   if (templates.size !== 13) return null;
-  function compare(nextMasks) {
-    return nextMasks.map((mask) => new Map([...templates].map(([piece, examples]) => [piece, Math.min(...examples.map((example) => {
-      let diff = 0;
-      for (let j = 0; j < mask.length; j++) diff += mask[j] !== example[j];
-      return diff / mask.length;
-    }))])));
-  }
+  const cost = (mask, piece) => Math.min(...templates.get(piece).map((example) => distance(mask, example)));
+  const compare = (nextMasks) => nextMasks.map((mask) => new Map([...templates.keys()].map((piece) => [piece, cost(mask, piece)])));
   const mismatch = (board) => board.reduce((count, piece, i) => count + ((piece !== '.') !== occupied[i]), 0);
   if (mismatch(INITIAL.split(''))) {
     // Recover a short opening only when the image matches a legal position.
@@ -78,26 +90,26 @@ function tracker(Chess, masks) {
     for (const move of matches.values().next().value) game.move(move);
   }
   function update(nextMasks) {
+    const current = pieceList(game);
+    if (current.every((piece, i) => cost(nextMasks[i], piece) < .14)) return { fen: game.fen(), turn: game.turn() };
     const costs = compare(nextMasks);
     const score = (board) => board.reduce((sum, piece, i) => sum + costs[i].get(piece), 0);
-    const current = pieceList(game);
     const currentScore = score(current);
-    if (current.every((piece, i) => costs[i].get(piece) < .14)) return { fen: game.fen(), turn: game.turn() };
     const candidates = (position) => position.moves({ verbose: true }).map((move) => {
-      const trial = new Chess(move.after);
-      return { move, trial, score: score(pieceList(trial)) };
+      const board = move.after.split(' ', 1)[0].replace(/\//g, '').replace(/[1-8]/g, (n) => '.'.repeat(Number(n))).split('');
+      return { move, board, score: score(board) };
     }).sort((a, b) => a.score - b.score);
     const single = candidates(game);
     function confident(best, runnerUp) {
       return best && currentScore - best.score > .18 && (!runnerUp || runnerUp.score - best.score > .10)
-        && pieceList(best.trial).every((piece, i) => costs[i].get(piece) < .19);
+        && best.board.every((piece, i) => costs[i].get(piece) < .19);
     }
     if (confident(...single)) {
       game.move(single[0].move);
       return { fen: game.fen(), turn: game.turn() };
     }
     // A fast reply can land between two screen captures.
-    const pairs = single.slice(0, 8).flatMap((first) => candidates(first.trial)
+    const pairs = single.slice(0, 8).flatMap((first) => candidates(new Chess(first.move.after))
       .slice(0, 2).map((reply) => ({ ...reply, first: first.move }))).sort((a, b) => a.score - b.score);
     if (confident(...pairs)) {
       game.move(pairs[0].first);

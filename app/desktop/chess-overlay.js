@@ -72,18 +72,34 @@ function createEngine(directory, onMove, onFailure) {
   return { close, set(fen) { requested = fen; analyze(); } };
 }
 
-function arrowPage(move, flipped) {
+function arrowPoints(move, flipped) {
   const index = (square) => {
     const f = square.charCodeAt(0) - 97;
     const r = Number(square[1]) - 1;
     return flipped ? [7.5 - f, r + .5] : [f + .5, 7.5 - r];
   };
-  const [x1, y1] = index(move.slice(0, 2));
-  const [x2, y2] = index(move.slice(2, 4));
+  return [...index(move.slice(0, 2)), ...index(move.slice(2, 4))];
+}
+
+function arrowMask(points) {
+  if (!points) return undefined;
+  const [x1, y1, x2, y2] = points;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const length = dx * dx + dy * dy;
+  const margin = .16 * Math.sqrt(length);
+  return (x, y) => {
+    const t = ((x - x1) * dx + (y - y1) * dy) / length;
+    return (x - x2) ** 2 + (y - y2) ** 2 < .42 ** 2 ||
+      (t >= -.04 && t <= 1 && Math.abs((x - x1) * dy - (y - y1) * dx) < margin);
+  };
+}
+
+function arrowPage() {
   return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>body{margin:0}svg{width:100vw;height:100vh;display:block}</style>'
     + '<svg viewBox="0 0 8 8" preserveAspectRatio="none"><defs><marker id="tip" markerWidth="2.2" markerHeight="2.3" refX="1.8" refY="1.15" orient="auto"><path d="M0 0 L2.2 1.15 0 2.3Z" fill="#ffba31"/></marker></defs>'
-    + '<path d="M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2 + '" stroke="#493106" stroke-opacity=".8" stroke-width=".22"/>'
-    + '<path d="M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2 + '" stroke="#ffba31" stroke-opacity=".94" stroke-width=".15" marker-end="url(#tip)"/></svg>';
+    + '<path class="arrow" stroke="#493106" stroke-opacity=".8" stroke-width=".22"/>'
+    + '<path class="arrow" stroke="#ffba31" stroke-opacity=".94" stroke-width=".15" marker-end="url(#tip)"/></svg>';
 }
 
 function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse }) {
@@ -104,26 +120,28 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function draw(current, move, fen) {
     if (session !== current || fen !== current.fen) return;
     const window = current.overlay;
-    window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(arrowPage(move, current.flipped))).then(() => {
-      if (session === current && fen === current.fen) window.showInactive();
-    }).catch(() => {});
-    status = 'Hamle: ' + move.slice(0, 2) + ' → ' + move.slice(2);
+    const points = arrowPoints(move, current.flipped);
+    const [x1, y1, x2, y2] = points;
+    const pathData = JSON.stringify('M' + x1 + ' ' + y1 + ' L' + x2 + ' ' + y2);
+    current.ready.then(async () => {
+      if (session !== current || fen !== current.fen) return;
+      await window.webContents.executeJavaScript("document.querySelectorAll('.arrow').forEach(p => p.setAttribute('d', " + pathData + "))");
+      if (session !== current || fen !== current.fen) return;
+      current.mask = arrowMask(points);
+      window.showInactive();
+      status = 'Hamle: ' + move.slice(0, 2) + ' → ' + move.slice(2);
+    }).catch(() => { if (session === current) stop('Hamle oku çizilemedi.'); });
   }
   async function tick(current) {
     if (!canUse()) { stop(); return; }
     if (session !== current || current.reading) return;
     current.reading = true;
     try {
-      const restore = current.overlay.isVisible() && current.fen;
-      if (restore) {
-        current.overlay.setOpacity(0);
-        // Give the Windows compositor time to present the unobstructed board.
-        await new Promise((resolve) => setTimeout(resolve, 45));
-      }
-      if (session !== current) return;
       const { bounds, scaleFactor, id } = current.display;
+      const mask = current.overlay.isVisible() ? current.mask : undefined;
+      const scale = Math.min(scaleFactor, 420 / Math.min(current.region.width, current.region.height));
       const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: {
-        width: Math.round(bounds.width * scaleFactor), height: Math.round(bounds.height * scaleFactor)
+        width: Math.round(bounds.width * scale), height: Math.round(bounds.height * scale)
       }, fetchWindowIcons: false });
       if (session !== current) return;
       const image = sources.find((source) => source.display_id === String(id))?.thumbnail;
@@ -133,10 +151,12 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       const py = height / bounds.height;
       const rect = { x: (current.region.x - bounds.x) * px, y: (current.region.y - bounds.y) * py,
         width: current.region.width * px, height: current.region.height * py };
-      const masks = readSquares(image, rect, current.flipped);
+      const masks = readSquares(image, rect, current.flipped, mask);
       if (masks && !current.tracker) current.tracker = tracker(current.Chess, masks);
       if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk üç yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
       const position = current.tracker.update(masks);
+      if (!position && (current.unread = (current.unread || 0) + 1) < 2) return;
+      if (position) current.unread = 0;
       const fen = position?.turn === current.side ? position.fen : null;
       if (fen !== current.fen) {
         current.fen = fen;
@@ -150,7 +170,6 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     } catch (error) {
       if (session === current) stop(error.message);
     } finally {
-      if (session === current && !current.overlay.isDestroyed()) current.overlay.setOpacity(1);
       current.reading = false;
     }
   }
@@ -176,6 +195,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const overlay = current.overlay = new BrowserWindow({ ...current.region, transparent: true, frame: false,
       show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, alwaysOnTop: true });
     overlay.setIgnoreMouseEvents(true);
+    current.ready = overlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(arrowPage()));
+    current.ready.catch(() => { if (session === current) stop('Hamle oku hazırlanamadı.'); });
     current.engine = createEngine(directory, (move, fen) => draw(current, move, fen), () => {
       if (session === current) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
     });
