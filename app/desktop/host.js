@@ -3120,11 +3120,32 @@ const REPOMOD = (() => {
     if (st.bad.includes(tree)) { writeState(dataDir, st); return { status: 'blocked', commit, tree, msg }; }
     if (st.current && st.current.tree === tree && buildOk(dataDir, st.current)) { writeState(dataDir, st); return { status: 'current', commit, tree, msg }; }
     const t = await getJson(API + R + '/git/trees/' + tree + '?recursive=1'); if (!t || t.truncated) throw new Error('Depo app/ agaci okunamadi.'); const files = validateTree(t.tree);
+    deps.onDownload?.();
+    const previousDir = st.current && path.join(buildsOf(dataDir), st.current.dir);
+    const verified = (buf, f) => Buffer.isBuffer(buf) && buf.length === f.size && sha1Blob(buf) === f.sha;
+    async function readFile(f) {
+      let buf;
+      if (previousDir) {
+        const local = path.join(previousDir, ...f.path.split('/'));
+        try {
+          const existing = fs.lstatSync(local);
+          if (existing.isFile() && existing.size === f.size) buf = fs.readFileSync(local);
+        } catch { /* Eksik veya okunamayan dosya yeniden indirilir. */ }
+      }
+      if (!verified(buf, f)) {
+        buf = await getBuf('https://raw.githubusercontent.com/' + SRC.owner + '/' + SRC.repo + '/' + commit + '/' + SRC.dir + '/' + enc(f.path), f.size + 16);
+        if (!verified(buf, f)) throw new Error('Indirilen dosya depo listesiyle eslesmedi: ' + f.path);
+      }
+      syntaxCheck(f.path, buf);
+      return { f, buf };
+    }
     const got = [];
-    for (const f of files) {
-      const buf = await getBuf('https://raw.githubusercontent.com/' + SRC.owner + '/' + SRC.repo + '/' + commit + '/' + SRC.dir + '/' + enc(f.path), f.size + 16);
-      if (!Buffer.isBuffer(buf) || buf.length !== f.size || sha1Blob(buf) !== f.sha) throw new Error('Indirilen dosya depo listesiyle eslesmedi: ' + f.path);
-      syntaxCheck(f.path, buf); got.push({ f, buf });
+    for (let i = 0; i < files.length; i += 6) {
+      const batch = await Promise.allSettled(files.slice(i, i + 6).map(readFile));
+      for (const result of batch) {
+        if (result.status === 'rejected') throw result.reason;
+        got.push(result.value);
+      }
     }
     const dirName = tree.slice(0, 12); const builds = buildsOf(dataDir); const stage = path.join(builds, 'staging-' + crypto.randomBytes(4).toString('hex')); const final = path.join(builds, dirName);
     try {

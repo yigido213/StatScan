@@ -1493,6 +1493,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <link rel="stylesheet" href="theme/workspace.css">
 </head>
 <body>
+<div id="kovan-update-progress" role="status" hidden></div>
 <dialog id="kovan-message" role="alertdialog" aria-labelledby="kovan-message-title" aria-describedby="kovan-message-body">
   <div class="kovan-message-header">
     <span class="kovan-message-icon" aria-hidden="true"></span>
@@ -7321,6 +7322,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const accepted = await window.kovanMessage(options);
     window.statscanHost.answerKovanMessage(id, accepted);
   });
+  window.statscanHost?.onUpdateProgress?.((phase) => {
+    const progress = document.getElementById('kovan-update-progress');
+    const english = document.documentElement.lang === 'en';
+    progress.hidden = !phase;
+    progress.textContent = phase === 'checking'
+      ? (english ? 'Checking for updates…' : 'Güncellemeler denetleniyor…')
+      : phase === 'preparing' ? (english ? 'Preparing update…' : 'Güncelleme hazırlanıyor…') : '';
+  });
 </script>
 <script>
 (function () {
@@ -7861,7 +7870,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Seçimde JAR dosyası bulunamadı.": "No JAR files found in the selection.",
       "{0} JAR seçildi.": "{0} JAR files selected.",
       "Uyumluluğu denetle": "Check compatibility",
-      "Denetleniyor… {0} / {1}": "Checking… {0} / {1}",
+      "Denetleniyor… {0} / {1}": "Checking… {0} / {1}", "Denetleniyor…": "Checking…",
       "Bir seferde en fazla {0} JAR denetlenebilir.": "You can check up to {0} JAR files at a time.",
       "{0} JAR denetlendi · {1} sorunlu · {2} belirsiz": "{0} JAR files checked · {1} with issues · {2} uncertain",
       "Bildirime göre sorun bulunmadı.": "No issues found in the supported checks.",
@@ -8981,7 +8990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.8.6';
+  const KOVAN_VER = 'beta 0.8.7';
   (function chessOverlayPanel() {
     const root = $('#app-chess');
     const host = window.statscanHost;
@@ -13589,8 +13598,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const swLogin = sSwitch('login', false, (c) => hostSet('openAtLogin', c)); const swMin = sSwitch('min', false, (c) => hostSet('startMinimized', c));
       g2.append(sRow('login', 'Windows ile başlat', 'Bilgisayara giriş yaptığında Kovan otomatik açılır. İstediğin zaman buradan kapatabilirsin.', swLogin), sRow('min', 'Simge durumunda başlat', 'Yalnızca Windows ile otomatik başlayınca uygulanır; pencere görev çubuğunda küçültülmüş açılır.', swMin), stNote); body.append(g2);
       const g3 = sSec('Güncellemeler', host ? '' : 'Bu bölüm yalnızca masaüstü uygulamasında çalışır.'); const swAuto = sSwitch('auto', false, (c) => hostSet('autoUpdate', c)); const chk = mk('button', { type: 'button', id: 'st-check' }, 'Şimdi denetle');
-      chk.addEventListener('click', async () => { chk.disabled = true; try { await host.settingsCheckUpdate(); } catch (e) { stNote.hidden = false; stNote.textContent = 'Denetim başarısız.'; } chk.disabled = !host; });
-      g3.append(sRow('auto', 'Açılışta güncellemeyi denetle', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.', swAuto), sRow('check', 'Güncellemeleri denetle', 'Sonucu ayrı bir pencerede gösterir.', chk)); body.append(g3);
+      chk.addEventListener('click', async () => {
+        chk.disabled = true;
+        chk.textContent = KT('Denetleniyor…');
+        try {
+          const result = await host.settingsCheckUpdate();
+          if (result?.error) throw Error(result.message);
+        } catch { stNote.hidden = false; stNote.textContent = KT('Denetim başarısız.'); }
+        finally { chk.disabled = false; chk.textContent = KT('Şimdi denetle'); }
+      });
+      g3.append(sRow('auto', 'Açılışta güncellemeyi denetle', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.', swAuto), sRow('check', 'Güncellemeleri denetle', '', chk)); body.append(g3);
       for (const c of [swLogin, swMin, swAuto, chk]) c.disabled = true;
       const g4 = sSec('Veri'); const rst = mk('button', { type: 'button', id: 'st-reset' }, 'Kovan tercihlerini sıfırla'); let rT = 0;
       rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });

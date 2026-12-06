@@ -64,6 +64,8 @@ const bdirOf = (ud, tree) => path.join(ud, 'kovan-repo', 'builds', tree.slice(0,
 
   // --- guncelleme: yeni surum + temizlik ---
   const V2 = Object.assign({}, GOOD, { 'desktop/host.js': "'use strict'; module.exports = { v: 2 };" }); const repo2 = mkRepo(V2); r = await chk(ud, netOf(repo2));
+  const downloaded = repo2.calls.filter((url) => url.startsWith('https://raw.githubusercontent.com/'));
+  ok(downloaded.length === 1 && downloaded[0].endsWith('/desktop/host.js'), 'check: yalniz degisen dosya indirilir');
   ok(r.status === 'staged' && r.tree === repo2.appTree, 'check: yeni surum indirildi'); let stt = R.readState(ud); ok(stt.current.tree === repo2.appTree && stt.previous && stt.previous.tree === repo.appTree, 'durum: current=yeni, previous=eski');
   ok(fs.existsSync(bdirOf(ud, repo.appTree)) && fs.existsSync(bdirOf(ud, repo2.appTree)), 'yeni ve onceki yapi diskte');
   const repo3 = mkRepo(Object.assign({}, V2, { 'dyn/README.md': '# 3' })); await chk(ud, netOf(repo3)); ok(!fs.existsSync(bdirOf(ud, repo.appTree)) && fs.readdirSync(path.join(ud, 'kovan-repo', 'builds')).length === 2, 'temizlik: yalniz current + previous kalir');

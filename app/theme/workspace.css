@@ -357,6 +357,11 @@ button[data-tone]:disabled { opacity:.55; }
 #kovan-message-title { margin:0; font-size:18px; line-height:1.3; overflow-wrap:anywhere; }
 #kovan-message-body { margin:14px 0 0; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
 .kovan-message-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
+#kovan-update-progress {
+  position:fixed; right:16px; bottom:16px; z-index:1000; pointer-events:none;
+  padding:10px 14px; border:1px solid var(--line); border-radius:10px;
+  background:var(--surface); color:var(--ink); box-shadow:0 8px 24px #0003;
+}
 @media (prefers-reduced-motion:no-preference) {
   html:not([data-fx="off"]) #kovan-message[open] { animation:kovan-message-enter 150ms ease-out; }
   @keyframes kovan-message-enter { from { opacity:0; transform:translateY(6px) scale(.99); } }

@@ -29,7 +29,11 @@ function start(ctx) {
   const HTML = path.join(ctx.root, 'StatScan.html');
   const pageURL = require('node:url').pathToFileURL(HTML).href;
   const ICON = path.join(ctx.root, 'desktop', 'assets', 'icon.png');
-  let win = null; let host = null; let updating = false;
+  let win = null; let host = null; let updateJob = null;
+  function updateProgress(job, phase) {
+    job.phase = phase;
+    if (job.manual && win && !win.isDestroyed()) win.webContents.send('kovan:update-progress', phase);
+  }
   let chess = null;
   let messageReady = false;
   let windowCreated = false;
@@ -92,7 +96,7 @@ function start(ctx) {
   }
   const LOGIN_ARGS = ['--autostart'];
   const autostartSupport = () => (process.platform !== 'win32' && process.platform !== 'darwin' ? { supported: false, reason: 'Oturum açılışında başlatma yalnızca Windows ve macOS’ta desteklenir.' } : !app.isPackaged ? { supported: false, reason: 'Geliştirme modunda (paketlenmemiş) çalışıyor; yalnızca kurulu uygulamada ayarlanabilir.' } : { supported: true, reason: '' });
-  const settingsDeps = { autostartSupport, getLogin: () => app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin, setLogin: (on) => app.setLoginItemSettings({ openAtLogin: !!on, args: LOGIN_ARGS }), getApp: appConfig, setApp: saveAppConfig, checkUpdate: () => (appConfig().repo ? checkRepo(true) : checkFeed(true)) };
+  const settingsDeps = { autostartSupport, getLogin: () => app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin, setLogin: (on) => app.setLoginItemSettings({ openAtLogin: !!on, args: LOGIN_ARGS }), getApp: appConfig, setApp: saveAppConfig, checkUpdate: () => checkUpdates(true) };
   function buildService() {
     const engine = D.loadEngine(HTML); let cfg;
     try { cfg = D.loadConfig(configPath()); } catch (e) { showError('StatScan yapılandırması okunamadı', String(e && e.message || e) + '\n\nVarsayılan (güvenli) ayarlarla devam ediliyor.'); cfg = D.loadConfig(null); }
@@ -109,24 +113,41 @@ function start(ctx) {
     const accepted = await showMessage({ type: 'info', cancel: 'Sonra', ok: 'Şimdi yeniden başlat', title: 'StatScan güncellendi', message: 'Sürüm ' + version + ' hazır.', detail: (notes ? notes + '\n\n' : '') + 'Yeni sürüm uygulama yeniden başlatılınca geçerli olur. Devam eden bir dinamik analiz varsa bitmesini bekle.' });
     if (accepted && await stopMcForRestart()) { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0); }
   }
-  async function checkFeed(manual) {
-    if (updating) return; const cfg = appConfig();
-    if (!cfg.feedUrl) { if (manual) showMessage({ type: 'info', title: 'Güncelleme', message: 'Güncelleme kaynağı ayarlanmamış.', detail: 'Otomatik güncelleme için ' + cfg.file + ' dosyasındaki "feedUrl" alanına güncelleme bildirimi adresini (https) yaz.\n\nAdres olmadan da gönderilen .ssu güncelleme dosyasını Yardım > "Güncelleme dosyası uygula" ile kurabilirsin.' }); return; }
-    updating = true;
-    try {
-      const r = await U.checkAndInstall({ feedUrl: cfg.feedUrl, currentVersion: ctx.version, userData: app.getPath('userData'), publicKey: ctx.publicKey });
-      if (r.updated) await offerRestart(r.version, r.notes); else if (manual) showMessage({ type: 'info', title: 'Güncelleme', message: 'StatScan güncel.', detail: 'Sürüm ' + ctx.version + (r.latest ? ' (sunucudaki en yeni: ' + r.latest + ')' : '') });
-    } catch (e) { if (manual) showError('Güncelleme başarısız', String(e && e.message || e)); } finally { updating = false; }
+  function checkUpdates(manual) {
+    if (updateJob) {
+      if (manual && !updateJob.manual) {
+        updateJob.manual = true;
+        updateProgress(updateJob, updateJob.phase);
+      }
+      return updateJob.promise;
+    }
+    const job = { manual, phase: 'checking' };
+    updateJob = job;
+    updateProgress(job, 'checking');
+    job.promise = runUpdate(job).finally(() => {
+      updateProgress(job, null);
+      updateJob = null;
+    });
+    return job.promise;
   }
-  /* Depodan guncelleme denetimi: yeni app/ varsa indirir + dogrular + hazirlar, yeniden baslatinca gecerli olur (offerRestart). */
-  async function checkRepo(manual) {
-    if (updating) return; updating = true;
+  async function runUpdate(job) {
     try {
-      const r = await repoModule.check({ dataDir: app.getPath('userData') }); const s7 = r.commit.slice(0, 7);
+      const cfg = appConfig();
+      const userData = app.getPath('userData');
+      if (!cfg.repo) {
+        const r = await U.checkAndInstall({ feedUrl: cfg.feedUrl, currentVersion: ctx.version, userData, publicKey: ctx.publicKey });
+        updateProgress(job, null);
+        if (r.updated) await offerRestart(r.version, r.notes);
+        else if (job.manual) showMessage({ type: 'info', title: 'Güncelleme', message: 'StatScan güncel.', detail: 'Sürüm ' + ctx.version + (r.latest ? ' (sunucudaki en yeni: ' + r.latest + ')' : '') });
+        return;
+      }
+      const r = await repoModule.check({ dataDir: userData, onDownload: () => updateProgress(job, 'preparing') });
+      updateProgress(job, null);
+      const s7 = r.commit.slice(0, 7);
       const restartPending = r.status === 'current' && r.tree !== ctx.repo?.tree;
-      if (r.status === 'staged' || (manual && restartPending)) await offerRestart(s7, r.msg);
-      else if (manual) showMessage({ type: 'info', title: 'Güncelleme', message: r.status === 'blocked' ? 'Bu sürüm daha önce açılmadı, geri alındı.' : 'Kovan güncel.', detail: r.status === 'blocked' ? 'Depodaki son sürüm (' + s7 + ') açılışta sorun çıkardığı için kullanılmıyor; düzeltilmiş yeni bir sürüm gelince otomatik indirilir.' : 'GitHub deposundaki son sürüm: ' + s7 + (ctx.repo ? ' (çalışan: ' + ctx.repo.commit.slice(0, 7) + ')' : '') });
-    } catch (e) { if (manual) showError('Güncelleme başarısız', String(e && e.message || e)); } finally { updating = false; }
+      if (r.status === 'staged' || (job.manual && restartPending)) await offerRestart(s7, r.msg);
+      else if (job.manual) showMessage({ type: 'info', title: 'Güncelleme', message: r.status === 'blocked' ? 'Bu sürüm daha önce açılmadı, geri alındı.' : 'Kovan güncel.', detail: r.status === 'blocked' ? 'Depodaki son sürüm (' + s7 + ') açılışta sorun çıkardığı için kullanılmıyor; düzeltilmiş yeni bir sürüm gelince otomatik indirilir.' : 'GitHub deposundaki son sürüm: ' + s7 + (ctx.repo ? ' (çalışan: ' + ctx.repo.commit.slice(0, 7) + ')' : '') });
+    } catch (e) { if (job.manual) showError('Güncelleme başarısız', String(e && e.message || e)); }
   }
   async function resetRepo() {
     if (!(await confirm({ title: 'Depodan yüklenen sürümü sıfırla', message: 'GitHub’dan indirilmiş sürümler silinir; uygulama yeniden açılınca uygulamayla gelen sürüm çalışır, sonra depodan yine güncellenir.', ok: 'Sıfırla ve yeniden başlat', danger: true }))) return;
@@ -167,7 +188,7 @@ function start(ctx) {
       { label: 'Dosya', submenu: [{ role: 'quit', label: 'Çıkış' }] },
       { label: 'Görünüm', submenu: [{ role: 'resetZoom', label: 'Yakınlaştırmayı sıfırla' }, { role: 'zoomIn', label: 'Yakınlaştır' }, { role: 'zoomOut', label: 'Uzaklaştır' }, { role: 'togglefullscreen', label: 'Tam ekran' }] },
       { label: 'Yardım', submenu: [
-        { label: 'Güncellemeleri denetle', click: () => (appConfig().repo ? checkRepo(true) : checkFeed(true)) },
+        { label: 'Güncellemeleri denetle', click: () => checkUpdates(true) },
         { label: 'Güncelleme dosyası uygula (.ssu)…', click: applyFile },
         { label: 'Depodan yüklenen sürümü sıfırla…', click: resetRepo },
         { label: 'Yapılandırma dosyasını göster', click: () => host && host.handlers['app:showConfig']() },
@@ -459,7 +480,7 @@ function start(ctx) {
     setMenu(); createWindow();
     startSelectPopup();
     if (ctx.rolledBack) setTimeout(() => showMessage({ type: 'warning', title: 'Güncelleme geri alındı', message: 'Önceki güncelleme kullanılmadı; uygulamayla gelen sürüm açıldı.', detail: String(ctx.rolledBack) }), 1500);
-    const cfg = appConfig(); if (cfg.repo) { if (cfg.auto) setTimeout(() => checkRepo(false), 10000); } else if (cfg.feedUrl && cfg.auto) setTimeout(() => checkFeed(false), 10000);
+    if (appConfig().auto) setTimeout(() => checkUpdates(false), 10000);
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
   let mcQuitPending = false;
