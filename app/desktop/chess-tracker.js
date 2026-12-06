@@ -7,6 +7,9 @@ function fenBoard(fen) {
   return fen.split(' ', 1)[0].replace(/\//g, '').replace(/[1-8]/g, (n) => '.'.repeat(Number(n))).split('');
 }
 
+const squareIndex = (square) => (8 - Number(square[1])) * 8 + square.charCodeAt(0) - 97;
+const positionKey = (fen) => fen.split(' ').slice(0, 4).join(' ');
+
 function readSquares(image, rect, flipped, obscured = () => false) {
   const { width, height } = image.getSize();
   const bitmap = image.toBitmap();
@@ -81,7 +84,7 @@ function tracker(Chess, masks) {
       const difference = mismatch(board);
       if (difference > remaining * 2) return;
       if (difference === 0 && board.every((piece, i) => costs[i].get(piece) < .19)) {
-        matches.set(fen.split(' ').slice(0, 4).join(' '), moves);
+        matches.set(positionKey(fen), moves);
       }
       if (!remaining || matches.size > 1) return;
       for (const move of new Chess(fen).moves({ verbose: true })) {
@@ -93,9 +96,14 @@ function tracker(Chess, masks) {
     if (matches.size !== 1) return null;
     for (const move of matches.values().next().value) game.move(move);
   }
-  function update(nextMasks) {
+  let lastRejected;
+  function update(nextMasks, recover = false) {
     const current = pieceList(game);
-    if (current.every((piece, i) => cost(nextMasks[i], piece) < .14)) return { fen: game.fen(), turn: game.turn() };
+    if (current.every((piece, i) => cost(nextMasks[i], piece) < .14)) {
+      lastRejected = null;
+      return { fen: game.fen(), turn: game.turn() };
+    }
+    if (recover && lastRejected && nextMasks.every((mask, i) => mask.every((value, j) => value === lastRejected[i][j]))) return null;
     const costs = compare(nextMasks);
     const score = (board) => board.reduce((sum, piece, i) => sum + costs[i].get(piece), 0);
     const currentScore = score(current);
@@ -104,6 +112,11 @@ function tracker(Chess, masks) {
       return { move, board, score: score(board) };
     }).sort((a, b) => a.score - b.score);
     const single = candidates(game);
+    function accept(line) {
+      for (const move of line) game.move(move);
+      lastRejected = null;
+      return { fen: game.fen(), turn: game.turn() };
+    }
     function confident(best, runnerUp) {
       return best && currentScore - best.score > .18 && (!runnerUp || runnerUp.score - best.score > .10)
         && best.board.every((piece, i) => {
@@ -115,28 +128,47 @@ function tracker(Chess, masks) {
         && best.board.filter((piece, i) => costs[i].get(piece) >= .19).length <= 2;
     }
     if (confident(...single)) {
-      game.move(single[0].move);
-      return { fen: game.fen(), turn: game.turn() };
+      return accept([single[0].move]);
     }
     // A fast reply can land between two screen captures.
     const seen = new Set();
     const pairs = single.filter(({ move }) => {
-      const index = (square) => (8 - Number(square[1])) * 8 + square.charCodeAt(0) - 97;
-      const from = index(move.from);
-      const to = index(move.to);
+      const from = squareIndex(move.from);
+      const to = squareIndex(move.to);
       return costs[from].get(current[from]) >= .14 || costs[to].get(current[to]) >= .14;
     }).flatMap((first) => candidates(new Chess(first.move.after))
       .slice(0, 2).map((reply) => ({ ...reply, first: first.move }))).sort((a, b) => a.score - b.score)
       .filter(({ move }) => {
-        const key = move.after.split(' ').slice(0, 4).join(' ');
+        const key = positionKey(move.after);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       });
     if (confident(...pairs)) {
-      game.move(pairs[0].first);
-      game.move(pairs[0].move);
-      return { fen: game.fen(), turn: game.turn() };
+      return accept([pairs[0].first, pairs[0].move]);
+    }
+    if (recover) {
+      lastRejected = nextMasks;
+      // An animation or a window covering the board can hide several moves.
+      // Keep only the closest legal positions at each depth and require a clear match.
+      let frontier = single.map((entry) => ({ ...entry, line: [entry.move] }));
+      const matches = new Map();
+      for (let depth = 2; depth <= 4 && frontier.length; depth++) {
+        const unique = new Map();
+        for (const entry of frontier.slice(0, 12)) {
+          for (const next of candidates(new Chess(entry.move.after))) {
+            const key = positionKey(next.move.after);
+            if (!unique.has(key)) unique.set(key, { ...next, line: [...entry.line, next.move] });
+          }
+        }
+        frontier = [...unique.values()].sort((a, b) => a.score - b.score);
+        for (const entry of frontier.slice(0, 4)) {
+          const key = positionKey(entry.move.after);
+          if (!matches.has(key)) matches.set(key, entry);
+        }
+      }
+      const [best, runnerUp] = [...matches.values()].sort((a, b) => a.score - b.score);
+      if (confident(best, runnerUp)) return accept(best.line);
     }
     return null;
   }

@@ -154,7 +154,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       const masks = readSquares(image, rect, current.flipped, mask);
       if (masks && !current.tracker) current.tracker = tracker(current.Chess, masks);
       if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk dört yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
-      let position = current.tracker.update(masks);
+      let position = current.tracker.update(masks, current.unread >= 1 && !mask);
       if (!position && (current.unread = (current.unread || 0) + 1) < 2) return;
       if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
         const recovered = tracker(current.Chess, masks);
@@ -171,7 +171,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         current.engine.set(fen);
         if (fen) status = 'Hamle hesaplanıyor…';
       }
-      if (!position) status = 'Tahta okunamadı. Tahtanın görünür kaldığını kontrol et.';
+      if (!position) status = 'Takip konumu aranıyor…';
       else if (!fen) status = 'Rakibin hamlesi bekleniyor.';
       else if (!status.startsWith('Hamle:')) status = 'Hamle hesaplanıyor…';
     } catch (error) {
