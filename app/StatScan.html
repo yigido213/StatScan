@@ -8990,7 +8990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.8.9';
+  const KOVAN_VER = 'beta 0.9.0';
   (function chessOverlayPanel() {
     const root = $('#app-chess');
     const host = window.statscanHost;
@@ -9025,7 +9025,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         stop.disabled = !state.active;
         if (state.options) {
           auto.checked = state.options.auto;
-          auto.disabled = !state.allowed || (state.active && !auto.checked);
+          auto.disabled = !state.allowed;
           predict.value = String(state.options.predict);
           predict.disabled = !state.allowed;
           preview.hidden = !state.options.predict;

@@ -89,7 +89,7 @@ function createChessMouse(center) {
   child.stdin.on('error', close);
   lines.on('line', (line) => pending?.(line === 'OK'));
   const ready = send(`bind ${center.x} ${center.y}`);
-  return { close, play: async (from, to) => await ready && send(`play ${from.x} ${from.y} ${to.x} ${to.y}`) };
+  return { close, ready, play: async (from, to) => await ready && send(`play ${from.x} ${from.y} ${to.x} ${to.y}`) };
 }
 
 module.exports = { createChessMouse };

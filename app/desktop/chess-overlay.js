@@ -162,7 +162,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     status = message;
     if (!old) return;
     clearInterval(old.timer);
-    if (old.shortcut) globalShortcut.unregister(key);
+    if (old.shortcut || old.awaitingAutoTarget) globalShortcut.unregister(key);
     if (old.stopShortcut) globalShortcut.unregister('F9');
     old.engine?.close();
     old.predictor?.close();
@@ -193,13 +193,22 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function setOptions(value) {
     const next = { predict: [1, 3].includes(value?.predict) ? value.predict : 0, auto: value?.auto === true };
     if (!canUse()) return false;
-    // Automatic clicks are enabled before a board is selected so the target can be locked.
-    if (session && next.auto && !options.auto) next.auto = false;
+    const enabling = next.auto && !options.auto;
     const changed = options.predict !== next.predict;
     options = next;
     if (session && !next.auto) {
+      if (session.awaitingAutoTarget) globalShortcut.unregister(key);
+      session.awaitingAutoTarget = false;
       session.mouse?.close();
       session.mouse = null;
+    }
+    if (session?.overlay && enabling) {
+      const current = session;
+      current.awaitingAutoTarget = current.stopShortcut && globalShortcut.register(key, () => bindAutoTarget(current));
+      if (!current.awaitingAutoTarget) {
+        options.auto = false;
+        status = 'Otomatik oynama açılamadı. F8 ve F9 kısayolları kullanılabilir olmalı.';
+      }
     }
     if (session && changed) {
       session.predictor?.close();
@@ -210,6 +219,31 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       else if (suggestion) predictAfterSuggestion(session, suggestion.move, suggestion.fen);
     }
     return true;
+  }
+  function bindAutoTarget(current) {
+    if (session !== current || !current.awaitingAutoTarget || !options.auto) return;
+    const point = screen.getCursorScreenPoint();
+    const rect = current.overlay.getBounds();
+    if (point.x < rect.x || point.y < rect.y || point.x >= rect.x + rect.width || point.y >= rect.y + rect.height) return;
+    globalShortcut.unregister(key);
+    current.awaitingAutoTarget = false;
+    const visible = current.overlay.isVisible();
+    current.overlay.hide();
+    try {
+      const mouse = mouseFactory(screen.dipToScreenPoint(point));
+      current.mouse = mouse;
+      void mouse.ready.then((bound) => {
+        if (session !== current || current.mouse !== mouse) return;
+        if (!bound) {
+          setOptions({ ...options, auto: false });
+          status = 'Otomatik oynama açılamadı. Tahta penceresini öne al.';
+        }
+        if (visible && current.suggestion?.fen === current.fen && current.clickedFen !== current.fen) current.overlay.showInactive();
+      });
+    } catch {
+      setOptions({ ...options, auto: false });
+      status = 'Otomatik oynama başlatılamadı.';
+    }
   }
   function predictAfterSuggestion(current, move, fen) {
     if (!options.predict) return;
@@ -405,7 +439,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       return false;
     }
   }
-  return { start, stop, setOptions, state: () => ({ allowed: canUse(), active: Boolean(session), status, options,
+  return { start, stop, setOptions, state: () => ({ allowed: canUse(), active: Boolean(session), options,
+    status: session?.awaitingAutoTarget ? 'Tahta penceresini öne al, fareyi tahtanın üzerine getir ve F8’e bas.' : status,
     predictions: session?.predictions || [], predictionAfter: session?.predictionAfter || '',
     predictionError: session?.predictionError || false }) };
 }
