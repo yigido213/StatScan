@@ -8981,7 +8981,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.7.4';
+  const KOVAN_VER = 'beta 0.7.5';
   (function chessOverlayPanel() {
     const root = $('#app-chess');
     const host = window.statscanHost;
@@ -11003,7 +11003,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       }
       ov.querySelector('.bk-id').textContent = s.id; const n = ov.querySelector('.bk-notice'); n.textContent = s.notice || ''; n.hidden = !s.notice;
     }
-    async function refresh(force) { if (!H) return null; try { const s = force ? await H.accessRefresh() : await H.accessStatus(); if (s && !s.error) { A.status = s; A.owner = !!s.owner; A.unlocked = !!s.unlocked; drawBlocked(s); for (const f of A.subs) { try { f(s); } catch (e) { try { console.error('KovanAccess abone hatası', e); } catch (e2) { /* konsol yok */ } } } } return s; } catch (e) { return null; } }
+    async function refresh(force) { if (!H) return null; try { const s = force ? await H.accessRefresh() : await H.accessStatus(); if (typeof s?.owner === 'boolean' && typeof s.blocked === 'boolean') { A.status = s; A.owner = s.owner; A.unlocked = !!s.unlocked; drawBlocked(s); for (const f of A.subs) { try { f(s); } catch (e) { try { console.error('KovanAccess abone hatası', e); } catch (e2) { /* konsol yok */ } } } } return s; } catch (e) { return null; } }
     A.refresh = refresh; A.onChange = (fn) => { A.subs.push(fn); if (A.status) fn(A.status); };
     refresh(); setTimeout(refresh, 3500); setInterval(refresh, 60000);
     /* --- Ayarlar > Hakkinda: kurulum kimligi + gizli sahip girisi (surum satirina 7 kez tikla) --- */
@@ -13478,7 +13478,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let ownerOn = false; const ownerIds = MODULES.filter((m) => m.owner).map((m) => m.id);
     function parse() { const h = location.hash; if (h === '#bilgi') return 'statscan'; const m = /^#\/([a-z0-9-]+)/.exec(h); if (m) return ids.includes(m[1]) && (ownerOn || !ownerIds.includes(m[1])) ? m[1] : 'home'; return null; }
     KovanAccess.onChange((s) => { const on = !!s.owner; if (on === ownerOn) return; ownerOn = on; for (const m of MODULES) if (m.owner) for (const n of m.nodes || []) n.hidden = !on || m.id === 'chess'; ownerBox.hidden = !on; if (!on && ownerIds.includes(current)) render('home'); else if (on) window.dispatchEvent(new Event('hashchange'));
-      if (on && host?.chessState) host.chessState().then((state) => { if (ownerOn && state.allowed) for (const node of MODULES.find((m) => m.id === 'chess').nodes) node.hidden = false; }).catch(() => {});
+      if (on && window.statscanHost?.chessState) window.statscanHost.chessState().then((state) => { if (ownerOn && state.allowed) for (const node of MODULES.find((m) => m.id === 'chess').nodes) node.hidden = false; }).catch(() => {});
     });
     function render(id) {
       if (id === current) return; current = id;
