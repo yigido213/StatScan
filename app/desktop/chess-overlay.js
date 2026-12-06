@@ -180,7 +180,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   const key = 'F8';
   let session;
   let status = 'Kapalı';
-  let options = { predict: 0, auto: false, strength: 100 };
+  let options = { predict: 0, auto: false, strength: 100, moveDelaySeconds: 0 };
   function analyzeMove(current) {
     const skill = Math.floor(options.strength * MAX_ENGINE_SKILL / 100);
     current.engine.set(current.fen, 1, 2000, skill);
@@ -265,7 +265,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const next = {
       predict: [1, 3].includes(value?.predict) ? value.predict : 0,
       auto: value?.auto === true,
-      strength: Number.isInteger(value?.strength) ? Math.max(0, Math.min(100, value.strength)) : options.strength
+      strength: Number.isInteger(value?.strength) ? Math.max(0, Math.min(100, value.strength)) : options.strength,
+      moveDelaySeconds: Number.isInteger(value?.moveDelaySeconds)
+        ? Math.max(0, Math.min(10, value.moveDelaySeconds)) : options.moveDelaySeconds
     };
     if (!canUse()) return false;
     const enabling = next.auto && !options.auto;
@@ -323,6 +325,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         if (!bound) {
           setOptions({ ...options, auto: false });
           status = 'Otomatik oynama açılamadı. Tahta penceresini öne al.';
+        } else {
+          current.autoReadyAt = performance.now();
         }
         if (visible && current.suggestion?.fen === current.fen && current.clickedFen !== current.fen) current.overlay.showInactive();
         if (current.replyMask && current.predictions.length) current.replyWindow?.showInactive();
@@ -341,9 +345,12 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     suggestReply(current, game.fen(), played.san);
   }
   function playSuggestion(current, fen) {
-    const move = current.suggestion?.move;
-    if (!current.mouse || !options.auto || !move || current.suggestion.fen !== fen || current.clickedFen === fen) return;
+    const suggestion = current.suggestion;
+    if (!current.mouse || current.clicking || !options.auto || suggestion?.fen !== fen || current.clickedFen === fen) return;
+    const { move, shownAt } = suggestion;
     if (move.length === 5) return; // The overlay labels the promotion; native menus vary by site.
+    const waitFrom = Math.max(shownAt, current.autoReadyAt ?? shownAt);
+    if (performance.now() - waitFrom < options.moveDelaySeconds * 1000) return;
     current.clickedFen = fen;
     const bounds = current.overlay.getBounds();
     const points = arrowPoints(move, current.flipped);
@@ -377,8 +384,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (session !== current || fen !== current.fen || strength !== options.strength) return;
       current.mask = update.mask;
       current.promotion = update.promotion ? move : null;
-      current.suggestion = { move, fen };
       window.showInactive();
+      current.suggestion = { move, fen, shownAt: performance.now() };
       status = update.status;
       predictAfterSuggestion(current, move, fen);
     }).catch(() => { if (session === current) stop('Hamle oku çizilemedi.'); });

@@ -8991,7 +8991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.9.5';
+  const KOVAN_VER = 'beta 0.9.6';
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -9132,6 +9132,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('option', { value: '0' }, 'Kapalı'), h('option', { value: '1' }, 'Tek tahmin'),
       h('option', { value: '3' }, 'Çoklu tahmin · 3 hamle'));
     const auto = h('input', { id: 'chess-auto', type: 'checkbox' });
+    const moveDelay = h('select', { id: 'chess-move-delay' },
+      h('option', { value: '0' }, 'Beklemeden'),
+      Array.from({ length: 10 }, (_, index) => h('option', { value: index + 1 }, (index + 1) + ' saniye')));
     const strength = h('input', { id: 'chess-strength', type: 'range', min: '0', max: '100', value: '100',
       style: 'accent-color:var(--accent);width:min(180px,42vw);' });
     const strengthValue = h('output', { for: 'chess-strength' }, '%100');
@@ -9143,7 +9146,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('div', { class: 'cv-actions' }, h('label', { for: 'chess-side' }, 'Taşların'), side, start, stop), status,
       h('section', { class: 'cv-res' }, h('b', {}, 'Ayarlar'),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-predict' }, 'Rakip tahmini'), predict,
-          h('label', {}, auto, ' Otomatik oyna')),
+          h('label', {}, auto, ' Otomatik oyna'), h('label', { for: 'chess-move-delay' }, 'Hamle öncesi bekleme'), moveDelay),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-strength' }, 'Hamle gücü'), strength, strengthValue),
         h('p', { class: 'cv-file' }, 'Bot maçlarında tahtayı önde tut. F9 takibi durdurur. Terfi taşını menüden sen seçersin.')),
       preview);
@@ -9159,7 +9162,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         stop.disabled = !state.active;
         if (state.options) {
           auto.checked = state.options.auto;
-          auto.disabled = !state.allowed;
+          auto.disabled = moveDelay.disabled = !state.allowed;
+          moveDelay.value = String(state.options.moveDelaySeconds ?? 0);
           predict.value = String(state.options.predict);
           predict.disabled = strength.disabled = !state.allowed;
           if (document.activeElement !== strength) {
@@ -9181,12 +9185,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     stop.onclick = async () => { await host.chessStop().catch(() => {}); await refresh(); };
     async function saveOptions() {
       await host?.chessOptions?.({
-        predict: Number(predict.value), auto: auto.checked, strength: strength.valueAsNumber
+        predict: Number(predict.value), auto: auto.checked, strength: strength.valueAsNumber,
+        moveDelaySeconds: Number(moveDelay.value)
       }).catch(() => {});
       await refresh();
     }
     strength.oninput = () => { strengthValue.value = '%' + strength.value; };
-    strength.onchange = predict.onchange = auto.onchange = saveOptions;
+    moveDelay.onchange = strength.onchange = predict.onchange = auto.onchange = saveOptions;
     window.addEventListener('hashchange', () => setTimeout(refresh, 0));
     setInterval(refresh, 750);
   })();
