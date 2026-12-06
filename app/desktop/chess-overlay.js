@@ -119,16 +119,21 @@ function arrowPage() {
     + '<text id="promotion-text" x=".9" y=".225" fill="#fff1d5" font-family="system-ui,sans-serif" font-size=".23" font-weight="700" text-anchor="middle" dominant-baseline="central"></text></g></svg>';
 }
 
-function arrowUpdate(move, flipped) {
-  const points = arrowPoints(move, flipped);
+function arrowOutline(points, shaft = .059, head = .14) {
   const [x1, y1, x2, y2] = points;
   const length = Math.hypot(x2 - x1, y2 - y1);
   const dx = (x2 - x1) / length;
   const dy = (y2 - y1) / length;
-  const outline = [[0, -.059], [length - .28, -.059], [length - .28, -.14],
-    [length, 0], [length - .28, .14], [length - .28, .059], [0, .059]];
-  const path = 'M' + outline.map(([along, across]) =>
+  const outline = [[0, -shaft], [length - .28, -shaft], [length - .28, -head],
+    [length, 0], [length - .28, head], [length - .28, shaft], [0, shaft]];
+  return 'M' + outline.map(([along, across]) =>
     `${x1 + dx * along - dy * across} ${y1 + dy * along + dx * across}`).join(' L') + ' Z';
+}
+
+function arrowUpdate(move, flipped) {
+  const points = arrowPoints(move, flipped);
+  const [x1, y1, x2, y2] = points;
+  const path = arrowOutline(points);
   const promotion = PROMOTION_NAMES[move[4]];
   const badge = promotion ? { x: x2 < 4 ? x2 + .62 : x2 - 2.42, y: y2 - .22 } : null;
   const data = JSON.stringify({ x1, y1, path, badge, label: promotion ? promotion + ' seç' : '' });
@@ -150,18 +155,22 @@ function arrowUpdate(move, flipped) {
   return { script, mask: arrowMask(points, badge), promotion, status };
 }
 
-function predictionBounds(board, screenBounds) {
-  const width = 210;
-  const height = 44;
-  const gap = 8;
-  const right = board.x + board.width;
-  const bottom = board.y + board.height;
-  const fitsWidth = board.x + width <= screenBounds.x + screenBounds.width;
-  if (fitsWidth && board.y - height - gap >= screenBounds.y) return { x: board.x, y: board.y - height - gap, width, height };
-  if (fitsWidth && bottom + height + gap <= screenBounds.y + screenBounds.height) return { x: board.x, y: bottom + gap, width, height };
-  if (right + width + gap <= screenBounds.x + screenBounds.width) return { x: right + gap, y: board.y, width, height };
-  if (board.x - width - gap >= screenBounds.x) return { x: board.x - width - gap, y: board.y, width, height };
-  return null;
+function predictionArrows(moves, flipped) {
+  const labels = [];
+  const masks = [];
+  const paths = moves.map((move, i) => {
+    const points = arrowPoints(move, flipped);
+    const [x1, y1, x2, y2] = points;
+    const positions = [.52, .31, .72, .16, .84].map((t) => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
+    const [x, y] = positions.find(([a, b]) => labels.every(([cx, cy]) => Math.hypot(a - cx, b - cy) > .42)) || positions[0];
+    labels.push([x, y]);
+    const mask = arrowMask(points);
+    masks.push((a, b) => mask(a, b) || (a - x) ** 2 + (b - y) ** 2 < .23 ** 2);
+    return `<path d="${arrowOutline(points, .046, .12)}" fill="#62d4ff" stroke="#14374b" stroke-width=".035" stroke-linejoin="round" opacity="${[.68, .56, .46][i]}"/>`;
+  });
+  const numbers = labels.map(([x, y], i) =>
+    `<g transform="translate(${x} ${y})"><circle r=".19" fill="#173649" fill-opacity=".86" stroke="#a2e5ff" stroke-width=".022"/><text fill="#effaff" font-family="system-ui,sans-serif" font-size=".22" font-weight="700" text-anchor="middle" dominant-baseline="central">${i + 1}.</text></g>`);
+  return { markup: [...paths.reverse(), ...numbers].join(''), mask: (x, y) => masks.some((mask) => mask(x, y)) };
 }
 
 function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse,
@@ -193,26 +202,30 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.predictionFen = null;
     current.predictionAfter = '';
     current.predictionError = false;
+    current.replyMask = null;
     current.predictor?.set(null);
     current.replyWindow?.hide();
   }
-  async function showReplies(current, fen) {
-    const bounds = predictionBounds(current.overlay.getBounds(), current.display.workArea || current.display.bounds);
-    if (!bounds || !current.predictions.length) return;
+  async function showReplies(current, fen, moves) {
+    const bounds = current.overlay.getBounds();
     if (!current.replyWindow) {
       const window = current.replyWindow = new BrowserWindow({ ...bounds, frame: false, show: false,
         transparent: true, focusable: false, alwaysOnTop: true, skipTaskbar: true, resizable: false, hasShadow: false });
       window.setIgnoreMouseEvents(true);
       const page = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
-        + '<style>body{margin:0;padding:5px 9px;background:#192c37;color:#d9f4ff;border:1px solid #58889b;border-radius:9px;font:600 12px system-ui}'
-        + 'p{margin:0 0 2px}strong{font-size:13px;white-space:nowrap}</style><p>Rakip tahmini</p><strong></strong>';
+        + '<style>body{margin:0}svg{width:100vw;height:100vh;display:block}</style><svg viewBox="0 0 8 8" preserveAspectRatio="none"></svg>';
       current.replyReady = window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
     }
     await current.replyReady;
     if (session !== current || current.predictionFen !== fen || !options.predict) return;
-    const line = current.predictions.map((move, i) => (i + 1) + '. ' + move).join('   ');
-    await current.replyWindow.webContents.executeJavaScript('document.querySelector("strong").textContent = ' + JSON.stringify(line));
-    if (session === current && current.predictionFen === fen && options.predict) current.replyWindow.showInactive();
+    const { markup, mask } = predictionArrows(moves, current.flipped);
+    await current.replyWindow.webContents.executeJavaScript('document.querySelector("svg").innerHTML = ' + JSON.stringify(markup));
+    if (session !== current || current.predictionFen !== fen || !options.predict) return;
+    current.replyMask = mask;
+    if (!current.clicking) {
+      current.replyWindow.showInactive();
+      if (current.overlay.isVisible()) current.overlay.moveTop();
+    }
   }
   function suggestReply(current, fen, after = '') {
     if (!options.predict || !fen || !current.engine) return;
@@ -229,7 +242,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.predictions = lines.map((move) => {
         try { return new current.Chess(found).move(move).san; } catch { return move; }
       });
-      void showReplies(current, found).catch(() => {
+      void showReplies(current, found, lines).catch(() => {
         if (session !== current) return;
         if (current.replyWindow && !current.replyWindow.isDestroyed()) current.replyWindow.destroy();
         current.replyWindow = null;
@@ -252,6 +265,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       session.awaitingAutoTarget = false;
       session.mouse?.close();
       session.mouse = null;
+      session.clicking = false;
     }
     if (session?.overlay && enabling) {
       const current = session;
@@ -280,18 +294,24 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.awaitingAutoTarget = false;
     const visible = current.overlay.isVisible();
     current.overlay.hide();
+    current.clicking = true;
+    current.replyWindow?.hide();
     try {
       const mouse = mouseFactory(screen.dipToScreenPoint(point));
       current.mouse = mouse;
       void mouse.ready.then((bound) => {
         if (session !== current || current.mouse !== mouse) return;
+        current.clicking = false;
         if (!bound) {
           setOptions({ ...options, auto: false });
           status = 'Otomatik oynama açılamadı. Tahta penceresini öne al.';
         }
         if (visible && current.suggestion?.fen === current.fen && current.clickedFen !== current.fen) current.overlay.showInactive();
+        if (current.replyMask && current.predictions.length) current.replyWindow?.showInactive();
+        if (current.overlay.isVisible()) current.overlay.moveTop();
       });
     } catch {
+      current.clicking = false;
       setOptions({ ...options, auto: false });
       status = 'Otomatik oynama başlatılamadı.';
     }
@@ -313,11 +333,16 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       x: bounds.x + Math.floor(x * bounds.width / 8), y: bounds.y + Math.floor(y * bounds.height / 8)
     });
     current.overlay.hide();
+    current.clicking = true;
+    current.replyWindow?.hide();
     current.mouse.play(square(points[0], points[1]), square(points[2], points[3])).then((played) => {
+      current.clicking = false;
+      if (session === current && current.replyMask && current.predictions.length) current.replyWindow?.showInactive();
       if (session !== current || !options.auto || fen !== current.fen) return;
       if (played) status = 'Hamle oynandı · ' + move.slice(0, 2) + ' → ' + move.slice(2);
       else {
         current.overlay.showInactive();
+        current.overlay.moveTop();
         setOptions({ ...options, auto: false });
         status = 'Otomatik oynama durdu. Seçilen tahta penceresi önde olmalı.';
       }
@@ -345,7 +370,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.reading = true;
     try {
       const { bounds, scaleFactor, id } = current.display;
-      const mask = current.overlay.isVisible() ? current.mask : undefined;
+      const mainMask = current.overlay.isVisible() ? current.mask : undefined;
+      const replyMask = current.replyWindow?.isVisible() ? current.replyMask : undefined;
+      const mask = mainMask || replyMask ? (x, y) => mainMask?.(x, y) || replyMask?.(x, y) : undefined;
       const scale = Math.min(scaleFactor, 420 / Math.min(current.region.width, current.region.height));
       const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: {
         width: Math.round(bounds.width * scale), height: Math.round(bounds.height * scale)
@@ -388,13 +415,14 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (!current.tracker || !masks) { status = 'Konum doğrulanıyor… Tahtanın tamamı ve son hamle vurgusu görünür kalmalı.'; return; }
       const observedTurn = current.tracker.visibleTurn(masks);
       const opponentTurn = observedTurn && observedTurn !== current.side;
-      let position = current.tracker.update(masks, current.unread >= 1 && !mask, observedTurn);
+      let position = current.tracker.update(masks, current.unread >= 1 && !mainMask && !replyMask, observedTurn);
       if (!position) {
         current.unread = (current.unread || 0) + 1;
         current.unreadSince ??= Date.now();
         const menuVisible = current.promotion && promotionMenuVisible(masks, current.promotion.slice(2, 4));
         const completed = current.promotion && !menuVisible && current.tracker.promotionComplete(masks, current.promotion);
         const hold = menuVisible ? PROMOTION_HOLD_MS : ARROW_HOLD_MS;
+        if (replyMask && current.unread >= 2) clearReplies(current);
         if (!completed && !opponentTurn && Date.now() - current.unreadSince < hold) return;
       }
       if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
@@ -411,8 +439,13 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (position?.fen !== current.position?.fen) {
         current.position = position;
         current.suggestion = null;
-        if (position && position.turn !== current.side) suggestReply(current, position.fen);
-        else clearReplies(current);
+        if (!position || position.turn === current.side) clearReplies(current);
+      }
+      if (position) {
+        if (position.turn !== current.side) suggestReply(current, position.fen);
+        else if (!current.predictionFen && current.suggestion) {
+          predictAfterSuggestion(current, current.suggestion.move, current.suggestion.fen);
+        }
       }
       const fen = !opponentTurn && position?.turn === current.side ? position.fen : null;
       if (fen !== current.fen) {
@@ -500,4 +533,4 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     predictionError: session?.predictionError || false }) };
 }
 
-module.exports = { createChessOverlay, arrowPage, arrowUpdate, createEngine };
+module.exports = { createChessOverlay, arrowPage, arrowUpdate, predictionArrows, createEngine };
