@@ -5,7 +5,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
-const { readSquares, tracker } = require('./chess-tracker.js');
+const { alignBoard, readSquares, tracker } = require('./chess-tracker.js');
 
 const ENGINE = 'stockfish-19-lite-single';
 const assets = [
@@ -149,10 +149,19 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       const { width, height } = image.getSize();
       const px = width / bounds.width;
       const py = height / bounds.height;
-      const rect = { x: (current.region.x - bounds.x) * px, y: (current.region.y - bounds.y) * py,
+      const selection = { x: (current.region.x - bounds.x) * px, y: (current.region.y - bounds.y) * py,
         width: current.region.width * px, height: current.region.height * py };
+      const rect = current.rect || alignBoard(image, selection);
       const masks = readSquares(image, rect, current.flipped, mask);
-      if (masks && !current.tracker) current.tracker = tracker(current.Chess, masks);
+      if (masks && !current.tracker) {
+        current.tracker = tracker(current.Chess, masks);
+      }
+      if (current.tracker && !current.rect) {
+        current.rect = rect;
+        const { x, y, width: boardWidth, height: boardHeight } = rect;
+        current.overlay.setBounds({ x: bounds.x + Math.round(x / px), y: bounds.y + Math.round(y / py),
+          width: Math.round(boardWidth / px), height: Math.round(boardHeight / py) });
+      }
       if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk dört yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
       let position = current.tracker.update(masks, current.unread >= 1 && !mask);
       if (!position && (current.unread = (current.unread || 0) + 1) < 2) return;

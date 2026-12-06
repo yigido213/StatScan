@@ -10,6 +10,58 @@ function fenBoard(fen) {
 const squareIndex = (square) => (8 - Number(square[1])) * 8 + square.charCodeAt(0) - 97;
 const positionKey = (fen) => fen.split(' ').slice(0, 4).join(' ');
 
+function alignBoard(image, rect) {
+  const { width, height } = image.getSize();
+  const bitmap = image.toBitmap();
+  function fit(start, length, crossStart, crossLength, limit, vertical) {
+    const pitch = length / 8;
+    const range = Math.min(22, Math.round(pitch * .50));
+    const line = new Map();
+    function edge(at) {
+      at = Math.round(at);
+      if (line.has(at)) return line.get(at);
+      if (at < 2 || at + 1 >= limit) return 0;
+      let total = 0;
+      for (let i = 0; i < 8; i++) {
+        for (const fraction of [.16, .85]) {
+          const cross = Math.floor(crossStart + (i + fraction) * crossLength / 8);
+          if (cross < 0 || cross >= (vertical ? height : width)) continue;
+          const before = (vertical ? cross * width + at - 2 : (at - 2) * width + cross) * 4;
+          const after = before + (vertical ? 3 : 3 * width) * 4;
+          const contrast = Math.max(Math.abs(bitmap[before] - bitmap[after]),
+            Math.abs(bitmap[before + 1] - bitmap[after + 1]), Math.abs(bitmap[before + 2] - bitmap[after + 2]));
+          total += Math.min(contrast, 110);
+        }
+      }
+      line.set(at, total / 16);
+      return total / 16;
+    }
+    let best = { start, length, strength: 0, rank: 0 };
+    for (let a = -range; a <= range; a++) {
+      for (let b = -range; b <= range; b++) {
+        const left = start + a;
+        const span = length + b - a;
+        if (left < 0 || left + span > limit || span < length * .89 || span > length * 1.11) continue;
+        let strength = 0;
+        let supported = 0;
+        for (let k = 1; k < 8; k++) {
+          const value = edge(left + k * span / 8);
+          strength += value;
+          supported += value >= 28;
+        }
+        if (supported < 5) continue;
+        const rank = strength - .35 * (Math.abs(a) + Math.abs(b));
+        if (rank > best.rank) best = { start: left, length: span, strength, rank };
+      }
+    }
+    return best;
+  }
+  const x = fit(rect.x, rect.width, rect.y, rect.height, width, true);
+  const y = fit(rect.y, rect.height, x.start, x.length, height, false);
+  if (Math.min(x.strength, y.strength) < 225 || Math.abs(x.length / y.length - 1) > .07) return rect;
+  return { x: x.start, y: y.start, width: x.length, height: y.length };
+}
+
 function readSquares(image, rect, flipped, obscured = () => false) {
   const { width, height } = image.getSize();
   const bitmap = image.toBitmap();
@@ -175,4 +227,4 @@ function tracker(Chess, masks) {
   return { update, ply: () => game.history().length, position: () => ({ fen: game.fen(), turn: game.turn() }) };
 }
 
-module.exports = { readSquares, tracker };
+module.exports = { alignBoard, readSquares, tracker };
