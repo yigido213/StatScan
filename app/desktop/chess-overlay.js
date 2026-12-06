@@ -103,12 +103,7 @@ function arrowMask(points, badge) {
 
 function arrowPage() {
   return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>body{margin:0}svg{width:100vw;height:100vh;display:block}</style>'
-    + '<svg viewBox="0 0 8 8" preserveAspectRatio="none"><defs>'
-    + '<linearGradient id="copper" x2="0" y2="1"><stop stop-color="#ffdfac"/><stop offset="1" stop-color="#e78a44"/></linearGradient>'
-    + '<marker id="tip" markerUnits="userSpaceOnUse" viewBox="0 0 .32 .34" markerWidth=".32" markerHeight=".34" refX=".29" refY=".17" orient="auto">'
-    + '<path d="M.035 .04 L.285 .17 L.035 .30Z" fill="url(#copper)" stroke="#432511" stroke-width=".045" stroke-linejoin="round"/></marker></defs>'
-    + '<g fill="none" stroke-linecap="round"><path class="arrow" stroke="#432511" stroke-width=".184"/>'
-    + '<path class="arrow" stroke="#ffbc7c" stroke-width=".118" marker-end="url(#tip)"/></g>'
+    + '<svg viewBox="0 0 8 8" preserveAspectRatio="none"><path id="arrow" fill="#ffbc7c" stroke="#432511" stroke-width=".06" stroke-linejoin="round"/>'
     + '<circle id="origin" r=".103" fill="#fff1d5" stroke="#432511" stroke-width=".04" visibility="hidden"/>'
     + '<g id="promotion" visibility="hidden"><rect width="1.8" height=".44" rx=".12" fill="#25170f" stroke="#ffbc7c" stroke-width=".025"/>'
     + '<text id="promotion-text" x=".9" y=".225" fill="#fff1d5" font-family="system-ui,sans-serif" font-size=".23" font-weight="700" text-anchor="middle" dominant-baseline="central"></text></g></svg>';
@@ -117,12 +112,19 @@ function arrowPage() {
 function arrowUpdate(move, flipped) {
   const points = arrowPoints(move, flipped);
   const [x1, y1, x2, y2] = points;
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const dx = (x2 - x1) / length;
+  const dy = (y2 - y1) / length;
+  const outline = [[0, -.059], [length - .28, -.059], [length - .28, -.14],
+    [length, 0], [length - .28, .14], [length - .28, .059], [0, .059]];
+  const path = 'M' + outline.map(([along, across]) =>
+    `${x1 + dx * along - dy * across} ${y1 + dy * along + dx * across}`).join(' L') + ' Z';
   const promotion = PROMOTION_NAMES[move[4]];
   const badge = promotion ? { x: x2 < 4 ? x2 + .62 : x2 - 2.42, y: y2 - .22 } : null;
-  const data = JSON.stringify({ x1, y1, path: `M${x1} ${y1} L${x2} ${y2}`, badge, label: promotion ? promotion + ' seç' : '' });
+  const data = JSON.stringify({ x1, y1, path, badge, label: promotion ? promotion + ' seç' : '' });
   const script = `(() => {
     const data = ${data};
-    document.querySelectorAll('.arrow').forEach(path => path.setAttribute('d', data.path));
+    document.getElementById('arrow').setAttribute('d', data.path);
     const origin = document.getElementById('origin');
     origin.setAttribute('cx', data.x1);
     origin.setAttribute('cy', data.y1);
