@@ -47,6 +47,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Satranç Analizi piyon terfisi — Codex: motorun seçtiği taş okun yanında ve durum satırında gösterilir. Dört seçenek iki tahta yönünde test edildi (Kovan beta 0.8.3).
 - Satranç Analizi ok ucu — Codex: gövde ve uç tek şekil olarak çizilir. Farklı yönlerde ve iki tahta görünümünde doğrulandı (Kovan beta 0.8.4).
 - Satranç Analizi terfi sonrası eski ok — Codex: menü görünürse terfi yazısını tutar, tamamlanan terfide eski oku kaldırır. Açık menü ve tamamlanmış terfi ekran görüntüleriyle doğrulandı (Kovan beta 0.8.5).
+- Satranç Analizi siyahla başlangıç — Codex: aynı taş dizilimine ulaşan açılışlarda son hamle vurgusuyla sırayı doğrular. Siyah yönünde 1.d4 görüntüsü ve Windows oku doğrulandı (Kovan beta 0.8.6).
 - Windows / Açık Dosyayı Kim Tutuyor? — Codex: bitti (Kovan beta 0.7.0). Gerçek Windows dosya kilidi, PID ve dosya bırakıldıktan sonra yeniden kontrol doğrulandı.
 - Ana menü kategorileri tekrar alt alta dizildi — Codex: bitti (Kovan beta 0.6.9). Geniş menü ve kompakt sabitleme alanı korunarak kategori hizası doğrulandı.
 - Ana menü genişliği ve kart yerleşimi — Codex: bitti (Kovan beta 0.6.8). Tam genişlik, kompakt sabitleme alanı ve geniş ekranda üç kategori sırası doğrulandı.

@@ -173,22 +173,30 @@ function tracker(Chess, masks) {
     // Recover a short opening only when the image matches a legal position.
     const costs = compare(masks);
     const matches = new Map();
+    const highlightedMatches = new Map();
+    const highlighted = lastMoveSquares(masks);
     function search(fen, moves, remaining) {
       const board = fenBoard(fen);
       const difference = mismatch(board);
       if (difference > remaining * 2) return;
       if (difference === 0 && board.every((piece, i) => costs[i].get(piece) < .19)) {
-        matches.set(positionKey(fen), moves);
+        const key = positionKey(fen);
+        if (!matches.has(key) || moves.length < matches.get(key).length) matches.set(key, moves);
+        const last = moves.at(-1);
+        if (last && highlighted.includes(squareIndex(last.from)) && highlighted.includes(squareIndex(last.to))) {
+          if (!highlightedMatches.has(key) || moves.length < highlightedMatches.get(key).length) highlightedMatches.set(key, moves);
+        }
       }
-      if (!remaining || matches.size > 1) return;
+      if (!remaining || highlightedMatches.size > 1 || (!highlighted.length && matches.size > 1)) return;
       for (const move of new Chess(fen).moves({ verbose: true })) {
         search(move.after, [...moves, move], remaining - 1);
-        if (matches.size > 1) break;
+        if (highlightedMatches.size > 1 || (!highlighted.length && matches.size > 1)) break;
       }
     }
     search(game.fen(), [], 4);
-    if (matches.size !== 1) return null;
-    for (const move of matches.values().next().value) game.move(move);
+    const resolved = highlightedMatches.size ? highlightedMatches : matches;
+    if (resolved.size !== 1) return null;
+    for (const move of resolved.values().next().value) game.move(move);
   }
   let lastRejected;
   let recoveryFen;
