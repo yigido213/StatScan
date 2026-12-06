@@ -36,22 +36,49 @@ function pieceList(game) {
 
 function tracker(Chess, masks) {
   const game = new Chess();
+  const density = masks.map((mask) => mask.reduce((count, bit) => count + bit, 0) / mask.length);
+  if (density.some((value) => value > .85)) return null;
+  const occupied = density.map((value, i) => value >= (INITIAL[i] === '.' ? .10 : .065));
   const templates = new Map([['.', [new Uint8Array(N * N)]]]);
   for (let i = 0; i < 64; i++) {
     const piece = INITIAL[i];
-    const density = masks[i].reduce((count, bit) => count + bit, 0) / masks[i].length;
-    if (piece === '.' ? density > .09 : density < .065 || density > .85) return null;
-    if (piece !== '.') {
+    if (piece !== '.' && occupied[i]) {
       if (!templates.has(piece)) templates.set(piece, []);
       templates.get(piece).push(masks[i]);
     }
   }
-  function update(nextMasks) {
-    const costs = nextMasks.map((mask) => new Map([...templates].map(([piece, examples]) => [piece, Math.min(...examples.map((example) => {
+  if (templates.size !== 13) return null;
+  function compare(nextMasks) {
+    return nextMasks.map((mask) => new Map([...templates].map(([piece, examples]) => [piece, Math.min(...examples.map((example) => {
       let diff = 0;
       for (let j = 0; j < mask.length; j++) diff += mask[j] !== example[j];
       return diff / mask.length;
     }))])));
+  }
+  const mismatch = (board) => board.reduce((count, piece, i) => count + ((piece !== '.') !== occupied[i]), 0);
+  if (mismatch(INITIAL.split(''))) {
+    // Recover a short opening only when the image matches a legal position.
+    const costs = compare(masks);
+    const matches = new Map();
+    function search(position, moves, remaining) {
+      const board = pieceList(position);
+      const difference = mismatch(board);
+      if (difference > remaining * 2) return;
+      if (difference === 0 && board.every((piece, i) => costs[i].get(piece) < .19)) {
+        matches.set(position.fen().split(' ').slice(0, 4).join(' '), moves);
+      }
+      if (!remaining || matches.size > 1) return;
+      for (const move of position.moves({ verbose: true })) {
+        search(new Chess(move.after), [...moves, move], remaining - 1);
+        if (matches.size > 1) break;
+      }
+    }
+    search(game, [], 3);
+    if (matches.size !== 1) return null;
+    for (const move of matches.values().next().value) game.move(move);
+  }
+  function update(nextMasks) {
+    const costs = compare(nextMasks);
     const score = (board) => board.reduce((sum, piece, i) => sum + costs[i].get(piece), 0);
     const current = pieceList(game);
     const currentScore = score(current);

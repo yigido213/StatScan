@@ -135,7 +135,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         width: current.region.width * px, height: current.region.height * py };
       const masks = readSquares(image, rect, current.flipped);
       if (masks && !current.tracker) current.tracker = tracker(current.Chess, masks);
-      if (!current.tracker || !masks) { status = 'Taşları başlangıç dizilimine getir.'; return; }
+      if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk üç yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
       const position = current.tracker.update(masks);
       const fen = position?.turn === current.side ? position.fen : null;
       if (fen !== current.fen) {

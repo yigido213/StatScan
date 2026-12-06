@@ -8981,7 +8981,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.7.5';
+  const KOVAN_VER = 'beta 0.7.6';
   (function chessOverlayPanel() {
     const root = $('#app-chess');
     const host = window.statscanHost;
@@ -8990,7 +8990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const stop = h('button', { class: 'cv-btn', type: 'button', 'data-tone': 'danger', disabled: true }, 'Durdur');
     const status = h('p', { class: 'cv-live', role: 'status' });
     root.append(h('h2', {}, 'Satranç Analizi'),
-      h('p', { class: 'cv-file' }, 'Taşlar başlangıç dizilimindeyken başlat. F8 ile önce tahtanın sol üst, sonra sağ alt köşesini işaretle. Tahta görünür kalmalı.'),
+      h('p', { class: 'cv-file' }, 'Maçın başında başlat. F8 ile önce tahtanın sol üst, sonra sağ alt köşesini işaretle. Tahta görünür kalmalı.'),
       h('div', { class: 'cv-actions' }, h('label', { for: 'chess-side' }, 'Taşların'), side, start, stop), status);
     let checking = false;
     async function refresh() {
