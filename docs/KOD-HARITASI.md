@@ -208,7 +208,7 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 ## Satranç Analizi
 
 - Windows aracı, yerleşik sahip kurulum kimliğine açıktır. `desktop/chess-overlay.js` F8 ile tahtanın iki köşesini alır, seçim dikdörtgenini tahta çizgilerine hizalar ve seçilen ekrana saniyede bir bakar ve oyunun üstüne tıklamaları geçiren bir hamle oku çizer. Analiz yereldir ve ekran kareleri kaydedilmez.
-- `desktop/chess-tracker.js` başlangıç taşlarından görünüm şablonlarını oluşturur ve yasal hamleleri izler. Açılış başlamışsa ilk dört yarım hamle içindeki tekil yasal konumu görüntüden kurtarabilir. Takip sırasında birden fazla kare kaybolursa son bilinen konumdan en çok dört yarım hamle ilerideki yasal konumlar taranır. Tahta ve taş teması, boyut ve konum oturum boyunca sabit kalmalı. Stockfish ve chess.js bir kez indirilir, SHA-256 ile doğrulanır. Stockfish kaynak kodu: https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.1
+- `desktop/chess-tracker.js` başlangıç taşlarından görünüm şablonlarını oluşturur ve yasal hamleleri izler. Açılış başlamışsa ilk dört yarım hamle içindeki tekil yasal konumu görüntüden kurtarabilir. Takip sırasında birden fazla kare kaybolursa son bilinen konumdan en çok dört yarım hamle ilerideki yasal konumlar taranır. Hamle zinciriyle eşleşme bulunamazsa renk ve şekil ile taşları, son hamle vurgusuyla sırayı okur. Arka arkaya iki karede aynı konum görülürse yeni konumdan devam eder. Doğrudan konum kurtarmada rok hakkı varsayılmaz. Tahta ve taş teması, boyut ve konum oturum boyunca sabit kalmalı. Stockfish ve chess.js bir kez indirilir, SHA-256 ile doğrulanır. Stockfish kaynak kodu: https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.1
 
 ## Windows / Açık Dosyayı Kim Tutuyor?
 

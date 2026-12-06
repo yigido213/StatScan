@@ -204,7 +204,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         current.engine.set(fen);
         if (fen) status = 'Hamle hesaplanıyor…';
       }
-      if (!position) status = 'Takip konumu aranıyor…';
+      if (!position) status = Date.now() - current.unreadSince < 8000
+        ? 'Tahta yeniden okunuyor…'
+        : 'Konum doğrulanamadı. Taşların ve son hamle vurgusunun görünür kalmasını sağla.';
       else if (!fen) status = 'Rakibin hamlesi bekleniyor.';
       else if (!status.startsWith('Hamle:')) status = 'Hamle hesaplanıyor…';
     } catch (error) {

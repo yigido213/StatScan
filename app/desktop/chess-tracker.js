@@ -84,12 +84,23 @@ function readSquares(image, rect, flipped, obscured = () => false) {
     while (probes.length < 3) probes.push(probes[0]);
     const bg = probes[0].map((_channel, c) => probes.map((p) => p[c]).sort((a, b) => a - b)[1]);
     const mask = new Uint8Array(N * N);
+    mask.background = bg;
+    const shades = new Uint16Array(16);
+    let foreground = 0;
     for (let j = 0; j < mask.length; j++) {
       const a = .13 + .74 * (j % N + .5) / N;
       const b = .10 + .80 * (Math.floor(j / N) + .5) / N;
       if (covered(a, b)) { mask[j] = 2; continue; }
       const c = (Math.floor(y + b * cellY) * width + Math.floor(x + a * cellX)) * 4;
       mask[j] = Math.max(Math.abs(bitmap[c] - bg[0]), Math.abs(bitmap[c + 1] - bg[1]), Math.abs(bitmap[c + 2] - bg[2])) > 30 ? 1 : 0;
+      if (mask[j]) {
+        shades[(bitmap[c] + 2 * bitmap[c + 1] + bitmap[c + 2]) >> 6]++;
+        foreground++;
+      }
+    }
+    if (foreground > 60) {
+      let seen = 0;
+      mask.shade = shades.findIndex((count) => (seen += count) >= foreground * .75);
     }
     return mask;
   });
@@ -110,8 +121,22 @@ function distance(mask, example) {
   return seen ? diff / seen : 1;
 }
 
+function lastMoveSquares(masks) {
+  const changed = [];
+  for (let parity = 0; parity < 2; parity++) {
+    const squares = masks.map((mask, i) => ({ i, color: mask.background }))
+      .filter(({ i, color }) => color && (i % 8 + Math.floor(i / 8)) % 2 === parity);
+    if (squares.length < 28) return [];
+    const base = [0, 1, 2].map((c) => squares.map(({ color }) => color[c]).sort((a, b) => a - b)[16]);
+    for (const { i, color } of squares) {
+      if (Math.max(...color.map((value, c) => Math.abs(value - base[c]))) > 35) changed.push(i);
+    }
+  }
+  return changed.length === 2 ? changed : [];
+}
+
 function tracker(Chess, masks) {
-  const game = new Chess();
+  let game = new Chess();
   const density = masks.map((mask) => mask.reduce((count, bit) => count + bit, 0) / mask.length);
   if (density.some((value) => value > .85)) return null;
   const occupied = density.map((value, i) => value >= (INITIAL[i] === '.' ? .10 : .065));
@@ -124,7 +149,11 @@ function tracker(Chess, masks) {
     }
   }
   if (templates.size !== 13) return null;
-  const cost = (mask, piece) => Math.min(...templates.get(piece).map((example) => distance(mask, example)));
+  const cost = (mask, piece) => Math.min(...templates.get(piece).map((example) => {
+    const shape = distance(mask, example);
+    return mask.shade === undefined || example.shade === undefined ? shape
+      : shape + Math.max(0, Math.abs(mask.shade - example.shade) - 2) * .04;
+  }));
   const compare = (nextMasks) => nextMasks.map((mask) => new Map([...templates.keys()].map((piece) => [piece, cost(mask, piece)])));
   const mismatch = (board) => board.reduce((count, piece, i) => count + ((piece !== '.') !== occupied[i]), 0);
   if (mismatch(INITIAL.split(''))) {
@@ -149,13 +178,45 @@ function tracker(Chess, masks) {
     for (const move of matches.values().next().value) game.move(move);
   }
   let lastRejected;
+  let recoveryFen;
+  function resync(nextMasks, costs) {
+    const squares = lastMoveSquares(nextMasks);
+    if (squares.length !== 2) return null;
+    const board = costs.map((row) => {
+      const [[piece, error], [, alternative]] = [...row].sort((a, b) => a[1] - b[1]);
+      return error < .20 && alternative - error >= .034 ? piece : '?';
+    });
+    if (board.includes('?') || squares.filter((i) => board[i] === '.').length !== 1) return null;
+    const from = squares.find((i) => board[i] === '.');
+    const to = squares.find((i) => board[i] !== '.');
+    const moved = board[to];
+    const turn = moved === moved.toUpperCase() ? 'b' : 'w';
+    const placement = Array.from({ length: 8 }, (_, rank) => board.slice(rank * 8, rank * 8 + 8)
+      .join('').replace(/\.+/g, (run) => String(run.length))).join('/');
+    const old = game.fen().split(' ');
+    // Preserve special move rights only when they can be recovered from the image or history.
+    const doublePawn = moved.toLowerCase() === 'p' && from % 8 === to % 8 && Math.abs(from - to) === 16
+      && Math.floor(from / 8) === (turn === 'b' ? 6 : 1);
+    const middle = (from + to) / 2;
+    const enPassant = doublePawn ? String.fromCharCode(97 + middle % 8) + (8 - Math.floor(middle / 8)) : '-';
+    try {
+      const recovered = new Chess(`${placement} ${turn} - ${enPassant} 0 ${old[5]}`);
+      if (new Chess(`${placement} ${turn === 'w' ? 'b' : 'w'} - - 0 1`).isCheck()) return null;
+      for (const [color, pawn] of [['w', 'P'], ['b', 'p']]) {
+        if (board.filter((piece) => piece === pawn).length > 8 ||
+          recovered.board().flat().filter((piece) => piece?.color === color).length > 16) return null;
+      }
+      return recovered;
+    } catch { return null; }
+  }
   function update(nextMasks, recover = false) {
     const current = pieceList(game);
     if (current.every((piece, i) => cost(nextMasks[i], piece) < .14)) {
       lastRejected = null;
+      recoveryFen = null;
       return { fen: game.fen(), turn: game.turn() };
     }
-    if (recover && lastRejected && nextMasks.every((mask, i) => mask.every((value, j) => value === lastRejected[i][j]))) return null;
+    const repeated = recover && lastRejected && nextMasks.every((mask, i) => mask.every((value, j) => value === lastRejected[i][j]));
     const costs = compare(nextMasks);
     const score = (board) => board.reduce((sum, piece, i) => sum + costs[i].get(piece), 0);
     const currentScore = score(current);
@@ -167,6 +228,7 @@ function tracker(Chess, masks) {
     function accept(line) {
       for (const move of line) game.move(move);
       lastRejected = null;
+      recoveryFen = null;
       return { fen: game.fen(), turn: game.turn() };
     }
     function confident(best, runnerUp) {
@@ -199,7 +261,7 @@ function tracker(Chess, masks) {
     if (confident(...pairs)) {
       return accept([pairs[0].first, pairs[0].move]);
     }
-    if (recover) {
+    if (recover && !repeated) {
       lastRejected = nextMasks;
       // An animation or a window covering the board can hide several moves.
       // Keep only the closest legal positions at each depth and require a clear match.
@@ -222,9 +284,23 @@ function tracker(Chess, masks) {
       const [best, runnerUp] = [...matches.values()].sort((a, b) => a.score - b.score);
       if (confident(best, runnerUp)) return accept(best.line);
     }
+    if (recover) {
+      const recovered = resync(nextMasks, costs);
+      const fen = recovered && positionKey(recovered.fen());
+      if (fen && (fen === recoveryFen || fen === positionKey(game.fen()))) {
+        if (fen === positionKey(game.fen())) return accept([]);
+        game = recovered;
+        recoveryFen = null;
+        return accept([]);
+      }
+      recoveryFen = fen;
+    }
     return null;
   }
-  return { update, ply: () => game.history().length, position: () => ({ fen: game.fen(), turn: game.turn() }) };
+  return { update, ply: () => {
+    const [, turn, , , , fullMove] = game.fen().split(' ');
+    return 2 * (Number(fullMove) - 1) + (turn === 'b' ? 1 : 0);
+  }, position: () => ({ fen: game.fen(), turn: game.turn() }) };
 }
 
 module.exports = { alignBoard, readSquares, tracker };
