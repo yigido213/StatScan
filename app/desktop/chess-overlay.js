@@ -6,6 +6,7 @@ const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
+const { createChessMouse } = require('./chess-mouse.js');
 const ARROW_HOLD_MS = 3000;
 const PROMOTION_HOLD_MS = 12000;
 const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
@@ -53,26 +54,35 @@ function createEngine(directory, onMove, onFailure) {
   }
   function analyze() {
     if (closed || inFlight || !requested) return;
-    const fen = requested;
-    inFlight = { fen, timeout: setTimeout(failed, 3900) };
-    processHandle.stdin.write('position fen ' + fen + '\ngo movetime 2000\n');
+    const job = requested;
+    inFlight = { job, lines: new Map(), timeout: setTimeout(failed, 3900) };
+    processHandle.stdin.write('setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms + '\n');
   }
   processHandle.on('error', failed);
   processHandle.on('exit', failed);
   processHandle.stdin.on('error', failed);
   lines.on('line', (line) => {
+    if (!inFlight) return;
+    const pv = /^info .*\bmultipv (\d+)\b.*\bpv ([a-h][1-8][a-h][1-8][qrbn]?)\b/.exec(line);
+    if (pv) inFlight.lines.set(Number(pv[1]), pv[2]);
     const result = /^bestmove ([a-h][1-8][a-h][1-8][qrbn]?|\(none\))/.exec(line);
-    if (!inFlight || !result) return;
-    const fen = inFlight.fen;
+    if (!result) return;
+    const { job, lines: variants } = inFlight;
     clearTimeout(inFlight.timeout);
     inFlight = null;
-    if (requested === fen) {
+    if (requested === job) {
       requested = null;
-      if (result[1] !== '(none)') onMove(result[1], fen);
+      if (result[1] !== '(none)') {
+        const moves = [...new Set([result[1], ...[...variants].sort((a, b) => a[0] - b[0]).map(([, move]) => move)])];
+        onMove(result[1], job.fen, moves.slice(0, job.count));
+      }
     }
     analyze();
   });
-  return { close, set(fen) { requested = fen; analyze(); } };
+  return { close, set(fen, count = 1, ms = 2000) {
+    requested = fen ? { fen, count, ms } : null;
+    analyze();
+  } };
 }
 
 function arrowPoints(move, flipped) {
@@ -140,10 +150,12 @@ function arrowUpdate(move, flipped) {
   return { script, mask: arrowMask(points, badge), promotion, status };
 }
 
-function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse }) {
+function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse,
+  engineFactory = createEngine, mouseFactory = createChessMouse }) {
   const key = 'F8';
   let session;
   let status = 'Kapalı';
+  let options = { predict: 0, auto: false };
   function stop(message = 'Kapalı') {
     const old = session;
     session = null;
@@ -151,12 +163,80 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (!old) return;
     clearInterval(old.timer);
     if (old.shortcut) globalShortcut.unregister(key);
+    if (old.stopShortcut) globalShortcut.unregister('F9');
     old.engine?.close();
+    old.predictor?.close();
+    old.mouse?.close();
     if (old.overlay && !old.overlay.isDestroyed()) old.overlay.destroy();
   }
   function hide(current) {
     current.promotion = false;
     current.overlay?.hide();
+  }
+  function suggestReply(current, fen, after = '') {
+    if (!options.predict || !fen || !current.engine) return;
+    current.predictions = [];
+    current.predictionFen = fen;
+    current.predictionAfter = after;
+    current.predictor ??= engineFactory(directory, (_move, found, lines) => {
+      if (session !== current || found !== current.predictionFen || !options.predict) return;
+      current.predictions = lines.map((move) => {
+        try { return new current.Chess(found).move(move).san; } catch { return move; }
+      });
+    }, () => {
+      current.predictor = null;
+      current.predictionError = true;
+    });
+    current.predictionError = false;
+    current.predictor.set(fen, options.predict, 1200);
+  }
+  function setOptions(value) {
+    const next = { predict: [1, 3].includes(value?.predict) ? value.predict : 0, auto: value?.auto === true };
+    if (!canUse()) return false;
+    // Automatic clicks are enabled before a board is selected so the target can be locked.
+    if (session && next.auto && !options.auto) next.auto = false;
+    const changed = options.predict !== next.predict;
+    options = next;
+    if (session && !next.auto) {
+      session.mouse?.close();
+      session.mouse = null;
+    }
+    if (session && changed) {
+      session.predictor?.close();
+      session.predictor = null;
+      session.predictions = [];
+      const { position, suggestion } = session;
+      if (position?.turn !== session.side) suggestReply(session, position?.fen);
+      else if (suggestion) predictAfterSuggestion(session, suggestion.move, suggestion.fen);
+    }
+    return true;
+  }
+  function predictAfterSuggestion(current, move, fen) {
+    if (!options.predict) return;
+    const game = new current.Chess(fen);
+    const played = game.move(move);
+    suggestReply(current, game.fen(), played.san);
+  }
+  function playSuggestion(current, fen) {
+    const move = current.suggestion?.move;
+    if (!current.mouse || !options.auto || !move || current.suggestion.fen !== fen || current.clickedFen === fen) return;
+    if (move.length === 5) return; // The overlay labels the promotion; native menus vary by site.
+    current.clickedFen = fen;
+    const bounds = current.overlay.getBounds();
+    const points = arrowPoints(move, current.flipped);
+    const square = (x, y) => screen.dipToScreenPoint({
+      x: bounds.x + Math.floor(x * bounds.width / 8), y: bounds.y + Math.floor(y * bounds.height / 8)
+    });
+    current.overlay.hide();
+    current.mouse.play(square(points[0], points[1]), square(points[2], points[3])).then((played) => {
+      if (session !== current || !options.auto || fen !== current.fen) return;
+      if (played) status = 'Hamle oynandı · ' + move.slice(0, 2) + ' → ' + move.slice(2);
+      else {
+        current.overlay.showInactive();
+        setOptions({ ...options, auto: false });
+        status = 'Otomatik oynama durdu. Seçilen tahta penceresi önde olmalı.';
+      }
+    });
   }
   function draw(current, move, fen) {
     if (session !== current || fen !== current.fen) return;
@@ -168,8 +248,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (session !== current || fen !== current.fen) return;
       current.mask = update.mask;
       current.promotion = update.promotion ? move : null;
+      current.suggestion = { move, fen };
       window.showInactive();
       status = update.status;
+      predictAfterSuggestion(current, move, fen);
     }).catch(() => { if (session === current) stop('Hamle oku çizilemedi.'); });
   }
   async function tick(current) {
@@ -232,6 +314,15 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         current.unread = 0;
         current.unreadSince = null;
       }
+      if (position?.fen !== current.position?.fen) {
+        current.position = position;
+        current.suggestion = null;
+        current.predictions = [];
+        current.predictionFen = null;
+        current.predictionAfter = '';
+        current.predictor?.set(null);
+        if (position && position.turn !== current.side) suggestReply(current, position.fen);
+      }
       const fen = position?.turn === current.side ? position.fen : null;
       if (fen !== current.fen) {
         current.fen = fen;
@@ -243,7 +334,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         ? 'Tahta yeniden okunuyor…'
         : 'Konum doğrulanamadı. Taşların ve son hamle vurgusunun görünür kalmasını sağla.';
       else if (!fen) status = 'Rakibin hamlesi bekleniyor.';
-      else if (!status.startsWith('Hamle:')) status = 'Hamle hesaplanıyor…';
+      else if (!current.suggestion) status = 'Hamle hesaplanıyor…';
+      if (fen && current.suggestion) playSuggestion(current, fen);
     } catch (error) {
       if (session === current) stop(error.message);
     } finally {
@@ -274,9 +366,16 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     overlay.setIgnoreMouseEvents(true);
     current.ready = overlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(arrowPage()));
     current.ready.catch(() => { if (session === current) stop('Hamle oku hazırlanamadı.'); });
-    current.engine = createEngine(directory, (move, fen) => draw(current, move, fen), () => {
+    current.engine = engineFactory(directory, (move, fen) => draw(current, move, fen), () => {
       if (session === current) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
     });
+    if (options.auto) {
+      if (!current.stopShortcut) setOptions({ ...options, auto: false });
+      else {
+        current.mouse = mouseFactory(screen.dipToScreenPoint({ x: current.first.x + Math.floor(width / 2),
+          y: current.first.y + Math.floor(height / 2) }));
+      }
+    }
     current.timer = setInterval(() => void tick(current), 1000);
     current.captureStartedAt = Date.now();
     void tick(current);
@@ -295,6 +394,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         catch (error) { stop(error.message); }
       });
       if (!current.shortcut) { stop('F8 başka bir uygulama tarafından kullanılıyor.'); return false; }
+      current.stopShortcut = globalShortcut.register('F9', () => stop());
       status = 'Tahtanın sol üst köşesine gel ve F8’e bas.';
       return true;
     } catch (error) {
@@ -302,7 +402,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       return false;
     }
   }
-  return { start, stop, state: () => ({ allowed: canUse(), active: Boolean(session), status }) };
+  return { start, stop, setOptions, state: () => ({ allowed: canUse(), active: Boolean(session), status, options,
+    predictions: session?.predictions || [], predictionAfter: session?.predictionAfter || '',
+    predictionError: session?.predictionError || false }) };
 }
 
 module.exports = { createChessOverlay, arrowPage, arrowUpdate, createEngine };

@@ -49,6 +49,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Satranç Analizi terfi sonrası eski ok — Codex: menü görünürse terfi yazısını tutar, tamamlanan terfide eski oku kaldırır. Açık menü ve tamamlanmış terfi ekran görüntüleriyle doğrulandı (Kovan beta 0.8.5).
 - Satranç Analizi siyahla başlangıç — Codex: aynı taş dizilimine ulaşan açılışlarda son hamle vurgusuyla sırayı doğrular. Siyah yönünde 1.d4 görüntüsü ve Windows oku doğrulandı (Kovan beta 0.8.6).
 - Kovan güncelleme denetimi — Codex: elle denetim açılıştaki işe katılır, ilerleme görünür ve değişmeyen dosyalar doğrulanıp kullanılır. Electron çakışma ve güncelleyici testleri geçti (beta 0.8.7).
+- Satranç Analizi rakip tahmini ve otomatik oynama — Codex: ayrı MultiPV listesi, Windows ekran takip ve iki tıklama, F9 ile durdurma. Gerçek Stockfish ve Windows test tahtasında doğrulandı (Kovan beta 0.8.8).
 - Windows / Açık Dosyayı Kim Tutuyor? — Codex: bitti (Kovan beta 0.7.0). Gerçek Windows dosya kilidi, PID ve dosya bırakıldıktan sonra yeniden kontrol doğrulandı.
 - Ana menü kategorileri tekrar alt alta dizildi — Codex: bitti (Kovan beta 0.6.9). Geniş menü ve kompakt sabitleme alanı korunarak kategori hizası doğrulandı.
 - Ana menü genişliği ve kart yerleşimi — Codex: bitti (Kovan beta 0.6.8). Tam genişlik, kompakt sabitleme alanı ve geniş ekranda üç kategori sırası doğrulandı.

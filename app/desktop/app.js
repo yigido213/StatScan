@@ -459,12 +459,12 @@ function start(ctx) {
         BrowserWindow, desktopCapturer, screen, globalShortcut, directory: userFile('kovan-chess'),
         canUse: () => !!host.access && !host.access.isBlocked() && accessModule.OWNER_IDS.includes(host.access.id())
       });
-      for (const method of ['state', 'start', 'stop']) {
+      for (const method of ['state', 'start', 'stop', 'setOptions']) {
         ipcMain.handle('chess:' + method, (event, side) => {
           const frame = event.senderFrame;
           if (event.sender !== win?.webContents || !frame || frame.parent ||
               frame.url.split('#')[0] !== pageURL || !chess.state().allowed) return { allowed: false };
-          return chess[method](...(method === 'start' ? [side] : []));
+          return method === 'start' || method === 'setOptions' ? chess[method](side) : chess[method]();
         });
       }
     }
