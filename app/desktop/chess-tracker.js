@@ -3,6 +3,10 @@
 const INITIAL = 'rnbqkbnrpppppppp' + '.'.repeat(32) + 'PPPPPPPPRNBQKBNR';
 const N = 24;
 
+function fenBoard(fen) {
+  return fen.split(' ', 1)[0].replace(/\//g, '').replace(/[1-8]/g, (n) => '.'.repeat(Number(n))).split('');
+}
+
 function readSquares(image, rect, flipped, obscured = () => false) {
   const { width, height } = image.getSize();
   const bitmap = image.toBitmap();
@@ -72,20 +76,20 @@ function tracker(Chess, masks) {
     // Recover a short opening only when the image matches a legal position.
     const costs = compare(masks);
     const matches = new Map();
-    function search(position, moves, remaining) {
-      const board = pieceList(position);
+    function search(fen, moves, remaining) {
+      const board = fenBoard(fen);
       const difference = mismatch(board);
       if (difference > remaining * 2) return;
       if (difference === 0 && board.every((piece, i) => costs[i].get(piece) < .19)) {
-        matches.set(position.fen().split(' ').slice(0, 4).join(' '), moves);
+        matches.set(fen.split(' ').slice(0, 4).join(' '), moves);
       }
       if (!remaining || matches.size > 1) return;
-      for (const move of position.moves({ verbose: true })) {
-        search(new Chess(move.after), [...moves, move], remaining - 1);
+      for (const move of new Chess(fen).moves({ verbose: true })) {
+        search(move.after, [...moves, move], remaining - 1);
         if (matches.size > 1) break;
       }
     }
-    search(game, [], 3);
+    search(game.fen(), [], 4);
     if (matches.size !== 1) return null;
     for (const move of matches.values().next().value) game.move(move);
   }
@@ -96,21 +100,39 @@ function tracker(Chess, masks) {
     const score = (board) => board.reduce((sum, piece, i) => sum + costs[i].get(piece), 0);
     const currentScore = score(current);
     const candidates = (position) => position.moves({ verbose: true }).map((move) => {
-      const board = move.after.split(' ', 1)[0].replace(/\//g, '').replace(/[1-8]/g, (n) => '.'.repeat(Number(n))).split('');
+      const board = fenBoard(move.after);
       return { move, board, score: score(board) };
     }).sort((a, b) => a.score - b.score);
     const single = candidates(game);
     function confident(best, runnerUp) {
       return best && currentScore - best.score > .18 && (!runnerUp || runnerUp.score - best.score > .10)
-        && best.board.every((piece, i) => costs[i].get(piece) < .19);
+        && best.board.every((piece, i) => {
+          const error = costs[i].get(piece);
+          if (piece !== current[i]) return error < .23;
+          if (error < .19) return true;
+          return error < .30 && (piece === '.' || costs[i].get('.') > .10);
+        })
+        && best.board.filter((piece, i) => costs[i].get(piece) >= .19).length <= 2;
     }
     if (confident(...single)) {
       game.move(single[0].move);
       return { fen: game.fen(), turn: game.turn() };
     }
     // A fast reply can land between two screen captures.
-    const pairs = single.slice(0, 8).flatMap((first) => candidates(new Chess(first.move.after))
-      .slice(0, 2).map((reply) => ({ ...reply, first: first.move }))).sort((a, b) => a.score - b.score);
+    const seen = new Set();
+    const pairs = single.filter(({ move }) => {
+      const index = (square) => (8 - Number(square[1])) * 8 + square.charCodeAt(0) - 97;
+      const from = index(move.from);
+      const to = index(move.to);
+      return costs[from].get(current[from]) >= .14 || costs[to].get(current[to]) >= .14;
+    }).flatMap((first) => candidates(new Chess(first.move.after))
+      .slice(0, 2).map((reply) => ({ ...reply, first: first.move }))).sort((a, b) => a.score - b.score)
+      .filter(({ move }) => {
+        const key = move.after.split(' ').slice(0, 4).join(' ');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
     if (confident(...pairs)) {
       game.move(pairs[0].first);
       game.move(pairs[0].move);
@@ -118,7 +140,7 @@ function tracker(Chess, masks) {
     }
     return null;
   }
-  return { update, position: () => ({ fen: game.fen(), turn: game.turn() }) };
+  return { update, ply: () => game.history().length, position: () => ({ fen: game.fen(), turn: game.turn() }) };
 }
 
 module.exports = { readSquares, tracker };

@@ -153,9 +153,16 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         width: current.region.width * px, height: current.region.height * py };
       const masks = readSquares(image, rect, current.flipped, mask);
       if (masks && !current.tracker) current.tracker = tracker(current.Chess, masks);
-      if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk üç yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
-      const position = current.tracker.update(masks);
+      if (!current.tracker || !masks) { status = 'Tahta tanınamadı. İlk dört yarım hamlede başlat ve F8 seçiminde 64 karenin tamamını işaretle.'; return; }
+      let position = current.tracker.update(masks);
       if (!position && (current.unread = (current.unread || 0) + 1) < 2) return;
+      if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
+        const recovered = tracker(current.Chess, masks);
+        if (recovered && recovered.ply() > current.tracker.ply()) {
+          current.tracker = recovered;
+          position = recovered.position();
+        }
+      }
       if (position) current.unread = 0;
       const fen = position?.turn === current.side ? position.fen : null;
       if (fen !== current.fen) {

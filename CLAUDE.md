@@ -39,6 +39,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Satranç Analizi — Codex: yerleşik sahip kurulumuna ekran takip ve Stockfish oku eklendi. Windows ekranından oka 2,9 saniyelik gerçek test ve iki yasal hamleyle takip doğrulandı (Kovan beta 0.7.4).
 - Satranç Analizi açılış tanıma — Codex: ilk üç yarım hamle içindeki tekil konumu tanır. Kullanıcının siyah taraftan açılış örneği Windows ekranından 2,9 saniyede okla doğrulandı (Kovan beta 0.7.6).
 - Satranç Analizi performans ve ok titremesi — Codex: daha küçük görüntü, değişmeyen karelerde hızlı karşılaştırma ve kalıcı ok. Windows ekran testinde ok 29 kontrolde görünür kaldı (Kovan beta 0.7.7).
+- Satranç Analizi takip kurtarma — Codex: iki hamle aynı kare aralığına düştüğünde takibi sürdürür. İlk dört yarım hamlede yeniden kilitlenir. Paylaşılan konumda Windows testi 2,6 saniyede ok gösterdi (Kovan beta 0.7.8).
 - Windows / Açık Dosyayı Kim Tutuyor? — Codex: bitti (Kovan beta 0.7.0). Gerçek Windows dosya kilidi, PID ve dosya bırakıldıktan sonra yeniden kontrol doğrulandı.
 - Ana menü kategorileri tekrar alt alta dizildi — Codex: bitti (Kovan beta 0.6.9). Geniş menü ve kompakt sabitleme alanı korunarak kategori hizası doğrulandı.
 - Ana menü genişliği ve kart yerleşimi — Codex: bitti (Kovan beta 0.6.8). Tam genişlik, kompakt sabitleme alanı ve geniş ekranda üç kategori sırası doğrulandı.
