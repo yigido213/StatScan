@@ -54,7 +54,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Satranç Analizi otomatik oynama ayarı — Codex: analiz sürerken seçim açılır. Mevcut tahta üzerinde F8 ile hedef onaylanır. Windows test tahtasında iki tıklama doğrulandı (Kovan beta 0.9.0).
 - Satranç Analizi maç ortasında başlangıç — Codex: varsayılan taş setinde iki kareden konumu ve sırayı okur. Paylaşılan konumdan Electron içinde Stockfish oku doğrulandı (Kovan beta 0.9.1).
 - Satranç Analizi rakip tahmini görünürlüğü — Codex: tahta yanında ayrı tahmin kutusu, aynı konumda sonuçları koruma ve seçenek kapatılınca kutuyu kaldırma. Electron ve Stockfish ile doğrulandı (Kovan beta 0.9.2).
-- Ekran Görüntüsü Sansürleyici — Codex: başladı.
+- Ekran Görüntüsü Sansürleyici — Codex: tamamlandı. Panodan yapıştırma, opak kutular, geri alma, PNG indirme ve Windows pano köprüsü doğrulandı (Kovan beta 0.9.3).
 - Windows / Açık Dosyayı Kim Tutuyor? — Codex: bitti (Kovan beta 0.7.0). Gerçek Windows dosya kilidi, PID ve dosya bırakıldıktan sonra yeniden kontrol doğrulandı.
 - Ana menü kategorileri tekrar alt alta dizildi — Codex: bitti (Kovan beta 0.6.9). Geniş menü ve kompakt sabitleme alanı korunarak kategori hizası doğrulandı.
 - Ana menü genişliği ve kart yerleşimi — Codex: bitti (Kovan beta 0.6.8). Tam genişlik, kompakt sabitleme alanı ve geniş ekranda üç kategori sırası doğrulandı.

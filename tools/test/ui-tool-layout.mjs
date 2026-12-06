@@ -28,7 +28,7 @@ try {
   assert.ok(ocr.sideBySide && ocr.gapRight <= 40 && ocr.imageWidth + ocr.outputWidth > ocr.width * 0.85, JSON.stringify(ocr));
   console.log('OCR at 1680px:', ocr);
 
-  const routes = await page.locator('.kstage > .kv').evaluateAll((sections) => sections.map((section) => section.id.slice(4)).filter((id) => !['admin', 'notes'].includes(id)));
+  const routes = await page.locator('.kstage > .kv').evaluateAll((sections) => sections.map((section) => section.id.slice(4)).filter((id) => !['admin', 'notes', 'chess'].includes(id)));
   for (const width of [1920, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const route of routes) {

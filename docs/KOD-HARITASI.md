@@ -230,6 +230,11 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - Görsel mevcut OCR modülüyle okunur ve `ocr:translate` kanalı yalnızca çıkarılan metni yerel Kovan Asistanı modeline iletir. Kovan modeli yoksa aynı model yerel Ollama'da kullanılabilir. Web araması ve asistan hafızası kullanılmaz.
 - Orijinal OCR metni düzenlenebilir ve tekrar çevrilebilir. Çeviri tamamlanamadığında kaynak metin gösterilmeye devam eder. Test: `node tools/test/translater.mjs`.
 
+## Utility / Ekran Görüntüsü Sansürleyici
+
+- `#/redact` dosya seçimi veya panodan yapıştırmayla görsel alır. Çizilen kutular özgün çözünürlükteki PNG’ye opak piksel olarak işlenir. Düzenleme yerel canvas’ta yapılır.
+- Electron panoya yalnız düzenlenmiş PNG’yi yazar. `redact:copy` ana pencereyi, araç rotasını, PNG başlığını ve boyut sınırlarını doğrular.
+
 ## Belgeler / Ekran Görüntüsünden Metin
 
 - `#/ocr` ekranında PNG, JPG, WebP veya BMP dosyası seçilir, bırakılır ya da panodan yapıştırılır. Önizlemede sürüklenerek yalnız yazının olduğu bölge seçilebilir. Girdi sınırı 24 MiB. Arayüz iki PNG hazırlar: özgün görüntü ve küçük yazıları büyüten, kontrastı düzelten varyant. Tanınan metin düzenlenebilir ve kopyalanabilir.

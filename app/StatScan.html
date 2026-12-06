@@ -1549,6 +1549,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-file-holder" class="kv" aria-label="Açık Dosyayı Kim Tutuyor?" hidden></section>
 <section id="app-screenshot-archive" class="kv" aria-label="Ekran Görüntüsü Arşivi" hidden></section>
 <section id="app-translater" class="kv" aria-label="Translater" hidden></section>
+<section id="app-redact" class="kv" aria-label="Ekran Görüntüsü Sansürleyici" hidden></section>
 <section id="app-ocr" class="kv" aria-label="Ekran Görüntüsünden Metin" hidden></section>
 <section id="app-mccrash" class="kv" aria-label="Çökme Raporu Okuyucu" hidden></section>
 <section id="app-mccompat" class="kv" aria-label="Mod ve Plugin Uyumluluk Denetçisi" hidden></section>
@@ -8990,7 +8991,136 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.9.2';
+  const KOVAN_VER = 'beta 0.9.3';
+  (function screenshotRedactor() {
+    const root = $('#app-redact');
+    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
+    const button = (label, attrs) => h('button', { type: 'button', class: 'cv-btn', ...attrs }, label);
+    const undo = button('Geri al');
+    const clear = button('Kutuları temizle');
+    const copyImage = button('Görseli kopyala');
+    const download = button('PNG indir', { 'data-tone': 'positive' });
+    const status = h('p', { class: 'cv-live', role: 'status' });
+    const canvas = h('canvas', { class: 'redact-canvas', 'aria-label': 'Sansür önizlemesi', hidden: true });
+    const ctx = canvas.getContext('2d');
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Ekran Görüntüsü Sansürleyici', 'Utility'),
+      h('p', { class: 'cv-lead' }, 'Ctrl+V ile yapıştır veya bir görsel seç. Gizlemek istediğin alanın üstüne kutu çiz.')),
+      h('div', { class: 'cv-actions' }, file, undo, clear, copyImage, download), status,
+      h('div', { class: 'redact-workspace' }, canvas));
+    let image;
+    let revision = 0;
+    let boxes = [];
+    let drag;
+    let busy = false;
+    let loading = false;
+    function render() {
+      undo.disabled = clear.disabled = !boxes.length || Boolean(drag) || busy || loading;
+      copyImage.disabled = download.disabled = undo.disabled;
+      if (!image) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0);
+      ctx.fillStyle = '#111';
+      for (const box of boxes) ctx.fillRect(...box);
+      if (drag) ctx.fillRect(...area(drag.start, drag.end));
+    }
+    async function load(file) {
+      const ticket = ++revision;
+      loading = true;
+      drag = null;
+      render();
+      status.textContent = 'Görsel açılıyor…';
+      try {
+        if (file.size > 30 * 1024 ** 2) throw Error();
+        const next = await createImageBitmap(file);
+        if (ticket !== revision) { next.close(); return; }
+        if (next.width * next.height > 24_000_000 || Math.max(next.width, next.height) > 8192) {
+          next.close();
+          throw Error();
+        }
+        image?.close();
+        image = next;
+        boxes = [];
+        drag = null;
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.hidden = false;
+        status.textContent = '';
+        render();
+      } catch {
+        if (ticket === revision) status.textContent = 'Görsel açılamadı veya boyutu desteklenen sınırı aşıyor.';
+      } finally {
+        if (ticket === revision) { loading = false; render(); }
+      }
+    }
+    function point(event) {
+      const r = canvas.getBoundingClientRect();
+      return [Math.max(0, Math.min(canvas.width, (event.clientX - r.left) * canvas.width / r.width)),
+        Math.max(0, Math.min(canvas.height, (event.clientY - r.top) * canvas.height / r.height))];
+    }
+    function area(a, b) {
+      const x = Math.floor(Math.min(a[0], b[0]));
+      const y = Math.floor(Math.min(a[1], b[1]));
+      return [x, y, Math.ceil(Math.max(a[0], b[0])) - x, Math.ceil(Math.max(a[1], b[1])) - y];
+    }
+    file.onchange = () => {
+      if (file.files[0]) void load(file.files[0]);
+      file.value = '';
+    };
+    document.addEventListener('paste', (event) => {
+      if (root.hidden || document.querySelector('dialog[open]')) return;
+      const pasted = Array.from(event.clipboardData?.files || []).find((entry) => entry.type.startsWith('image/'));
+      if (pasted) { event.preventDefault(); void load(pasted); }
+    });
+    canvas.onpointerdown = (event) => {
+      if (event.button !== 0 || drag || !image || busy || loading) return;
+      const start = point(event);
+      drag = { id: event.pointerId, start, end: start };
+      canvas.setPointerCapture(event.pointerId);
+      render();
+    };
+    canvas.onpointermove = (event) => {
+      if (drag?.id !== event.pointerId) return;
+      drag.end = point(event);
+      render();
+    };
+    canvas.onpointerup = (event) => {
+      if (drag?.id !== event.pointerId) return;
+      const box = area(drag.start, point(event));
+      if (box[2] >= 2 && box[3] >= 2) boxes.push(box);
+      drag = null;
+      render();
+    };
+    canvas.onlostpointercapture = () => { if (drag) { drag = null; render(); } };
+    undo.onclick = () => { boxes.pop(); render(); };
+    clear.onclick = () => { boxes = []; render(); };
+    async function exportImage(clipboard) {
+      if (!boxes.length || busy || loading || drag) return;
+      busy = true;
+      render();
+      try {
+        const png = new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (clipboard && window.statscanHost?.redactCopy) {
+          const blob = await png;
+          if (!blob || !await window.statscanHost.redactCopy(await blob.arrayBuffer())) throw Error();
+        } else if (clipboard) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+        } else {
+          const blob = await png;
+          if (!blob) throw Error();
+          saveBlob('sansurlu-ekran-goruntusu.png', blob);
+        }
+        status.textContent = clipboard ? 'Sansürlü görsel panoya kopyalandı.' : 'Sansürlü PNG hazır.';
+      } catch {
+        status.textContent = clipboard ? 'Görsel kopyalanamadı. PNG olarak indirebilirsin.' : 'PNG oluşturulamadı.';
+      } finally {
+        busy = false;
+        render();
+      }
+    }
+    copyImage.onclick = () => exportImage(true);
+    download.onclick = () => exportImage(false);
+    render();
+  })();
   (function chessOverlayPanel() {
     const root = $('#app-chess');
     const host = window.statscanHost;
@@ -13333,6 +13463,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'file-holder', cat: 'windows', name: 'Açık Dosyayı Kim Tutuyor?', icon: 'key', beta: true, desc: 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.', actions: [] },
       { id: 'screenshot-archive', cat: 'utility', name: 'Ekran Görüntüsü Arşivi', icon: 'monitor', beta: true, desc: 'Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.', actions: [] },
       { id: 'translater', cat: 'utility', name: 'Translater', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki metni Türkçeye veya İngilizceye çevirir.', actions: [] },
+      { id: 'redact', cat: 'utility', name: 'Ekran Görüntüsü Sansürleyici', icon: 'mask', beta: true, desc: 'Özel alanları opak kutularla kapatıp yeni bir PNG oluşturur.', actions: [] },
       { id: 'ocr', cat: 'belgeler', name: 'Ekran Görüntüsünden Metin', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.', actions: [] },
       { id: 'admin', name: 'Yönetim', icon: 'key', owner: true, desc: 'Kurulum kimliği ve imzalı engelli listesi. Yalnızca sahip modunda görünür.', actions: [] }];
     const ids = ['home', ...CATS.map((c) => 'c-' + c[0]), ...MODULES.map((m) => m.id)]; const nav = $('#side-nav'); const ownerBox = $('#side-owner'); const grid = $('#toolgrid'); let current = null; const linkOf = {};

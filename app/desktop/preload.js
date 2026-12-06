@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   chessState: () => call('chess:state'),
   chessStart: (side) => call('chess:start', side),
   chessStop: () => call('chess:stop'),
+  redactCopy: (bytes) => call('redact:copy', bytes),
   chessOptions: (options) => call('chess:setOptions', options),
   fileHolderScan: (pick) => call('fileholder:scan', pick),
   screenshotArchiveList: () => call('screenshots:list'),
