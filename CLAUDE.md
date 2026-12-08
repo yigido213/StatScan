@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Textured chess board detection (Codex): started.
 - Satranç Analizi bekleme sınırı — Codex: tamamlandı. Konuma göre otomatik beklemenin üst sınırı 20 saniye. En zor aralık 17–20 saniye (Kovan 1.0.4).
 - Satranç Analizi bot rövanşı — Codex: tamamlandı. Yalnız Chess.com bot sayfasındaki sonuç düğmesini Windows erişilebilirlik ağacından etkinleştirir ve yeni açılış tahtasını bekler. Adres filtresi, seçenek ve iki turlu takip akışı doğrulandı (Kovan 1.0.3).
 - Satranç Analizi konuma göre otomatik hamle beklemesi — Codex: tamamlandı. Tek yasal hamlede kısa, karmaşık konumlarda 20–40 sn. Sayaç, sabit süre ve iptal simülasyonu ile gerçek Stockfish çıktısı doğrulandı (Kovan 1.0.2).
