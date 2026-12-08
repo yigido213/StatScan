@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Chess move reasons and opponent threats (Codex): started.
 - Kovan 1.0.0 — Codex: tamamlandı. Beta etiketi kaldırıldı. Otomatik satrançta Bézier fare hareketi, rastgele bekleme ve üç adaylı hamle gücü doğrulandı. Windows test penceresinde iki tıklama ve ara imleç konumları ölçüldü.
 - Satranç Analizi tuzak ve mat kartları — Codex: tamamlandı. Tahta solunda tıklamaları geçiren kartlar, önerilen hamlenin zorunlu matını ve tuzaklı alışlara karşı en iyi savunmayı gösterir. Stockfish ve Electron örnekleri ile dar yerleşim doğrulandı (Kovan beta 0.9.9).
 - Satranç Analizi otomatik tahta ve renk tespiti — Codex: tamamlandı. Başlat düğmesi ekran görüntüsünden tahta alanını ve alttaki rengi belirler. İki tahta görünüyorsa bekler. Siyah açılış, beyaz maç ortası, tek tuşla durdurma ve otomatik oynama akışı örnek ekranlarla doğrulandı (Kovan beta 0.9.8).
