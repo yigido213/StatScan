@@ -27,9 +27,9 @@ function moveDelayRange(game, variation, search = {}) {
   const switches = search.switches ?? 0;
   const close = Number.isFinite(search.topGap) && search.topGap <= 40;
   const deepMate = score?.type === 'mate' && Math.abs(score.value) >= 3;
-  if ((switches >= 3 && (forcing >= 4 || close)) || (deepMate && switches >= 2)) return [30000, 40000];
-  if (switches >= 2 || (forcing >= 6 && (close || inCheck))) return [20000, 30000];
-  if (switches || forcing >= 4 || deepMate || inCheck) return [5500, 15500];
+  if ((switches >= 3 && (forcing >= 4 || close)) || (deepMate && switches >= 2)) return [17000, 20000];
+  if (switches >= 2 || (forcing >= 6 && (close || inCheck))) return [12000, 17000];
+  if (switches || forcing >= 4 || deepMate || inCheck) return [5500, 12000];
   return [1800, 7800];
 }
 

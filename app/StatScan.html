@@ -8991,7 +8991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.0.3';
+  const KOVAN_VER = '1.0.4';
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -9134,7 +9134,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const auto = h('input', { id: 'chess-auto', type: 'checkbox' });
     const botRematch = h('input', { id: 'chess-bot-rematch', type: 'checkbox', disabled: true });
     const moveDelay = h('select', { id: 'chess-move-delay' },
-      h('option', { value: '-1' }, 'Konuma göre · 40 sn’ye kadar'),
+      h('option', { value: '-1' }, 'Konuma göre · 20 sn’ye kadar'),
       h('option', { value: '0' }, 'Beklemeden'),
       Array.from({ length: 10 }, (_, index) => h('option', { value: index + 1 }, (index + 1) + ' saniye')));
     const strength = h('input', { id: 'chess-strength', type: 'range', min: '0', max: '100', value: '100',
