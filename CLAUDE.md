@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Chess trap and mate side overlay (Codex): started.
 - Satranç Analizi otomatik tahta ve renk tespiti — Codex: tamamlandı. Başlat düğmesi ekran görüntüsünden tahta alanını ve alttaki rengi belirler. İki tahta görünüyorsa bekler. Siyah açılış, beyaz maç ortası, tek tuşla durdurma ve otomatik oynama akışı örnek ekranlarla doğrulandı (Kovan beta 0.9.8).
 - Satranç Analizi ekran taraması — Codex: tamamlandı. Doğrulanmış tahtada 500 ms, yeniden okumada 1 sn. Motorun 2 sn arama süresi korunur. Zamanlama, otomatik hamle gecikmesi ve ekran görüntüsüyle Electron takibi doğrulandı (Kovan beta 0.9.7).
 - Satranç Analizi otomatik hamle gecikmesi — Codex: tamamlandı. Ayarlarda 0–10 saniye. Arayüz, simüle masaüstünde gecikme ve iptal ile depo güncelleyici kontrolleri geçti (Kovan beta 0.9.6).
