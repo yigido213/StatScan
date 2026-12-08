@@ -9,7 +9,7 @@ const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./ch
 const { locateBoards, boardOrientation } = require('./chess-board.js');
 const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
-const { chooseAutoMove, sampleMoveDelay } = require('./chess-autoplay.js');
+const { chooseAutoMove, moveDelayRange, sampleMoveDelay } = require('./chess-autoplay.js');
 const BOARD_POLL_MS = 500;
 const BOARD_RETRY_MS = 1000;
 const ARROW_HOLD_MS = 3000;
@@ -61,7 +61,7 @@ function createEngine(directory, onMove, onFailure) {
   function analyze() {
     if (closed || inFlight || !requested) return;
     const job = requested;
-    inFlight = { job, lines: new Map(), scores: new Map(), timeout: setTimeout(failed, 3900) };
+    inFlight = { job, lines: new Map(), scores: new Map(), principal: new Map(), timeout: setTimeout(failed, 3900) };
     processHandle.stdin.write('setoption name Skill Level value ' + job.skill + '\n'
       + 'setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms
       + (job.searchMoves.length ? ' searchmoves ' + job.searchMoves.join(' ') : '') + '\n');
@@ -75,17 +75,25 @@ function createEngine(directory, onMove, onFailure) {
     if (variation) {
       inFlight.lines.set(variation.rank, variation.move);
       if (variation.score) inFlight.scores.set(variation.move, variation);
+      if (variation.rank === 1 && variation.score && variation.depth >= 7) {
+        inFlight.principal.set(variation.depth, variation.move);
+      }
     }
     const result = /^bestmove ([a-h][1-8][a-h][1-8][qrbn]?|\(none\))/.exec(line);
     if (!result) return;
-    const { job, lines: variants, scores } = inFlight;
+    const { job, lines: variants, scores, principal } = inFlight;
     clearTimeout(inFlight.timeout);
     inFlight = null;
     if (requested === job) {
       requested = null;
       if (result[1] !== '(none)') {
         const moves = [...new Set([result[1], ...[...variants].sort((a, b) => a[0] - b[0]).map(([, move]) => move)])];
-        onMove(result[1], job.fen, moves.slice(0, job.count), scores);
+        const recent = [...principal.entries()].sort((a, b) => a[0] - b[0]).slice(-8).map(([, move]) => move);
+        const switches = recent.filter((move, i) => i > 0 && recent[i - 1] !== move).length;
+        const [first, second] = [variants.get(1), variants.get(2)].map(move => scores.get(move));
+        const topGap = first?.score.type === 'cp' && second?.score.type === 'cp' && first.depth === second.depth
+          ? Math.abs(first.score.value - second.score.value) : null;
+        onMove(result[1], job.fen, moves.slice(0, job.count), scores, { switches, topGap });
       }
     }
     analyze();
@@ -423,14 +431,18 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const played = game.move(move);
     suggestReply(current, game.fen(), played.san);
   }
-  function playSuggestion(current, fen) {
-    const suggestion = current.suggestion;
-    if (!current.mouse || current.clicking || !options.auto || suggestion?.fen !== fen || current.clickedFen === fen) return;
-    const { move, shownAt, randomDelayMs } = suggestion;
-    if (move.length === 5) return; // The overlay labels the promotion; native menus vary by site.
+  function autoWaitRemaining(current) {
+    const suggestion = current?.suggestion;
+    if (!suggestion || !current.mouse || current.clicking || current.unread || !options.auto ||
+        suggestion.fen !== current.fen || current.clickedFen === current.fen || suggestion.move.length === 5) return null;
+    const { shownAt, randomDelayMs } = suggestion;
     const waitFrom = Math.max(shownAt, current.autoReadyAt ?? shownAt);
     const delayMs = options.moveDelaySeconds === -1 ? randomDelayMs : options.moveDelaySeconds * 1000;
-    if (performance.now() - waitFrom < delayMs) return;
+    return Math.max(0, waitFrom + delayMs - performance.now());
+  }
+  function playSuggestion(current, fen) {
+    if (autoWaitRemaining(current) !== 0) return;
+    const { move } = current.suggestion;
     current.clickedFen = fen;
     const bounds = current.overlay.getBounds();
     const points = arrowPoints(move, current.flipped);
@@ -455,7 +467,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
     });
   }
-  function draw(current, move, fen, variation) {
+  function draw(current, move, fen, variation, search) {
     if (session !== current || fen !== current.fen) return;
     const window = current.overlay;
     const update = arrowUpdate(move, current.flipped);
@@ -469,7 +481,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.mask = update.mask;
       current.promotion = update.promotion ? move : null;
       window.showInactive();
-      current.suggestion = { move, fen, shownAt: performance.now(), randomDelayMs: sampleMoveDelay() };
+      const range = moveDelayRange(new current.Chess(fen), variation, search);
+      current.suggestion = { move, fen, shownAt: performance.now(), randomDelayMs: sampleMoveDelay(range) };
       status = update.status;
       predictAfterSuggestion(current, move, fen);
       analyzeInsights(current, current.suggestion, variation);
@@ -669,9 +682,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     overlay.setIgnoreMouseEvents(true);
     current.ready = overlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(arrowPage()));
     current.ready.catch(() => { if (session === current && current.overlay === overlay) stop('Hamle oku hazırlanamadı.'); });
-    current.engine = engineFactory(directory, (best, fen, moves, scores) => {
+    current.engine = engineFactory(directory, (best, fen, moves, scores, search) => {
       const move = options.auto ? chooseAutoMove(best, moves, options.strength) : best;
-      draw(current, move, fen, scores?.get(move));
+      draw(current, move, fen, scores?.get(move), search);
     }, () => {
       if (session === current && current.overlay === overlay) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
     });
@@ -697,7 +710,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     }
   }
   return { start, stop, setOptions, state: () => ({ allowed: canUse(), active: Boolean(session), options,
-    status, side: session?.overlay ? session.side : null,
+    status, autoWaitSeconds: Math.ceil((autoWaitRemaining(session) ?? 0) / 1000),
+    side: session?.overlay ? session.side : null,
     predictions: session?.predictions || [], predictionAfter: session?.predictionAfter || '',
     predictionError: session?.predictionError || false }) };
 }

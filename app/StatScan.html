@@ -8991,7 +8991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.0.1';
+  const KOVAN_VER = '1.0.2';
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -9133,7 +9133,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('option', { value: '3' }, 'Çoklu tahmin · 3 hamle'));
     const auto = h('input', { id: 'chess-auto', type: 'checkbox' });
     const moveDelay = h('select', { id: 'chess-move-delay' },
-      h('option', { value: '-1' }, 'Rastgele · yaklaşık 3 sn'),
+      h('option', { value: '-1' }, 'Konuma göre · 40 sn’ye kadar'),
       h('option', { value: '0' }, 'Beklemeden'),
       Array.from({ length: 10 }, (_, index) => h('option', { value: index + 1 }, (index + 1) + ' saniye')));
     const strength = h('input', { id: 'chess-strength', type: 'range', min: '0', max: '100', value: '100',
@@ -9157,7 +9157,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       checking = true;
       try {
         const state = await host.chessState();
-        status.textContent = state.allowed ? state.status : 'Bu araç bu kurulumda kullanılamıyor.';
+        status.textContent = !state.allowed ? 'Bu araç bu kurulumda kullanılamıyor.'
+          : state.autoWaitSeconds > 0 ? state.status + ' · Otomatik hamleye ' + state.autoWaitSeconds + ' sn' : state.status;
         start.disabled = !state.allowed || state.active;
         detectedSide.hidden = !state.side;
         detectedSide.textContent = state.side === 'b' ? 'Taşların siyah' : 'Taşların beyaz';
