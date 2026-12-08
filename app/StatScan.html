@@ -8991,7 +8991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.9.9';
+  const KOVAN_VER = '1.0.0';
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -9133,6 +9133,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('option', { value: '3' }, 'Çoklu tahmin · 3 hamle'));
     const auto = h('input', { id: 'chess-auto', type: 'checkbox' });
     const moveDelay = h('select', { id: 'chess-move-delay' },
+      h('option', { value: '-1' }, 'Rastgele · yaklaşık 3 sn'),
       h('option', { value: '0' }, 'Beklemeden'),
       Array.from({ length: 10 }, (_, index) => h('option', { value: index + 1 }, (index + 1) + ' saniye')));
     const strength = h('input', { id: 'chess-strength', type: 'range', min: '0', max: '100', value: '100',
@@ -9164,7 +9165,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         if (state.options) {
           auto.checked = state.options.auto;
           auto.disabled = moveDelay.disabled = !state.allowed;
-          moveDelay.value = String(state.options.moveDelaySeconds ?? 0);
+          moveDelay.value = String(state.options.moveDelaySeconds ?? -1);
           predict.value = String(state.options.predict);
           predict.disabled = strength.disabled = !state.allowed;
           if (document.activeElement !== strength) {

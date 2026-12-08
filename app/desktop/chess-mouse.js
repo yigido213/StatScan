@@ -33,19 +33,48 @@ public static class ChessMouse {
         target = RootAt(x,y);
         return OnBoard(x,y);
     }
+    private static bool CursorUnchanged(Point expected) {
+        Point actual;
+        return GetForegroundWindow() == target && GetAsyncKeyState(1) >= 0 &&
+            GetCursorPos(out actual) && actual.X == expected.X && actual.Y == expected.Y;
+    }
+    private static bool Glide(Point from, Point to) {
+        double dx = (double)to.X - from.X, dy = (double)to.Y - from.Y;
+        double distance = Math.Sqrt(dx*dx + dy*dy);
+        if (distance == 0) return CursorUnchanged(from);
+        double bend = Math.Min(70, distance*.17);
+        double cx = from.X + dx*.52 - dy/distance*bend;
+        double cy = from.Y + dy*.52 + dx/distance*bend;
+        int steps = (int)Math.Min(38, Math.Max(9, 9 + Math.Sqrt(distance)));
+        Point expected = from;
+        for (int i = 1; i <= steps; i++) {
+            if (!CursorUnchanged(expected)) return false;
+            double t = (double)i/steps;
+            t = t*t*(3 - 2*t);
+            double u = 1-t;
+            Point next = new Point {
+                X = (int)Math.Round(u*u*from.X + 2*u*t*cx + t*t*to.X),
+                Y = (int)Math.Round(u*u*from.Y + 2*u*t*cy + t*t*to.Y)
+            };
+            if (!SetCursorPos(next.X,next.Y)) return false;
+            expected = next;
+            if (i < steps) Thread.Sleep(10);
+        }
+        return CursorUnchanged(to);
+    }
     public static bool Play(int ax, int ay, int bx, int by) {
         Point cursor;
         if (!OnBoard(ax,ay) || !OnBoard(bx,by) || GetAsyncKeyState(1) < 0 || !GetCursorPos(out cursor)) return false;
-        if (!SetCursorPos(ax,ay)) return false;
+        Point from = new Point { X = ax, Y = ay };
+        Point to = new Point { X = bx, Y = by };
+        if (!Glide(cursor,from) || !OnBoard(ax,ay)) return false;
         mouse_event(2,0,0,0,UIntPtr.Zero);
         mouse_event(4,0,0,0,UIntPtr.Zero);
         Thread.Sleep(100);
-        Point now;
-        if (!OnBoard(bx,by) || !GetCursorPos(out now) || now.X != ax || now.Y != ay || GetAsyncKeyState(1) < 0) return false;
-        if (!SetCursorPos(bx,by)) return false;
+        if (!OnBoard(bx,by) || !Glide(from,to) || !OnBoard(bx,by)) return false;
         mouse_event(2,0,0,0,UIntPtr.Zero);
         mouse_event(4,0,0,0,UIntPtr.Zero);
-        if (GetCursorPos(out now) && now.X == bx && now.Y == by) SetCursorPos(cursor.X,cursor.Y);
+        Glide(to,cursor);
         return true;
     }
 }
