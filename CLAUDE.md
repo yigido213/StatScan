@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Position-based chess autoplay delay (Codex): started.
 - Satranç Analizi hamle açıklaması ve rakip tehdidi — Codex: tamamlandı. Kartlar tahtanın soluna, yer yoksa sağına çıkar. Mat, at çatalı, taş alma ve Légal tuzağı örnekleri doğrulandı (Kovan 1.0.1).
 - Kovan 1.0.0 — Codex: tamamlandı. Beta etiketi kaldırıldı. Otomatik satrançta Bézier fare hareketi, rastgele bekleme ve üç adaylı hamle gücü doğrulandı. Windows test penceresinde iki tıklama ve ara imleç konumları ölçüldü.
 - Satranç Analizi tuzak ve mat kartları — Codex: tamamlandı. Tahta solunda tıklamaları geçiren kartlar, önerilen hamlenin zorunlu matını ve tuzaklı alışlara karşı en iyi savunmayı gösterir. Stockfish ve Electron örnekleri ile dar yerleşim doğrulandı (Kovan beta 0.9.9).
