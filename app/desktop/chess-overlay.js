@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const { locateBoards, boardOrientation } = require('./chess-board.js');
-const { readVariation, captureCandidates, findTrap, insightBounds, insightPage } = require('./chess-insights.js');
+const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const { chooseAutoMove, sampleMoveDelay } = require('./chess-autoplay.js');
 const BOARD_POLL_MS = 500;
@@ -223,8 +223,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.insightEngine = null;
     current.insightWindow = null;
   }
-  async function showInsights(current, suggestion, mate, trap) {
-    if (!mate && !trap) return;
+  async function showInsights(current, suggestion) {
     const bounds = insightBounds(current.overlay.getBounds(), current.display.workArea || current.display.bounds);
     if (!bounds) return;
     if (!current.insightWindow) {
@@ -238,7 +237,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.fen === suggestion.fen;
     await current.insightReady;
     if (!valid()) return;
+    const { mate, trap, reason, threat } = suggestion.insights;
     const text = {
+      reason, threat,
       mate: mate ? mate + ' hamlede mat' : '',
       capture: trap ? 'Yemi alırsa ' + trap.capture : '',
       outcome: trap ? trap.answer + ' · ' + trap.outcome : '',
@@ -249,25 +250,38 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       for (const [id, value] of Object.entries(text)) document.getElementById(id).textContent = value;
       document.getElementById('mate-card').hidden = !text.mate;
       document.getElementById('trap-card').hidden = !text.capture;
+      document.getElementById('reason-card').hidden = !text.reason;
+      document.getElementById('threat-card').hidden = !text.threat;
     })()`);
     if (valid()) window.showInactive();
   }
-  function analyzeInsights(current, suggestion, score) {
+  function analyzeInsights(current, suggestion, variation) {
     const area = current.display.workArea || current.display.bounds;
     if (!insightBounds(current.overlay.getBounds(), area)) return;
-    if (score?.type === 'mate' && score.value > 0) {
-      void showInsights(current, suggestion, score.value, null).catch(() => {});
-      return;
-    }
     const game = new current.Chess(suggestion.fen);
     const played = game.move(suggestion.move);
+    const score = variation?.score;
+    const mate = score?.type === 'mate' && score.value > 0 ? score.value : null;
+    const defense = describeReply(game, variation?.reply);
+    const immediate = immediateThreat(current.Chess, suggestion.fen);
+    suggestion.insights = { mate, trap: null,
+      reason: explainMove(game, played, mate, defense?.reply),
+      threat: immediate || defense?.text || '' };
+    void showInsights(current, suggestion).catch(() => {});
+    if (mate || game.isGameOver()) return;
     const moves = captureCandidates(game, played.to);
-    if (!moves.length || game.isGameOver()) return;
+    if (!moves.length && (immediate || defense)) return;
     current.insightEngine ??= engineFactory(directory, (best, fen, _moves, scores) => {
       const job = current.insightJob;
       if (!job || session !== current || job.suggestion !== current.suggestion || job.fen !== fen ||
           job.suggestion.fen !== current.fen || !scores) return;
       if (!job.defense) {
+        const analysis = job.suggestion.insights;
+        const answer = describeReply(new current.Chess(fen), best);
+        if (!job.immediate && answer) {
+          analysis.threat = answer.text;
+          void showInsights(current, job.suggestion).catch(() => {});
+        }
         const defense = scores.get(best);
         if (defense?.score?.type !== 'cp') return;
         job.defense = defense;
@@ -277,12 +291,18 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
       try {
         const trap = findTrap(current.Chess, fen, job.defense, job.moves.map(move => scores.get(move)));
-        if (trap) void showInsights(current, job.suggestion, null, trap).catch(() => {});
+        if (trap) {
+          const analysis = job.suggestion.insights;
+          analysis.trap = trap;
+          analysis.reason = job.san + ' sonrası rakip ' + trap.capture + ' oynarsa ' + trap.answer +
+            (trap.outcome.endsWith('mat') ? ' ile mat devamı başlar.' : ' ile avantaj kazanırsın.');
+          void showInsights(current, job.suggestion).catch(() => {});
+        }
       } catch {
         // The analysis card is optional if the continuation cannot be replayed.
       }
     }, () => { current.insightEngine = null; });
-    current.insightJob = { suggestion, fen: game.fen(), moves };
+    current.insightJob = { suggestion, san: played.san, fen: game.fen(), moves, immediate };
     current.insightEngine.set(current.insightJob.fen, 1, 450);
   }
   function clearReplies(current) {
@@ -435,7 +455,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
     });
   }
-  function draw(current, move, fen, score) {
+  function draw(current, move, fen, variation) {
     if (session !== current || fen !== current.fen) return;
     const window = current.overlay;
     const update = arrowUpdate(move, current.flipped);
@@ -452,7 +472,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.suggestion = { move, fen, shownAt: performance.now(), randomDelayMs: sampleMoveDelay() };
       status = update.status;
       predictAfterSuggestion(current, move, fen);
-      analyzeInsights(current, current.suggestion, score);
+      analyzeInsights(current, current.suggestion, variation);
     }).catch(() => { if (stillCurrent()) stop('Hamle oku çizilemedi.'); });
   }
   async function tick(current) {
@@ -651,7 +671,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.ready.catch(() => { if (session === current && current.overlay === overlay) stop('Hamle oku hazırlanamadı.'); });
     current.engine = engineFactory(directory, (best, fen, moves, scores) => {
       const move = options.auto ? chooseAutoMove(best, moves, options.strength) : best;
-      draw(current, move, fen, scores?.get(move)?.score);
+      draw(current, move, fen, scores?.get(move));
     }, () => {
       if (session === current && current.overlay === overlay) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
     });
