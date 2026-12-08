@@ -4,7 +4,15 @@ const colorAt = (bitmap, index) => bitmap.readUIntLE(index * 4, 3);
 const contrast = (a, b) => Math.max(Math.abs((a & 255) - (b & 255)),
   Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)), Math.abs((a >> 16) - (b >> 16)));
 
-function axisSpans(bitmap, width, height, vertical) {
+// Quantized brightness lets the run detector tolerate grain and small color changes.
+function toneAt(bitmap, index) {
+  const i = index * 4;
+  const tone = (bitmap[i] + 2 * bitmap[i + 1] + bitmap[i + 2]) / 4;
+  const level = Math.min(255, Math.round(tone / 32) * 32);
+  return level * 0x010101;
+}
+
+function axisSpans(bitmap, width, height, vertical, pixel, textured) {
   const across = vertical ? height : width;
   const lines = vertical ? width : height;
   const groups = new Map();
@@ -15,9 +23,9 @@ function axisSpans(bitmap, width, height, vertical) {
     const stride = vertical ? width : 1;
     const runs = [];
     let start = 0;
-    let color = colorAt(bitmap, base);
+    let color = pixel(bitmap, base);
     for (let pos = 1; pos <= across; pos++) {
-      const next = pos < across ? colorAt(bitmap, base + pos * stride) : -1;
+      const next = pos < across ? pixel(bitmap, base + pos * stride) : -1;
       if (next === color) continue;
       if (pos - start >= 10) runs.push({ start, end: pos, color });
       start = pos;
@@ -28,15 +36,17 @@ function axisSpans(bitmap, width, height, vertical) {
       const [a, b, c, d] = runs.slice(i, i + 4);
       if (a.color !== c.color || b.color !== d.color ||
           contrast(a.color, b.color) < 30) continue;
-      if ([b.start - a.end, c.start - b.end, d.start - c.end].some(gap => gap > 9)) continue;
-      const pitch = (d.start - b.start) / 2;
-      if (pitch < 17 || Math.abs(c.start - b.start - pitch) > 3.5) continue;
+      if ([b.start - a.end, c.start - b.end, d.start - c.end].some(gap => gap > (textured ? 23 : 9))) continue;
+      const boundary = (before, after) => textured ? (before.end + after.start) / 2 : after.start;
+      const first = boundary(a, b), middle = boundary(b, c), last = boundary(c, d);
+      const pitch = (last - first) / 2;
+      if (pitch < 17 || Math.abs(middle - first - pitch) > 3.5) continue;
       const colors = a.color < b.color ? [a.color, b.color] : [b.color, a.color];
       const palette = colors.join(':');
       if (!groups.has(palette)) groups.set(palette, new Map());
       const spans = groups.get(palette);
       for (let offset = 1; offset <= 5; offset++) {
-        const edge = b.start - offset * pitch;
+        const edge = first - offset * pitch;
         const end = edge + pitch * 8;
         if (edge < -5 || end > across + 5) continue;
         const from = Math.max(0, Math.round(edge));
@@ -66,15 +76,26 @@ function locateBoards(image) {
   const { width, height } = image.getSize();
   const bitmap = image.toBitmap();
   if (width < 136 || height < 136 || bitmap.length !== width * height * 4) return [];
-  const xs = axisSpans(bitmap, width, height, false);
-  const ys = axisSpans(bitmap, width, height, true);
+  const exact = locateGrid(bitmap, width, height, colorAt, false);
+  const textured = locateGrid(bitmap, width, height, toneAt, true);
+  return [...exact, ...textured.filter(rect => !exact.some(other => sameBoard(rect, other)))];
+}
+
+function sameBoard(a, b) {
+  return Math.abs(a.x - b.x) < Math.min(a.width, b.width) / 3 &&
+    Math.abs(a.y - b.y) < Math.min(a.height, b.height) / 3;
+}
+
+function locateGrid(bitmap, width, height, pixel, textured) {
+  const xs = axisSpans(bitmap, width, height, false, pixel, textured);
+  const ys = axisSpans(bitmap, width, height, true, pixel, textured);
   const candidates = [];
   for (const [palette, columns] of xs) {
     for (const x of columns) for (const y of ys.get(palette) || []) {
       if (Math.abs(x.length - y.length) > 5 || x.from + x.length > width || y.from + y.length > height ||
           x.firstLine >= y.from + y.length || x.lastLine < y.from ||
           y.firstLine >= x.from + x.length || y.lastLine < x.from) continue;
-      const sample = (col, row) => colorAt(bitmap, Math.floor(y.from + row * y.length / 8) * width +
+      const sample = (col, row) => pixel(bitmap, Math.floor(y.from + row * y.length / 8) * width +
         Math.floor(x.from + col * x.length / 8));
       const matchesByParity = [0, 0];
       for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
@@ -86,7 +107,7 @@ function locateBoards(image) {
         }
       }
       const matches = Math.max(...matchesByParity);
-      if (matches < 52) continue;
+      if (matches < (textured ? 45 : 52)) continue;
       const corners = [[0, 0], [7, 0], [0, 7], [7, 7]];
       if (corners.filter(([col, row]) => [sample(col + .16, row + .80), sample(col + .82, row + .18)]
         .some(c => contrast(c, x.colors[0]) < 16 || contrast(c, x.colors[1]) < 16)).length < 3) continue;
@@ -95,8 +116,7 @@ function locateBoards(image) {
   }
   const boards = [];
   for (const { rect } of candidates.sort((a, b) => b.score - a.score)) {
-    if (!boards.some(other => Math.abs(rect.x - other.x) < Math.min(rect.width, other.width) / 3 &&
-        Math.abs(rect.y - other.y) < Math.min(rect.height, other.height) / 3)) boards.push(rect);
+    if (!boards.some(other => sameBoard(rect, other))) boards.push(rect);
   }
   return boards;
 }
