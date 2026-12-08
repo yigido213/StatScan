@@ -33,7 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
-- Chess board capture latency (Codex): started.
+- Satranç Analizi ekran taraması — Codex: tamamlandı. Doğrulanmış tahtada 500 ms, yeniden okumada 1 sn. Motorun 2 sn arama süresi korunur. Zamanlama, otomatik hamle gecikmesi ve ekran görüntüsüyle Electron takibi doğrulandı (Kovan beta 0.9.7).
 - Satranç Analizi otomatik hamle gecikmesi — Codex: tamamlandı. Ayarlarda 0–10 saniye. Arayüz, simüle masaüstünde gecikme ve iptal ile depo güncelleyici kontrolleri geçti (Kovan beta 0.9.6).
 - Satranç Analizi hamle gücü — Codex: tamamlandı. %0–100 ayarı ana Stockfish önerisini değiştirir. Arayüz, motor ve depo güncelleyici kontrolleri geçti (Kovan beta 0.9.5).
 - İşlem renkleri ve Minecraft Sunucu Yöneticisi — Codex: tamamlandı. Yedi sağlayıcının kurulumu, otomatik Java indirme, profil akışı ve Paper/Fabric/Forge/Quilt başlatma ve durdurma doğrulandı (Kovan beta 0.7.1).

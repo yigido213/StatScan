@@ -7,6 +7,8 @@ const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const { createChessMouse } = require('./chess-mouse.js');
+const BOARD_POLL_MS = 500;
+const BOARD_RETRY_MS = 1000;
 const ARROW_HOLD_MS = 3000;
 const PROMOTION_HOLD_MS = 12000;
 const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
@@ -191,7 +193,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     session = null;
     status = message;
     if (!old) return;
-    clearInterval(old.timer);
+    clearTimeout(old.timer);
     if (old.shortcut || old.awaitingAutoTarget) globalShortcut.unregister(key);
     if (old.stopShortcut) globalShortcut.unregister('F9');
     old.engine?.close();
@@ -391,9 +393,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     }).catch(() => { if (session === current) stop('Hamle oku çizilemedi.'); });
   }
   async function tick(current) {
+    if (session !== current) return;
     if (!canUse()) { stop(); return; }
-    if (session !== current || current.reading) return;
-    current.reading = true;
+    const startedAt = performance.now();
+    let confirmed = false;
     try {
       const { bounds, scaleFactor, id } = current.display;
       const mainMask = current.overlay.isVisible() ? current.mask : undefined;
@@ -459,6 +462,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         }
       }
       if (position) {
+        confirmed = true;
         current.unread = 0;
         current.unreadSince = null;
       }
@@ -489,7 +493,11 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     } catch (error) {
       if (session === current) stop(error.message);
     } finally {
-      current.reading = false;
+      if (session === current) {
+        const interval = confirmed ? BOARD_POLL_MS : BOARD_RETRY_MS;
+        const elapsed = performance.now() - startedAt;
+        current.timer = setTimeout(() => void tick(current), Math.max(0, interval - elapsed));
+      }
     }
   }
   function selectCorner(current) {
@@ -526,7 +534,6 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
           y: current.first.y + Math.floor(height / 2) }));
       }
     }
-    current.timer = setInterval(() => void tick(current), 1000);
     current.captureStartedAt = Date.now();
     void tick(current);
   }
