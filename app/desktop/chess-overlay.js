@@ -196,7 +196,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   engineFactory = createEngine, mouseFactory = createChessMouse }) {
   let session;
   let status = 'Kapalı';
-  let options = { predict: 0, auto: false, strength: 100, moveDelaySeconds: -1 };
+  let options = { predict: 0, auto: false, strength: 100, moveDelaySeconds: -1, botRematch: false };
   function analyzeMove(current) {
     const count = options.auto && options.strength < 100 ? 3 : 1;
     const skill = options.auto ? MAX_ENGINE_SKILL : Math.floor(options.strength * MAX_ENGINE_SKILL / 100);
@@ -378,6 +378,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       predict: [1, 3].includes(value?.predict) ? value.predict : 0,
       auto: value?.auto === true && (!session || session.stopShortcut !== false),
       strength: Number.isInteger(value?.strength) ? Math.max(0, Math.min(100, value.strength)) : options.strength,
+      botRematch: typeof value?.botRematch === 'boolean' ? value.botRematch : options.botRematch,
       moveDelaySeconds: Number.isInteger(value?.moveDelaySeconds)
         ? Math.max(-1, Math.min(10, value.moveDelaySeconds)) : options.moveDelaySeconds
     };
@@ -386,7 +387,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const movePolicyChanged = options.strength !== next.strength ||
       (options.auto !== next.auto && next.strength < 100);
     options = next;
-    if (session && !next.auto) {
+    if (session && (!next.auto || (!next.botRematch && session.checkingRematch))) {
       session.autoReadyAt = null;
       session.mouse?.close();
       session.mouse = null;
@@ -425,6 +426,20 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
     });
   }
+  function tryBotRematch(current) {
+    const mouse = current.mouse;
+    if (!options.auto || !options.botRematch || !mouse?.rematch || current.clicking || current.checkingRematch ||
+        performance.now() < (current.nextRematchCheck ?? 0)) return;
+    current.checkingRematch = true;
+    current.nextRematchCheck = performance.now() + 1800;
+    void mouse.rematch().then(started => {
+      if (session !== current || current.mouse !== mouse || !started) return;
+      current.rematchStarted = true;
+      status = 'Bot rövanşı başlatıldı. Yeni tahta bekleniyor…';
+    }).catch(() => {}).finally(() => {
+      current.checkingRematch = false;
+    });
+  }
   function predictAfterSuggestion(current, move, fen) {
     if (!options.predict) return;
     const game = new current.Chess(fen);
@@ -433,7 +448,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   }
   function autoWaitRemaining(current) {
     const suggestion = current?.suggestion;
-    if (!suggestion || !current.mouse || current.clicking || current.unread || !options.auto ||
+    if (!suggestion || !current.mouse || current.clicking || current.checkingRematch || current.rematchStarted || current.unread || !options.auto ||
         suggestion.fen !== current.fen || current.clickedFen === current.fen || suggestion.move.length === 5) return null;
     const { shownAt, randomDelayMs } = suggestion;
     const waitFrom = Math.max(shownAt, current.autoReadyAt ?? shownAt);
@@ -494,6 +509,11 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const startedAt = performance.now();
     let confirmed = false;
     try {
+      if (current.rematchStarted) {
+        current.rematchStarted = false;
+        resetBoard(current);
+        current.waitForOpening = true;
+      }
       if (!current.overlay) {
         confirmed = await findBoard(current);
         return;
@@ -532,6 +552,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (!position) {
         current.unread = (current.unread || 0) + 1;
         current.unreadSince ??= Date.now();
+        tryBotRematch(current);
         const menuVisible = current.promotion && promotionMenuVisible(masks, current.promotion.slice(2, 4));
         const completed = current.promotion && !menuVisible && current.tracker.promotionComplete(masks, current.promotion);
         const hold = menuVisible ? PROMOTION_HOLD_MS : ARROW_HOLD_MS;
@@ -577,7 +598,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         : 'Konum doğrulanamadı. Taşların ve son hamle vurgusunun görünür kalmasını sağla.';
       else if (!fen) status = 'Rakibin hamlesi bekleniyor.';
       else if (!current.suggestion) status = 'Hamle hesaplanıyor…';
-      if (position) bindAutoTarget(current);
+      if (position) {
+        bindAutoTarget(current);
+        if (options.botRematch && options.auto && new current.Chess(position.fen).isGameOver()) tryBotRematch(current);
+      }
       if (fen && current.suggestion) playSuggestion(current, fen);
     } catch (error) {
       if (session === current) stop(error.message);
@@ -641,6 +665,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     }
     const oriented = flipped ? masks.slice().reverse() : masks;
     const early = tracker(current.Chess, oriented);
+    if (current.waitForOpening && !early) {
+      status = 'Bot rövanşı başlatıldı. Yeni tahta bekleniyor…';
+      return false;
+    }
     const candidate = early || tracker(current.Chess, oriented, true);
     if (!candidate) {
       current.initialCandidate = null;
@@ -654,6 +682,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       return false;
     }
     current.initialCandidate = null;
+    current.waitForOpening = false;
     current.tracker = candidate;
     current.flipped = flipped;
     current.side = flipped ? 'b' : 'w';

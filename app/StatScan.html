@@ -8991,7 +8991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.0.2';
+  const KOVAN_VER = '1.0.3';
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -9132,6 +9132,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('option', { value: '0' }, 'Kapalı'), h('option', { value: '1' }, 'Tek tahmin'),
       h('option', { value: '3' }, 'Çoklu tahmin · 3 hamle'));
     const auto = h('input', { id: 'chess-auto', type: 'checkbox' });
+    const botRematch = h('input', { id: 'chess-bot-rematch', type: 'checkbox', disabled: true });
     const moveDelay = h('select', { id: 'chess-move-delay' },
       h('option', { value: '-1' }, 'Konuma göre · 40 sn’ye kadar'),
       h('option', { value: '0' }, 'Beklemeden'),
@@ -9149,6 +9150,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-predict' }, 'Rakip tahmini'), predict,
           h('label', {}, auto, ' Otomatik oyna'), h('label', { for: 'chess-move-delay' }, 'Hamle öncesi bekleme'), moveDelay),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-strength' }, 'Hamle gücü'), strength, strengthValue),
+        h('div', { class: 'cv-actions' }, h('label', {}, botRematch, ' Bot maçı bitince rövanş başlat')),
         h('p', { class: 'cv-file' }, 'Bot maçlarında tahtayı önde tut. F9 takibi durdurur. Terfi taşını menüden sen seçersin.')),
       preview);
     let checking = false;
@@ -9165,6 +9167,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         stop.disabled = !state.active;
         if (state.options) {
           auto.checked = state.options.auto;
+          botRematch.checked = state.options.botRematch === true;
+          botRematch.disabled = !state.allowed || !auto.checked;
           auto.disabled = moveDelay.disabled = !state.allowed;
           moveDelay.value = String(state.options.moveDelaySeconds ?? -1);
           predict.value = String(state.options.predict);
@@ -9189,12 +9193,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     async function saveOptions() {
       await host?.chessOptions?.({
         predict: Number(predict.value), auto: auto.checked, strength: strength.valueAsNumber,
-        moveDelaySeconds: Number(moveDelay.value)
+        moveDelaySeconds: Number(moveDelay.value), botRematch: botRematch.checked
       }).catch(() => {});
       await refresh();
     }
     strength.oninput = () => { strengthValue.value = '%' + strength.value; };
-    moveDelay.onchange = strength.onchange = predict.onchange = auto.onchange = saveOptions;
+    botRematch.onchange = moveDelay.onchange = strength.onchange = predict.onchange = auto.onchange = saveOptions;
     window.addEventListener('hashchange', () => setTimeout(refresh, 0));
     setInterval(refresh, 750);
   })();

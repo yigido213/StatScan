@@ -22,6 +22,9 @@ public static class ChessMouse {
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
     private static IntPtr target;
+    public static IntPtr ForegroundTarget() {
+        return target != IntPtr.Zero && GetForegroundWindow() == target ? target : IntPtr.Zero;
+    }
     private static IntPtr RootAt(int x, int y) {
         return GetAncestor(WindowFromPoint(new Point{X=x, Y=y}), 2);
     }
@@ -79,9 +82,68 @@ public static class ChessMouse {
     }
 }
 '@
+function Test-BotUrl([string]$value) {
+  $value = $value.Trim()
+  if ($value -notmatch '^[a-z]+://') { $value = 'https://' + $value }
+  $url = $null
+  return ([Uri]::TryCreate($value, [UriKind]::Absolute, [ref]$url) -and $url.Scheme -eq 'https' -and
+    $url.IsDefaultPort -and !$url.UserInfo -and $url.Host -in @('chess.com','www.chess.com') -and
+    $url.AbsolutePath -match '^/([a-z]{2}(-[a-z]{2})?/)?play/computer(/login)?/?$')
+}
+
+# Restrict rematches to the browser's real address bar and the bot game document.
+function Test-BotAddress($root) {
+  $edits = $root.FindAll([Windows.Automation.TreeScope]::Descendants,
+    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit))
+  foreach ($edit in $edits) {
+    if ($edit.Current.IsOffscreen -or $edit.Current.Name -notin @('Address and search bar', 'Adres ve arama çubuğu', 'Search or enter address', 'Adresi gir veya ara', 'Search with Google or enter address')) { continue }
+    $ancestor = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($edit)
+    $inPage = $false
+    while ($null -ne $ancestor) {
+      if ($ancestor.Current.ControlType -eq [Windows.Automation.ControlType]::Document) { $inPage = $true; break }
+      $ancestor = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($ancestor)
+    }
+    if ($inPage) { continue }
+    $address = $null
+    if (!$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$address)) { continue }
+    if (Test-BotUrl $address.Current.Value) { return $true }
+  }
+  return $false
+}
+
+function Invoke-BotRematch {
+  $target = [ChessMouse]::ForegroundTarget()
+  if ($target -eq [IntPtr]::Zero) { return $false }
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $root = [Windows.Automation.AutomationElement]::FromHandle($target)
+  if (!(Test-BotAddress $root)) { return $false }
+  $scope = [Windows.Automation.TreeScope]::Descendants
+  $property = [Windows.Automation.AutomationElement]::ControlTypeProperty
+  $documents = @($root.FindAll($scope, [Windows.Automation.PropertyCondition]::new($property, [Windows.Automation.ControlType]::Document)) |
+    Where-Object { !$_.Current.IsOffscreen })
+  $next = @(foreach ($document in $documents) {
+    $buttons = @($document.FindAll($scope, [Windows.Automation.PropertyCondition]::new($property, [Windows.Automation.ControlType]::Button)) |
+      Where-Object { !$_.Current.IsOffscreen -and $_.Current.IsEnabled })
+    $resultButtons = @($buttons | Where-Object { $_.Current.Name.Trim() -in @('New Bot','Yeni Bot','Game Review','Oyun İncelemesi') })
+    if ($resultButtons.Count -gt 0) {
+      $buttons | Where-Object { $_.Current.Name.Trim() -in @('Rematch','Rövanş','New 10 min','New 10 min game','Yeni 10 dk') }
+    }
+  })
+  $tenMinute = @($next | Where-Object { $_.Current.Name.Trim() -in @('New 10 min','New 10 min game','Yeni 10 dk') })
+  if ($tenMinute.Count -gt 0) { $next = $tenMinute }
+  if ($next.Count -ne 1 -or [ChessMouse]::ForegroundTarget() -ne $target -or !(Test-BotAddress $root)) { return $false }
+  $invoke = $null
+  if (!$next[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) { return $false }
+  $invoke.Invoke()
+  return $true
+}
+
 while ($line = [Console]::ReadLine()) {
   $a = $line.Split(' ')
   if ($a[0] -eq 'bind') { $ok = [ChessMouse]::Bind([int]$a[1], [int]$a[2]) }
+  elseif ($a[0] -eq 'rematch') {
+    try { $ok = Invoke-BotRematch } catch { $ok = $false }
+  }
   else { $ok = [ChessMouse]::Play([int]$a[1], [int]$a[2], [int]$a[3], [int]$a[4]) }
   [Console]::WriteLine($(if ($ok) { 'OK' } else { 'NO' }))
 }
@@ -118,7 +180,8 @@ function createChessMouse(center) {
   child.stdin.on('error', close);
   lines.on('line', (line) => pending?.(line === 'OK'));
   const ready = send(`bind ${center.x} ${center.y}`);
-  return { close, ready, play: async (from, to) => await ready && send(`play ${from.x} ${from.y} ${to.x} ${to.y}`) };
+  return { close, ready, rematch: async () => await ready && send('rematch'),
+    play: async (from, to) => await ready && send(`play ${from.x} ${from.y} ${to.x} ${to.y}`) };
 }
 
 module.exports = { createChessMouse };
