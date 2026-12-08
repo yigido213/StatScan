@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Kovan 1.0.0 chess autoplay motion and strength (Codex): started.
 - Satranç Analizi tuzak ve mat kartları — Codex: tamamlandı. Tahta solunda tıklamaları geçiren kartlar, önerilen hamlenin zorunlu matını ve tuzaklı alışlara karşı en iyi savunmayı gösterir. Stockfish ve Electron örnekleri ile dar yerleşim doğrulandı (Kovan beta 0.9.9).
 - Satranç Analizi otomatik tahta ve renk tespiti — Codex: tamamlandı. Başlat düğmesi ekran görüntüsünden tahta alanını ve alttaki rengi belirler. İki tahta görünüyorsa bekler. Siyah açılış, beyaz maç ortası, tek tuşla durdurma ve otomatik oynama akışı örnek ekranlarla doğrulandı (Kovan beta 0.9.8).
 - Satranç Analizi ekran taraması — Codex: tamamlandı. Doğrulanmış tahtada 500 ms, yeniden okumada 1 sn. Motorun 2 sn arama süresi korunur. Zamanlama, otomatik hamle gecikmesi ve ekran görüntüsüyle Electron takibi doğrulandı (Kovan beta 0.9.7).
