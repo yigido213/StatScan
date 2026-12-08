@@ -7,6 +7,7 @@ const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const { locateBoards, boardOrientation } = require('./chess-board.js');
+const { readVariation, captureCandidates, findTrap, insightBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const BOARD_POLL_MS = 500;
 const BOARD_RETRY_MS = 1000;
@@ -59,33 +60,37 @@ function createEngine(directory, onMove, onFailure) {
   function analyze() {
     if (closed || inFlight || !requested) return;
     const job = requested;
-    inFlight = { job, lines: new Map(), timeout: setTimeout(failed, 3900) };
+    inFlight = { job, lines: new Map(), scores: new Map(), timeout: setTimeout(failed, 3900) };
     processHandle.stdin.write('setoption name Skill Level value ' + job.skill + '\n'
-      + 'setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms + '\n');
+      + 'setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms
+      + (job.searchMoves.length ? ' searchmoves ' + job.searchMoves.join(' ') : '') + '\n');
   }
   processHandle.on('error', failed);
   processHandle.on('exit', failed);
   processHandle.stdin.on('error', failed);
   lines.on('line', (line) => {
     if (!inFlight) return;
-    const pv = /^info .*\bmultipv (\d+)\b.*\bpv ([a-h][1-8][a-h][1-8][qrbn]?)\b/.exec(line);
-    if (pv) inFlight.lines.set(Number(pv[1]), pv[2]);
+    const variation = readVariation(line);
+    if (variation) {
+      inFlight.lines.set(variation.rank, variation.move);
+      if (variation.score) inFlight.scores.set(variation.move, variation);
+    }
     const result = /^bestmove ([a-h][1-8][a-h][1-8][qrbn]?|\(none\))/.exec(line);
     if (!result) return;
-    const { job, lines: variants } = inFlight;
+    const { job, lines: variants, scores } = inFlight;
     clearTimeout(inFlight.timeout);
     inFlight = null;
     if (requested === job) {
       requested = null;
       if (result[1] !== '(none)') {
         const moves = [...new Set([result[1], ...[...variants].sort((a, b) => a[0] - b[0]).map(([, move]) => move)])];
-        onMove(result[1], job.fen, moves.slice(0, job.count));
+        onMove(result[1], job.fen, moves.slice(0, job.count), scores);
       }
     }
     analyze();
   });
-  return { close, set(fen, count = 1, ms = 2000, skill = MAX_ENGINE_SKILL) {
-    requested = fen ? { fen, count, ms, skill } : null;
+  return { close, set(fen, count = 1, ms = 2000, skill = MAX_ENGINE_SKILL, searchMoves = []) {
+    requested = fen ? { fen, count, ms, skill, searchMoves } : null;
     analyze();
   } };
 }
@@ -197,6 +202,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (old.stopShortcut) globalShortcut.unregister('F9');
     old.engine?.close();
     old.predictor?.close();
+    closeInsights(old);
     old.mouse?.close();
     if (old.overlay && !old.overlay.isDestroyed()) old.overlay.destroy();
     if (old.replyWindow && !old.replyWindow.isDestroyed()) old.replyWindow.destroy();
@@ -204,6 +210,78 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function hide(current) {
     current.promotion = false;
     current.overlay?.hide();
+    current.insightJob = null;
+    current.insightEngine?.set(null);
+    current.insightWindow?.hide();
+  }
+  function closeInsights(current) {
+    current.insightJob = null;
+    current.insightEngine?.close();
+    current.insightWindow?.destroy();
+    current.insightEngine = null;
+    current.insightWindow = null;
+  }
+  async function showInsights(current, suggestion, mate, trap) {
+    if (!mate && !trap) return;
+    const bounds = insightBounds(current.overlay.getBounds(), current.display.workArea || current.display.bounds);
+    if (!bounds) return;
+    if (!current.insightWindow) {
+      const window = current.insightWindow = new BrowserWindow({ ...bounds, transparent: true, frame: false,
+        show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, alwaysOnTop: true });
+      window.setIgnoreMouseEvents(true);
+      current.insightReady = window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(insightPage()));
+    }
+    const window = current.insightWindow;
+    const valid = () => session === current && current.insightWindow === window && current.suggestion === suggestion &&
+      current.fen === suggestion.fen;
+    await current.insightReady;
+    if (!valid()) return;
+    const text = {
+      mate: mate ? mate + ' hamlede mat' : '',
+      capture: trap ? 'Yemi alırsa ' + trap.capture : '',
+      outcome: trap ? trap.answer + ' · ' + trap.outcome : '',
+      defense: trap ? 'En iyi savunma ' + trap.bestDefense : ''
+    };
+    await window.webContents.executeJavaScript(`(() => {
+      const text = ${JSON.stringify(text)};
+      for (const [id, value] of Object.entries(text)) document.getElementById(id).textContent = value;
+      document.getElementById('mate-card').hidden = !text.mate;
+      document.getElementById('trap-card').hidden = !text.capture;
+    })()`);
+    if (valid()) window.showInactive();
+  }
+  function analyzeInsights(current, suggestion, score) {
+    const area = current.display.workArea || current.display.bounds;
+    if (!insightBounds(current.overlay.getBounds(), area)) return;
+    if (score?.type === 'mate' && score.value > 0) {
+      void showInsights(current, suggestion, score.value, null).catch(() => {});
+      return;
+    }
+    const game = new current.Chess(suggestion.fen);
+    const played = game.move(suggestion.move);
+    const moves = captureCandidates(game, played.to);
+    if (!moves.length || game.isGameOver()) return;
+    current.insightEngine ??= engineFactory(directory, (best, fen, _moves, scores) => {
+      const job = current.insightJob;
+      if (!job || session !== current || job.suggestion !== current.suggestion || job.fen !== fen ||
+          job.suggestion.fen !== current.fen || !scores) return;
+      if (!job.defense) {
+        const defense = scores.get(best);
+        if (defense?.score?.type !== 'cp') return;
+        job.defense = defense;
+        const captures = job.moves.filter(move => move !== best);
+        if (captures.length) current.insightEngine.set(fen, captures.length, 850, MAX_ENGINE_SKILL, captures);
+        return;
+      }
+      try {
+        const trap = findTrap(current.Chess, fen, job.defense, job.moves.map(move => scores.get(move)));
+        if (trap) void showInsights(current, job.suggestion, null, trap).catch(() => {});
+      } catch {
+        // The analysis card is optional if the continuation cannot be replayed.
+      }
+    }, () => { current.insightEngine = null; });
+    current.insightJob = { suggestion, fen: game.fen(), moves };
+    current.insightEngine.set(current.insightJob.fen, 1, 450);
   }
   function clearReplies(current) {
     current.predictions = [];
@@ -353,7 +431,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
     });
   }
-  function draw(current, move, fen) {
+  function draw(current, move, fen, score) {
     if (session !== current || fen !== current.fen) return;
     const window = current.overlay;
     const update = arrowUpdate(move, current.flipped);
@@ -369,6 +447,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.suggestion = { move, fen, shownAt: performance.now() };
       status = update.status;
       predictAfterSuggestion(current, move, fen);
+      analyzeInsights(current, current.suggestion, score);
     }).catch(() => { if (stillCurrent()) stop('Hamle oku çizilemedi.'); });
   }
   async function tick(current) {
@@ -481,6 +560,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function resetBoard(current) {
     current.engine?.close();
     current.predictor?.close();
+    closeInsights(current);
     current.mouse?.close();
     current.overlay?.destroy();
     current.replyWindow?.destroy();
@@ -564,7 +644,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     overlay.setIgnoreMouseEvents(true);
     current.ready = overlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(arrowPage()));
     current.ready.catch(() => { if (session === current && current.overlay === overlay) stop('Hamle oku hazırlanamadı.'); });
-    current.engine = engineFactory(directory, (move, fen) => draw(current, move, fen), () => {
+    current.engine = engineFactory(directory, (move, fen, _moves, scores) =>
+      draw(current, move, fen, scores?.get(move)?.score), () => {
       if (session === current && current.overlay === overlay) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
     });
     current.lastReadAt = Date.now();
