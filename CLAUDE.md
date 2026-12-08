@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- Chess bot rematch automation (Codex): started.
 - Satranç Analizi konuma göre otomatik hamle beklemesi — Codex: tamamlandı. Tek yasal hamlede kısa, karmaşık konumlarda 20–40 sn. Sayaç, sabit süre ve iptal simülasyonu ile gerçek Stockfish çıktısı doğrulandı (Kovan 1.0.2).
 - Satranç Analizi hamle açıklaması ve rakip tehdidi — Codex: tamamlandı. Kartlar tahtanın soluna, yer yoksa sağına çıkar. Mat, at çatalı, taş alma ve Légal tuzağı örnekleri doğrulandı (Kovan 1.0.1).
 - Kovan 1.0.0 — Codex: tamamlandı. Beta etiketi kaldırıldı. Otomatik satrançta Bézier fare hareketi, rastgele bekleme ve üç adaylı hamle gücü doğrulandı. Windows test penceresinde iki tıklama ve ara imleç konumları ölçüldü.
