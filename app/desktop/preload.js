@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
     ipcRenderer.on('kovan:update-progress', (_event, phase) => listener(phase));
   },
   chessState: () => call('chess:state'),
-  chessStart: (side) => call('chess:start', side),
+  chessStart: () => call('chess:start'),
   chessStop: () => call('chess:stop'),
   redactCopy: (bytes) => call('redact:copy', bytes),
   chessOptions: (options) => call('chess:setOptions', options),

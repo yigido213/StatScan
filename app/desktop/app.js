@@ -475,11 +475,11 @@ function start(ctx) {
         canUse: () => !!host.access && !host.access.isBlocked() && accessModule.OWNER_IDS.includes(host.access.id())
       });
       for (const method of ['state', 'start', 'stop', 'setOptions']) {
-        ipcMain.handle('chess:' + method, (event, side) => {
+        ipcMain.handle('chess:' + method, (event, options) => {
           const frame = event.senderFrame;
           if (event.sender !== win?.webContents || !frame || frame.parent ||
               frame.url.split('#')[0] !== pageURL || !chess.state().allowed) return { allowed: false };
-          return method === 'start' || method === 'setOptions' ? chess[method](side) : chess[method]();
+          return method === 'setOptions' ? chess.setOptions(options) : chess[method]();
         });
       }
     }

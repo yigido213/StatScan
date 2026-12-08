@@ -6,6 +6,7 @@ const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
+const { locateBoards, boardOrientation } = require('./chess-board.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const BOARD_POLL_MS = 500;
 const BOARD_RETRY_MS = 1000;
@@ -179,7 +180,6 @@ function predictionArrows(moves, flipped) {
 
 function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse,
   engineFactory = createEngine, mouseFactory = createChessMouse }) {
-  const key = 'F8';
   let session;
   let status = 'Kapalı';
   let options = { predict: 0, auto: false, strength: 100, moveDelaySeconds: 0 };
@@ -194,7 +194,6 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     status = message;
     if (!old) return;
     clearTimeout(old.timer);
-    if (old.shortcut || old.awaitingAutoTarget) globalShortcut.unregister(key);
     if (old.stopShortcut) globalShortcut.unregister('F9');
     old.engine?.close();
     old.predictor?.close();
@@ -225,11 +224,13 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         + '<style>body{margin:0}svg{width:100vw;height:100vh;display:block}</style><svg viewBox="0 0 8 8" preserveAspectRatio="none"></svg>';
       current.replyReady = window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
     }
+    const window = current.replyWindow;
+    const stillCurrent = () => session === current && current.replyWindow === window && current.predictionFen === fen && options.predict;
     await current.replyReady;
-    if (session !== current || current.predictionFen !== fen || !options.predict) return;
+    if (!stillCurrent()) return;
     const { markup, mask } = predictionArrows(moves, current.flipped);
-    await current.replyWindow.webContents.executeJavaScript('document.querySelector("svg").innerHTML = ' + JSON.stringify(markup));
-    if (session !== current || current.predictionFen !== fen || !options.predict) return;
+    await window.webContents.executeJavaScript('document.querySelector("svg").innerHTML = ' + JSON.stringify(markup));
+    if (!stillCurrent()) return;
     current.replyMask = mask;
     if (!current.clicking) {
       current.replyWindow.showInactive();
@@ -251,8 +252,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.predictions = lines.map((move) => {
         try { return new current.Chess(found).move(move).san; } catch { return move; }
       });
+      const board = current.overlay;
       void showReplies(current, found, lines).catch(() => {
-        if (session !== current) return;
+        if (session !== current || current.overlay !== board) return;
         if (current.replyWindow && !current.replyWindow.isDestroyed()) current.replyWindow.destroy();
         current.replyWindow = null;
       });
@@ -266,30 +268,20 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function setOptions(value) {
     const next = {
       predict: [1, 3].includes(value?.predict) ? value.predict : 0,
-      auto: value?.auto === true,
+      auto: value?.auto === true && (!session || session.stopShortcut !== false),
       strength: Number.isInteger(value?.strength) ? Math.max(0, Math.min(100, value.strength)) : options.strength,
       moveDelaySeconds: Number.isInteger(value?.moveDelaySeconds)
         ? Math.max(0, Math.min(10, value.moveDelaySeconds)) : options.moveDelaySeconds
     };
     if (!canUse()) return false;
-    const enabling = next.auto && !options.auto;
     const changed = options.predict !== next.predict;
     const strengthChanged = options.strength !== next.strength;
     options = next;
     if (session && !next.auto) {
-      if (session.awaitingAutoTarget) globalShortcut.unregister(key);
-      session.awaitingAutoTarget = false;
+      session.autoReadyAt = null;
       session.mouse?.close();
       session.mouse = null;
       session.clicking = false;
-    }
-    if (session?.overlay && enabling) {
-      const current = session;
-      current.awaitingAutoTarget = current.stopShortcut && globalShortcut.register(key, () => bindAutoTarget(current));
-      if (!current.awaitingAutoTarget) {
-        options.auto = false;
-        status = 'Otomatik oynama açılamadı. F8 ve F9 kısayolları kullanılabilir olmalı.';
-      }
     }
     if (session?.fen && strengthChanged && session.clickedFen !== session.fen && !session.promotion) {
       session.suggestion = null;
@@ -308,37 +300,21 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     return true;
   }
   function bindAutoTarget(current) {
-    if (session !== current || !current.awaitingAutoTarget || !options.auto) return;
-    const point = screen.getCursorScreenPoint();
-    const rect = current.overlay.getBounds();
-    if (point.x < rect.x || point.y < rect.y || point.x >= rect.x + rect.width || point.y >= rect.y + rect.height) return;
-    globalShortcut.unregister(key);
-    current.awaitingAutoTarget = false;
-    const visible = current.overlay.isVisible();
-    current.overlay.hide();
+    if (!options.auto || !current.stopShortcut || current.mouse || performance.now() < (current.nextAutoBindAt ?? 0)) return;
+    const { x, y, width, height } = current.overlay.getBounds();
+    const point = screen.dipToScreenPoint({ x: x + Math.floor(width / 2), y: y + Math.floor(height / 2) });
+    current.nextAutoBindAt = performance.now() + 2000;
     current.clicking = true;
-    current.replyWindow?.hide();
-    try {
-      const mouse = mouseFactory(screen.dipToScreenPoint(point));
-      current.mouse = mouse;
-      void mouse.ready.then((bound) => {
-        if (session !== current || current.mouse !== mouse) return;
-        current.clicking = false;
-        if (!bound) {
-          setOptions({ ...options, auto: false });
-          status = 'Otomatik oynama açılamadı. Tahta penceresini öne al.';
-        } else {
-          current.autoReadyAt = performance.now();
-        }
-        if (visible && current.suggestion?.fen === current.fen && current.clickedFen !== current.fen) current.overlay.showInactive();
-        if (current.replyMask && current.predictions.length) current.replyWindow?.showInactive();
-        if (current.overlay.isVisible()) current.overlay.moveTop();
-      });
-    } catch {
+    const mouse = current.mouse = mouseFactory(point);
+    void mouse.ready.then((bound) => {
+      if (session !== current || current.mouse !== mouse) return;
       current.clicking = false;
-      setOptions({ ...options, auto: false });
-      status = 'Otomatik oynama başlatılamadı.';
-    }
+      if (bound) current.autoReadyAt = performance.now();
+      else {
+        mouse.close();
+        current.mouse = null;
+      }
+    });
   }
   function predictAfterSuggestion(current, move, fen) {
     if (!options.predict) return;
@@ -362,10 +338,12 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.overlay.hide();
     current.clicking = true;
     current.replyWindow?.hide();
-    current.mouse.play(square(points[0], points[1]), square(points[2], points[3])).then((played) => {
+    const mouse = current.mouse;
+    mouse.play(square(points[0], points[1]), square(points[2], points[3])).then((played) => {
+      if (session !== current || current.mouse !== mouse) return;
       current.clicking = false;
-      if (session === current && current.replyMask && current.predictions.length) current.replyWindow?.showInactive();
-      if (session !== current || !options.auto || fen !== current.fen) return;
+      if (current.replyMask && current.predictions.length) current.replyWindow?.showInactive();
+      if (!options.auto || fen !== current.fen) return;
       if (played) status = 'Hamle oynandı · ' + move.slice(0, 2) + ' → ' + move.slice(2);
       else {
         current.overlay.showInactive();
@@ -380,17 +358,18 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const window = current.overlay;
     const update = arrowUpdate(move, current.flipped);
     const { strength } = options;
+    const stillCurrent = () => session === current && current.overlay === window && fen === current.fen && strength === options.strength;
     current.ready.then(async () => {
-      if (session !== current || fen !== current.fen || strength !== options.strength) return;
+      if (!stillCurrent()) return;
       await window.webContents.executeJavaScript(update.script);
-      if (session !== current || fen !== current.fen || strength !== options.strength) return;
+      if (!stillCurrent()) return;
       current.mask = update.mask;
       current.promotion = update.promotion ? move : null;
       window.showInactive();
       current.suggestion = { move, fen, shownAt: performance.now() };
       status = update.status;
       predictAfterSuggestion(current, move, fen);
-    }).catch(() => { if (session === current) stop('Hamle oku çizilemedi.'); });
+    }).catch(() => { if (stillCurrent()) stop('Hamle oku çizilemedi.'); });
   }
   async function tick(current) {
     if (session !== current) return;
@@ -398,6 +377,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const startedAt = performance.now();
     let confirmed = false;
     try {
+      if (!current.overlay) {
+        confirmed = await findBoard(current);
+        return;
+      }
       const { bounds, scaleFactor, id } = current.display;
       const mainMask = current.overlay.isVisible() ? current.mask : undefined;
       const replyMask = current.replyWindow?.isVisible() ? current.replyMask : undefined;
@@ -409,39 +392,23 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (session !== current) return;
       const image = sources.find((source) => source.display_id === String(id))?.thumbnail;
       if (!image || image.isEmpty()) {
-        if (Date.now() - (current.lastReadAt || current.captureStartedAt) >= ARROW_HOLD_MS) {
-          current.fen = null;
-          hide(current);
-          clearReplies(current);
-          current.engine.set(null);
-          status = 'Ekran görüntüsü bekleniyor…';
-        }
+        if (Date.now() - current.lastReadAt >= ARROW_HOLD_MS) resetBoard(current);
         return;
       }
       current.lastReadAt = Date.now();
       const { width, height } = image.getSize();
       const px = width / bounds.width;
       const py = height / bounds.height;
-      const selection = { x: (current.region.x - bounds.x) * px, y: (current.region.y - bounds.y) * py,
-        width: current.region.width * px, height: current.region.height * py };
-      const rect = current.rect || alignBoard(image, selection);
-      const masks = readSquares(image, rect, current.flipped, mask);
-      if (masks && !current.tracker) {
-        current.tracker = tracker(current.Chess, masks);
-        if (!current.tracker) {
-          const candidate = tracker(current.Chess, masks, true);
-          const fen = candidate?.position().fen;
-          if (fen && fen === current.initialCandidate) current.tracker = candidate;
-          current.initialCandidate = fen;
-        }
+      const left = Math.round((current.region.x - bounds.x) * px);
+      const top = Math.round((current.region.y - bounds.y) * py);
+      const right = Math.round((current.region.x + current.region.width - bounds.x) * px);
+      const bottom = Math.round((current.region.y + current.region.height - bounds.y) * py);
+      const rect = { x: left, y: top, width: right - left, height: bottom - top };
+      const masks = croppedMasks(image, rect, current.flipped, mask);
+      if (!masks) {
+        resetBoard(current);
+        return;
       }
-      if (current.tracker && !current.rect) {
-        current.rect = rect;
-        const { x, y, width: boardWidth, height: boardHeight } = rect;
-        current.overlay.setBounds({ x: bounds.x + Math.round(x / px), y: bounds.y + Math.round(y / py),
-          width: Math.round(boardWidth / px), height: Math.round(boardHeight / py) });
-      }
-      if (!current.tracker || !masks) { status = 'Konum doğrulanıyor… Tahtanın tamamı ve son hamle vurgusu görünür kalmalı.'; return; }
       const observedTurn = current.tracker.visibleTurn(masks);
       const opponentTurn = observedTurn && observedTurn !== current.side;
       let position = current.tracker.update(masks, current.unread >= 1 && !mainMask && !replyMask, observedTurn);
@@ -453,6 +420,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         const hold = menuVisible ? PROMOTION_HOLD_MS : ARROW_HOLD_MS;
         if (replyMask && current.unread >= 2) clearReplies(current);
         if (!completed && !opponentTurn && Date.now() - current.unreadSince < hold) return;
+      }
+      if (!position && Date.now() - current.unreadSince >= PROMOTION_HOLD_MS && !current.promotion) {
+        resetBoard(current);
+        return;
       }
       if (!position && current.tracker.ply() < 4 && current.unread % 3 === 2 && !mask) {
         const recovered = tracker(current.Chess, masks);
@@ -489,6 +460,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         : 'Konum doğrulanamadı. Taşların ve son hamle vurgusunun görünür kalmasını sağla.';
       else if (!fen) status = 'Rakibin hamlesi bekleniyor.';
       else if (!current.suggestion) status = 'Hamle hesaplanıyor…';
+      if (position) bindAutoTarget(current);
       if (fen && current.suggestion) playSuggestion(current, fen);
     } catch (error) {
       if (session === current) stop(error.message);
@@ -500,59 +472,116 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
     }
   }
-  function selectCorner(current) {
-    const point = screen.getCursorScreenPoint();
-    const display = screen.getDisplayNearestPoint(point);
-    if (!current.first) {
-      current.first = point;
-      current.display = display;
-      status = 'Tahtanın sağ alt köşesine gel ve F8’e bas.';
-      return;
+  function croppedMasks(image, rect, flipped, mask) {
+    const { width, height } = image.getSize();
+    if (rect.x < 0 || rect.y < 0 || rect.x + rect.width > width || rect.y + rect.height > height) return null;
+    const cropped = image.crop(rect);
+    return readSquares(cropped, { x: 0, y: 0, ...cropped.getSize() }, flipped, mask);
+  }
+  function resetBoard(current) {
+    current.engine?.close();
+    current.predictor?.close();
+    current.mouse?.close();
+    current.overlay?.destroy();
+    current.replyWindow?.destroy();
+    Object.assign(current, { overlay: null, engine: null, predictor: null, mouse: null, replyWindow: null,
+      display: null, region: null, tracker: null, position: null, fen: null, suggestion: null, clickedFen: null,
+      mask: null, promotion: null, unread: 0, unreadSince: null, autoReadyAt: null, clicking: false });
+    clearReplies(current);
+    status = 'Tahta yeniden aranıyor…';
+  }
+  async function findBoard(current) {
+    const displays = screen.getAllDisplays();
+    if (!displays.length) return false;
+    const maxWidth = Math.max(...displays.map(display => display.bounds.width * display.scaleFactor));
+    const maxHeight = Math.max(...displays.map(display => display.bounds.height * display.scaleFactor));
+    const scale = Math.min(1, 1920 / maxWidth, 1440 / maxHeight);
+    const sources = await desktopCapturer.getSources({ types: ['screen'], fetchWindowIcons: false,
+      thumbnailSize: { width: Math.round(maxWidth * scale), height: Math.round(maxHeight * scale) } });
+    if (session !== current) return false;
+    const found = [];
+    for (const display of displays) {
+      const image = sources.find(source => source.display_id === String(display.id))?.thumbnail;
+      if (!image || image.isEmpty()) continue;
+      for (const rect of locateBoards(image)) found.push({ image, rect, display });
     }
-    const width = point.x - current.first.x;
-    const height = point.y - current.first.y;
-    if (width < 160 || height < 160 || Math.abs(width / height - 1) > .08 || display.id !== current.display.id) {
-      status = 'Tahtanın sol üst köşesine gel ve F8’e bas.';
-      current.first = null;
-      return;
+    if (found.length !== 1) {
+      current.initialCandidate = null;
+      status = found.length ? 'Birden fazla tahta görünür. Analiz edeceğin tahtayı tek başına açık bırak.'
+        : 'Tahta aranıyor… Oyun penceresini öne al ve tahtanın tamamını göster.';
+      return false;
     }
-    globalShortcut.unregister(key);
-    current.shortcut = false;
-    current.region = { ...current.first, width, height };
+    const [{ image, rect: located, display }] = found;
+    const rect = alignBoard(image, located);
+    const cropped = image.crop(rect);
+    const masks = readSquares(cropped, { x: 0, y: 0, ...cropped.getSize() }, false);
+    const flipped = boardOrientation(cropped, masks);
+    if (flipped === null) {
+      current.initialCandidate = null;
+      status = 'Tahta bulundu. Renk yönü okunamadı. Tahtanın kenar koordinatları görünür olmalı.';
+      return false;
+    }
+    const oriented = flipped ? masks.slice().reverse() : masks;
+    const early = tracker(current.Chess, oriented);
+    const candidate = early || tracker(current.Chess, oriented, true);
+    if (!candidate) {
+      current.initialCandidate = null;
+      status = 'Tahta bulundu. Konum için taşları ve son hamle vurgusunu görünür bırak.';
+      return false;
+    }
+    const target = JSON.stringify([display.id, rect, flipped, candidate.position().fen]);
+    if (!early && current.initialCandidate !== target) {
+      current.initialCandidate = target;
+      status = 'Tahta bulundu. Konum doğrulanıyor…';
+      return false;
+    }
+    current.initialCandidate = null;
+    current.tracker = candidate;
+    current.flipped = flipped;
+    current.side = flipped ? 'b' : 'w';
+    current.display = display;
+    const size = image.getSize();
+    const { bounds } = display;
+    const dx = bounds.width / size.width;
+    const dy = bounds.height / size.height;
+    current.region = { x: bounds.x + Math.round(rect.x * dx), y: bounds.y + Math.round(rect.y * dy),
+      width: Math.round(rect.width * dx), height: Math.round(rect.height * dy) };
+    openBoard(current);
+    const position = candidate.position();
+    current.position = position;
+    current.fen = position.turn === current.side ? position.fen : null;
+    bindAutoTarget(current);
+    if (current.fen) analyzeMove(current);
+    else {
+      status = 'Rakibin hamlesi bekleniyor.';
+      suggestReply(current, position.fen);
+    }
+    return true;
+  }
+  function openBoard(current) {
     const overlay = current.overlay = new BrowserWindow({ ...current.region, transparent: true, frame: false,
       show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, alwaysOnTop: true });
     overlay.setIgnoreMouseEvents(true);
     current.ready = overlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(arrowPage()));
-    current.ready.catch(() => { if (session === current) stop('Hamle oku hazırlanamadı.'); });
+    current.ready.catch(() => { if (session === current && current.overlay === overlay) stop('Hamle oku hazırlanamadı.'); });
     current.engine = engineFactory(directory, (move, fen) => draw(current, move, fen), () => {
-      if (session === current) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
+      if (session === current && current.overlay === overlay) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
     });
-    if (options.auto) {
-      if (!current.stopShortcut) setOptions({ ...options, auto: false });
-      else {
-        current.mouse = mouseFactory(screen.dipToScreenPoint({ x: current.first.x + Math.floor(width / 2),
-          y: current.first.y + Math.floor(height / 2) }));
-      }
-    }
-    current.captureStartedAt = Date.now();
-    void tick(current);
+    current.lastReadAt = Date.now();
   }
-  async function start(side) {
-    if (!canUse() || !['w', 'b'].includes(side) || session) return false;
-    const current = session = { side, flipped: side === 'b', fen: null };
+  async function start() {
+    if (!canUse() || session) return false;
+    const current = session = { fen: null };
     status = 'Stockfish hazırlanıyor…';
     try {
       await prepare(directory);
       if (session !== current) return false;
       if (!canUse()) { stop(); return false; }
       current.Chess = require(path.join(directory, 'chess.js')).Chess;
-      current.shortcut = globalShortcut.register(key, () => {
-        try { selectCorner(current); }
-        catch (error) { stop(error.message); }
-      });
-      if (!current.shortcut) { stop('F8 başka bir uygulama tarafından kullanılıyor.'); return false; }
       current.stopShortcut = globalShortcut.register('F9', () => stop());
-      status = 'Tahtanın sol üst köşesine gel ve F8’e bas.';
+      if (!current.stopShortcut) setOptions({ ...options, auto: false });
+      status = 'Tahta aranıyor… Oyun penceresini öne al.';
+      void tick(current);
       return true;
     } catch (error) {
       if (session === current) stop(error.message);
@@ -560,7 +589,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     }
   }
   return { start, stop, setOptions, state: () => ({ allowed: canUse(), active: Boolean(session), options,
-    status: session?.awaitingAutoTarget ? 'Tahta penceresini öne al, fareyi tahtanın üzerine getir ve F8’e bas.' : status,
+    status, side: session?.overlay ? session.side : null,
     predictions: session?.predictions || [], predictionAfter: session?.predictionAfter || '',
     predictionError: session?.predictionError || false }) };
 }

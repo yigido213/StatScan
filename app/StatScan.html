@@ -8991,7 +8991,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = 'beta 0.9.7';
+  const KOVAN_VER = 'beta 0.9.8';
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -9124,7 +9124,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   (function chessOverlayPanel() {
     const root = $('#app-chess');
     const host = window.statscanHost;
-    const side = h('select', { id: 'chess-side' }, h('option', { value: 'w' }, 'Beyaz'), h('option', { value: 'b' }, 'Siyah'));
+    const detectedSide = h('span', { hidden: true });
     const start = h('button', { class: 'cv-btn', type: 'button', 'data-tone': 'positive', disabled: true }, 'Ekran analizini başlat');
     const stop = h('button', { class: 'cv-btn', type: 'button', 'data-tone': 'danger', disabled: true }, 'Durdur');
     const status = h('p', { class: 'cv-live', role: 'status' });
@@ -9142,8 +9142,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const predictions = h('ol', {});
     const preview = h('section', { class: 'cv-res', hidden: true }, h('b', {}, 'Rakip tahminleri'), predictionTitle, predictions);
     root.append(h('h2', {}, 'Satranç Analizi'),
-      h('p', { class: 'cv-file' }, 'F8 ile önce tahtanın sol üst, sonra sağ alt köşesini işaretle. Maç ortasında başlatırsan son hamle vurgusu da görünür olmalı.'),
-      h('div', { class: 'cv-actions' }, h('label', { for: 'chess-side' }, 'Taşların'), side, start, stop), status,
+      h('p', { class: 'cv-file' }, 'Analizi başlatıp oyun penceresini öne al. Tahtanın tamamı ve kenar koordinatları görünür kalmalı.'),
+      h('div', { class: 'cv-actions' }, start, stop, detectedSide), status,
       h('section', { class: 'cv-res' }, h('b', {}, 'Ayarlar'),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-predict' }, 'Rakip tahmini'), predict,
           h('label', {}, auto, ' Otomatik oyna'), h('label', { for: 'chess-move-delay' }, 'Hamle öncesi bekleme'), moveDelay),
@@ -9158,7 +9158,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const state = await host.chessState();
         status.textContent = state.allowed ? state.status : 'Bu araç bu kurulumda kullanılamıyor.';
         start.disabled = !state.allowed || state.active;
-        side.disabled = start.disabled;
+        detectedSide.hidden = !state.side;
+        detectedSide.textContent = state.side === 'b' ? 'Taşların siyah' : 'Taşların beyaz';
         stop.disabled = !state.active;
         if (state.options) {
           auto.checked = state.options.auto;
@@ -9181,7 +9182,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       } catch { status.textContent = 'Satranç analizi kullanılamıyor.'; }
       finally { checking = false; }
     }
-    start.onclick = async () => { start.disabled = true; await host.chessStart(side.value).catch(() => {}); await refresh(); };
+    start.onclick = async () => { start.disabled = true; await host.chessStart().catch(() => {}); await refresh(); };
     stop.onclick = async () => { await host.chessStop().catch(() => {}); await refresh(); };
     async function saveOptions() {
       await host?.chessOptions?.({
