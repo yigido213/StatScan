@@ -16,9 +16,9 @@ async function page(vp, withHost = true) {
 let pg = await page(); await pg.goto(URL + '#/taskmgr'); await pg.waitForSelector('#app-taskmgr .sm-t tbody tr', { timeout: 15000 });
 ok((await pg.title()) === 'Görev Yöneticisi · Kovan', 'başlık: Görev Yöneticisi · Kovan');
 ok(await pg.evaluate(() => document.querySelector('#app-taskmgr .sm-seg [data-v="basic"]').getAttribute('aria-pressed')) === 'true', 'varsayılan mod Basic');
-ok(await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-tabs button')].map((b) => b.textContent).join('|')) === 'Süreçler|Başlangıç|Hizmetler', 'Basic sekmeleri: Süreçler | Başlangıç | Hizmetler');
+ok(await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-tabs button')].map((b) => b.textContent).join('|')) === 'Süreçler|Başlangıç|Hizmetler|GPU', 'Basic sekmeleri: Süreçler | Başlangıç | Hizmetler | GPU');
 const heads = await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-t th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim())); ok(heads.join('|') === 'Ad|PID|İşlemci|Bellek|Disk G/Ç', 'Basic sütunları sade: ' + heads.join(', '));
-ok(await pg.evaluate(() => document.querySelectorAll('#app-taskmgr .sm-card').length) === 4 && /%/.test(await pg.textContent('#sm-cpu b')) && /%/.test(await pg.textContent('#sm-mem b')), 'performans kartları (CPU, bellek, disk, sistem) dolu');
+ok(await pg.evaluate(() => document.querySelectorAll('#app-taskmgr .sm-card').length) === 6 && /%/.test(await pg.textContent('#sm-cpu b')) && /%/.test(await pg.textContent('#sm-mem b')), 'performans kartları (CPU, bellek, disk, sistem) dolu');
 const nrows = await pg.evaluate(() => document.querySelectorAll('#app-taskmgr .sm-t tbody tr').length); ok(nrows > 5, 'süreç listesi dolu (' + nrows + ')');
 ok(await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-t tbody tr td:first-child')].some((t) => /node/i.test(t.textContent))), 'çalışan node süreci listede');
 ok(await pg.evaluate(() => document.querySelector('#app-taskmgr .sm-t th[aria-sort="descending"]').dataset.k) === 'cpu', 'varsayılan sıralama: işlemci azalan');
@@ -31,7 +31,7 @@ await pg.click('#app-taskmgr .sm-tabs button:nth-child(3)'); await pg.waitForTim
 // Extended
 await pg.click('#app-taskmgr .sm-seg [data-v="ext"]'); await pg.waitForSelector('#app-taskmgr .sm-t tbody tr', { timeout: 15000 }); await pg.waitForTimeout(400);
 ok(await pg.evaluate(() => localStorage.getItem('kovan.tm.mode')) === 'ext', 'mod tercihi kaydedildi');
-ok(await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-tabs button')].map((b) => b.textContent).join('|')) === 'Süreç ağacı|Tüm süreçler|Hizmetler|Sürücüler|Başlangıç girdileri|Zamanlanmış görevler', 'Extended sekmeleri: ağaç, süreçler, hizmetler, sürücüler, başlangıç, zamanlanmış görevler');
+ok(await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-tabs button')].map((b) => b.textContent).join('|')) === 'Süreç ağacı|Tüm süreçler|Hizmetler|Sürücüler|Başlangıç girdileri|Zamanlanmış görevler|GPU', 'Extended sekmeleri: ağaç, süreçler, hizmetler, sürücüler, başlangıç, zamanlanmış görevler, GPU');
 const eh = await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-t th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim())); ok(['Şüphe', 'Ad', 'PID', 'Üst', 'Bağl.', 'İmza', 'Yol', 'Komut satırı', 'Handle'].every((x) => eh.includes(x)), 'Extended ek sütunlar: ' + eh.join(', '));
 ok(await pg.evaluate(() => /Şüphe|şüphe/.test(document.querySelector('#tm-note').textContent)) && await pg.evaluate(() => !document.querySelector('#tm-exp').hidden), 'Extended: şüphe notu + CSV düğmesi');
 const depth = await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-t tbody tr td:nth-child(2) .sm-name')].map((e) => parseInt(e.style.paddingLeft) || 0)); ok(depth.some((d) => d > 0) && depth.some((d) => d === 0), 'süreç ağacı girintili (üst/alt ilişkisi)');

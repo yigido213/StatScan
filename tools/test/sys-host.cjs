@@ -70,8 +70,28 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
     const hi = await h.handlers['sys:nethist'](); ok(hi.hist.length === 1 && hi.hist[0].total === 9, 'geçmiş: tek uzak uç, 9 yeni bağlantı'); await h.handlers['sys:netreset'](); ok((await h.handlers['sys:nethist']()).hist.length === 0, 'geçmiş sıfırlanır');
     const p = (await h.handlers['sys:procs']()).procs[0]; const sc = S.scoreProc(p, { status: 'NotSigned' }, last.conns.filter((x) => x.pid === 900), {}); ok(sc.level === 'high', 'evil.exe Extended puanı yüksek: ' + sc.score); }
 
+  // --- GPU (sys:gpu): nvidia-smi toplam + PDH surec sayaclari (mock) ---
+  { let tt = 1e12; const smi = 'NVIDIA GeForce RTX 4060 Ti, 72, 6590, 8188, 65'; const pdh = JSON.stringify([
+      { p: '\\yigit\\gpu engine(pid_4242_luid_0x0_engtype_3D)\\utilization percentage', i: 'pid_4242_luid_0x0_engtype_3D', v: 40 },
+      { p: '\\yigit\\gpu engine(pid_4242_luid_0x0_engtype_Copy)\\utilization percentage', i: 'pid_4242_luid_0x0_engtype_Copy', v: 15 },
+      { p: '\\yigit\\gpu process memory(pid_4242_luid_0x0_phys_0)\\dedicated usage', i: 'pid_4242_luid_0x0_phys_0', v: 1073741824 },
+      { p: '\\yigit\\gpu engine(pid_77_luid_0x0_engtype_3D)\\utilization percentage', i: 'pid_77_luid_0x0_engtype_3D', v: 3 }]);
+    const run = async (cmd, args) => { const sc = args[args.length - 1]; if (cmd === 'nvidia-smi.exe') return smi; if (/Get-Counter/.test(sc)) return pdh; return '[]'; };
+    const hg = S.createSysHost({ platform: 'win32', run, now: () => tt, ownPid: 1 });
+    const g = await hg.handlers['sys:gpu']();
+    ok(g.platform === 'win32' && g.gpu && g.gpu.name === 'NVIDIA GeForce RTX 4060 Ti' && g.gpu.util === 72 && g.gpu.temp === 65, 'sys:gpu: toplam GPU adı/kullanım/sıcaklık (nvidia-smi)');
+    ok(g.gpu.vramUsed === 6590 * 1048576 && g.gpu.vramTotal === 8188 * 1048576, 'sys:gpu: VRAM MB → bayt');
+    ok(g.procs.length === 0 && g.ready === false, 'sys:gpu: süreç listesi ilk çağrıda arka planda hazırlanır (önbellek boş)');
+    await new Promise((r) => setTimeout(r, 30)); tt += 10000;
+    const g2 = await hg.handlers['sys:gpu']();
+    const a = g2.procs.find((x) => x.pid === 4242); ok(g2.ready && a && a.gpu === 40 && a.vram === 1073741824, 'sys:gpu: PID 4242 en meşgul motor yüzdesi (max 40, Copy 15) ve VRAM ayrıştırıldı (' + (a && a.gpu) + '%)');
+    ok(g2.procs[0].pid === 4242 && g2.procs.some((x) => x.pid === 77 && x.gpu === 3 && x.vram === 0), 'sys:gpu: GPU kullanımına göre sıralı; yalnızca motor kullanan süreç de listelenir');
+    const hl = S.createSysHost({ platform: 'linux', run: async () => { throw new Error('yok'); }, now: () => tt, ownPid: 1 }); const gl = await hl.handlers['sys:gpu']();
+    ok(gl.gpu === null && Array.isArray(gl.procs) && gl.procs.length === 0, 'sys:gpu: nvidia-smi yokken çökmez, boş döner');
+  }
+
   // --- host kaydi ---
   const { createHost } = require(path.join(__dirname, '../../app/desktop/host.js')); const hh = createHost({ service: { closeAll() {} }, sys: { platform: 'linux' } });
-  ok(['sys:procs', 'sys:sigs', 'sys:detail', 'sys:list', 'sys:net', 'sys:nethist', 'sys:netreset', 'sys:reveal', 'sys:kill'].every((k) => typeof hh.handlers[k] === 'function'), 'createHost: 9 sys kanalı kayıtlı');
+  ok(['sys:procs', 'sys:sigs', 'sys:detail', 'sys:list', 'sys:net', 'sys:nethist', 'sys:netreset', 'sys:reveal', 'sys:kill', 'sys:gpu'].every((k) => typeof hh.handlers[k] === 'function'), 'createHost: 10 sys kanalı kayıtlı');
   console.log(bad ? '\n' + bad + ' HATA' : '\nTÜMÜ GEÇTİ'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('İSTİSNA', e); process.exit(2); });

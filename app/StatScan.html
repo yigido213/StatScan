@@ -772,6 +772,11 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
 .sm-card.warn { border-color: color-mix(in srgb, var(--s3) 55%, var(--line)); }
 .sm-card span { font: 500 11.5px var(--f-mono); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; } .sm-card b { font: 700 22px var(--f-body); overflow-wrap: anywhere; } .sm-card small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .sm-bar { height: 6px; border-radius: 99px; background: var(--surface2); overflow: hidden; } .sm-bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: none; } .sm-bar i.hot { background: var(--s2); } .sm-bar i.crit { background: var(--s3); }
+.sm-go { cursor: pointer; } .sm-go:hover { border-color: var(--accent); } .sm-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sm-menu { position: fixed; z-index: 50; min-width: 180px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface2); display: grid; } .sm-menu button { all: unset; box-sizing: border-box; padding: 8px 12px; border-radius: 8px; font: 14px var(--f-body); color: var(--ink); cursor: pointer; } .sm-menu button:hover, .sm-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 14%, var(--surface2)); } .sm-menu button[disabled] { color: var(--muted); cursor: default; background: none; }
+#sm-gpu .sm-bar i, #sm-vram .sm-bar i { background: var(--s0); }
+#sm-gpu .sm-bar i.hot, #sm-vram .sm-bar i.hot { background: var(--s1); }
+#sm-gpu .sm-bar i.crit, #sm-vram .sm-bar i.crit { background: var(--s3); }
 .sm-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .sm-tabs button { font: 600 13.5px var(--f-body); padding: 8px 14px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
 .sm-tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--line); background: var(--surface2); } .sm-tabs button:hover { color: var(--ink); } .sm-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -11292,8 +11297,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const csv = (rows, cols) => '﻿' + [cols.map((c) => c.t).join(';'), ...rows.map((r) => cols.map((c) => '"' + String(c.x ? c.x(r) : c.v(r)).replace(/"/g, '""') + '"').join(';'))].join('\r\n');
     const visible = (root) => !root.hidden && !document.hidden;
     function noHost(root, title) { root.append(h('div', {}, pageHeading(title, 'Windows'), h('p', { class: 'cv-lead' }, 'Bu araç sistem bilgisini okumak için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.'))); }
-    /* siralanabilir tablo: cols [{k,t,n,v(row)->deger, f(row)->Node, heatMax}] */
-    function mkTable(cols, st, onRow, onSort) {
+    /* siralanabilir tablo: cols [{k,t,n,v(row)->deger, f(row)->Node, heatMax}]; onCtx(row,x,y) sag tik / ContextMenu */
+    function mkTable(cols, st, onRow, onSort, onCtx) {
       const wrap = h('div', { class: 'sm-wrap' }); const tb = h('tbody'); const head = h('tr');
       for (const c of cols) { const b = h('button', { type: 'button', 'aria-label': c.t + ' sütununa göre sırala', onclick: () => { if (st.key === c.k) st.dir *= -1; else { st.key = c.k; st.dir = c.n ? -1 : 1; } onSort && onSort(); } }, c.t); head.append(h('th', { scope: 'col', 'data-k': c.k }, b)); }
       const tbl = h('table', { class: 'sm-t' }, h('thead', {}, head), tb); wrap.append(tbl);
@@ -11314,6 +11319,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
             }, value));
           }
           if (onRow) { tr.addEventListener('click', () => onRow(r)); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRow(r); } }); }
+          if (onCtx) { tr.addEventListener('contextmenu', (e) => { e.preventDefault(); onCtx(r, e.clientX, e.clientY); }); tr.addEventListener('keydown', (e) => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const b = tr.getBoundingClientRect(); onCtx(r, b.left + 20, b.bottom); } }); }
           tb.append(tr);
         }
         if (rows.length > 1500) tb.append(h('tr', {}, h('td', { colspan: String(cols.length) }, (rows.length - 1500) + ' satır daha var; aramayla daralt.')));
@@ -11329,11 +11335,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     /* ================= Gorev Yoneticisi ================= */
     (function taskmgr() {
       const root = $('#app-taskmgr'); if (!H) { noHost(root, 'Görev Yöneticisi'); return; }
-      const st = { mode: LSg('kovan.tm.mode') === 'ext' ? 'ext' : 'basic', tab: 'procs', procs: [], stats: null, sort: { key: 'cpu', dir: -1 }, q: '', sel: null, collapsed: new Set(), lists: {}, listAt: {}, sigAt: 0, busy: false, detail: null, plat: '', self: 0 };
-      const BASIC = [['procs', 'Süreçler'], ['startup', 'Başlangıç'], ['services', 'Hizmetler']]; const EXT = [['tree', 'Süreç ağacı'], ['procs', 'Tüm süreçler'], ['services', 'Hizmetler'], ['drivers', 'Sürücüler'], ['startup', 'Başlangıç girdileri'], ['tasks', 'Zamanlanmış görevler']];
+      const st = { mode: LSg('kovan.tm.mode') === 'ext' ? 'ext' : 'basic', tab: 'procs', procs: [], stats: null, sort: { key: 'cpu', dir: -1 }, q: '', sel: null, collapsed: new Set(), lists: {}, listAt: {}, sigAt: 0, busy: false, detail: null, plat: '', self: 0, gpu: null, gpuErr: '', gsel: null, gsort: { key: 'gpu', dir: -1 } };
+      const BASIC = [['procs', 'Süreçler'], ['startup', 'Başlangıç'], ['services', 'Hizmetler'], ['gpu', 'GPU']]; const EXT = [['tree', 'Süreç ağacı'], ['procs', 'Tüm süreçler'], ['services', 'Hizmetler'], ['drivers', 'Sürücüler'], ['startup', 'Başlangıç girdileri'], ['tasks', 'Zamanlanmış görevler'], ['gpu', 'GPU']];
       const modeSeg = seg([['basic', 'Basic'], ['ext', 'Extended']], st.mode, (v) => { st.mode = v; LSs('kovan.tm.mode', v); st.tab = v === 'ext' ? 'tree' : 'procs'; st.sel = null; st.detail = null; setup(); refresh(); }, 'Görünüm modu');
       const live = h('p', { class: 'cv-live', role: 'status', 'aria-live': 'polite' });
-      const cards = h('div', { class: 'sm-cards', 'aria-label': 'Performans' }); const mkCard = (id, t) => { const bar = h('div', { class: 'sm-bar' }, h('i')); const c = h('div', { class: 'sm-card', id }, h('span', {}, t), h('b', {}, '—'), bar, h('small', {})); return c; }; const cCpu = mkCard('sm-cpu', 'İşlemci'), cMem = mkCard('sm-mem', 'Bellek'), cDsk = mkCard('sm-dsk', 'Disk'), cUp = mkCard('sm-up', 'Sistem'); cards.append(cCpu, cMem, cDsk, cUp);
+      const cards = h('div', { class: 'sm-cards', 'aria-label': 'Performans' }); const mkCard = (id, t, act) => { const bar = h('div', { class: 'sm-bar' }, h('i')); const go = act ? { class: 'sm-card sm-go', role: 'button', tabindex: '0', title: act.t, onclick: act.fn, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act.fn(); } } } : { class: 'sm-card' }; return h('div', Object.assign({ id }, go), h('span', {}, t), h('b', {}, '—'), bar, h('small', {})); };
+      const openTab = (tab) => () => { st.tab = tab; st.sel = null; st.detail = null; setup(); refresh(); };
+      const cCpu = mkCard('sm-cpu', 'İşlemci'), cMem = mkCard('sm-mem', 'Bellek'), cDsk = mkCard('sm-dsk', 'Disk'), cUp = mkCard('sm-up', 'Sistem'), cGpu = mkCard('sm-gpu', 'Ekran kartı (GPU)', { t: 'GPU kullanan süreçleri gör', fn: openTab('gpu') }), cVram = mkCard('sm-vram', 'GPU VRAM', { t: 'VRAM kullanan süreçleri gör', fn: openTab('gpu') });
+      cards.append(cCpu, cMem, cDsk, cUp, cGpu, cVram);
       const setCard = (c, big, sub, p) => { c.querySelector('b').textContent = big; c.querySelector('small').textContent = sub; const i = c.querySelector('i'); i.style.width = Math.max(0, Math.min(100, p || 0)) + '%'; i.className = p >= 90 ? 'crit' : p >= 70 ? 'hot' : ''; };
       const tabBar = tabs(BASIC, st.tab, (v) => { st.tab = v; st.sel = null; st.detail = null; refresh(); });
       const search = h('input', { type: 'search', id: 'tm-q', placeholder: 'Süreç adı veya PID ara (Extended: yol ve komut satırı da)', 'aria-label': 'Ara', autocomplete: 'off', spellcheck: 'false', oninput: (e) => { st.q = e.target.value.trim().toLowerCase(); draw(); } });
@@ -11376,15 +11385,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const r = st.lists[kind]; if (r.error) { stage.replaceChildren(h('p', { class: 'cv-note' }, r.message || 'Liste okunamadı.')); return; }
         const spec = SL[kind]; if (!listT || listT.kind !== kind) { const ls = { key: spec[0].k, dir: 1 }; listT = Object.assign(mkTable(spec.map((c) => ({ k: c.k, t: c.t, n: c.n, w: /^(PathName|Command|DisplayName|Path|Location)$/.test(c.k) ? 1 : 0, v: (r2) => (c.n ? +r2[c.k] || 0 : String(r2[c.k] == null ? '' : r2[c.k]).toLowerCase()), f: (r2) => String(r2[c.k] == null ? '' : r2[c.k]) })), ls, null, () => drawList(kind)), { kind, ls }); stage.replaceChildren(listT.wrap); }
         const rows = (r.items || []).map((x, i) => Object.assign({ _key: i }, x)).filter((x) => !st.q || Object.values(x).join(' ').toLowerCase().includes(st.q));
-        listT.render(rows, null); live.textContent = (r.note ? r.note + ' · ' : '') + rows.length + ' kayıt';
+        if (stage.firstChild !== listT.wrap) stage.replaceChildren(listT.wrap); listT.render(rows, null); live.textContent = (r.note ? r.note + ' · ' : '') + rows.length + ' kayıt';
       }
       function draw() {
+        if (st.tab === 'gpu') { drawGpu(); return; }
         if (st.tab === 'services' || st.tab === 'drivers' || st.tab === 'startup' || st.tab === 'tasks') { drawList(st.tab); return; }
         const tree = st.mode === 'ext' && st.tab === 'tree'; const spec = cols[st.mode];
         if (!T || T.mode !== st.mode) { T = Object.assign(mkTable(tree ? spec.map((c) => (c.k === 'name' ? Object.assign({}, c, { f: (p) => h('span', { class: 'sm-name', style: 'padding-left:' + (p._depth || 0) * 16 + 'px' }, p._kids ? h('button', { type: 'button', class: 'sm-tg', 'aria-label': (st.collapsed.has(p.pid) ? 'Genişlet ' : 'Daralt ') + p.name, 'aria-expanded': st.collapsed.has(p.pid) ? 'false' : 'true', onclick: (e) => { e.stopPropagation(); if (st.collapsed.has(p.pid)) st.collapsed.delete(p.pid); else st.collapsed.add(p.pid); draw(); } }, st.collapsed.has(p.pid) ? '▸' : '▾') : h('span', { class: 'sm-tg' }), p.name) }) : c)) : spec, st.sort, pick, draw), { mode: st.mode, tree }); stage.replaceChildren(T.wrap); }
         if (T.tree !== tree) { T = null; draw(); return; }
         let rows = st.procs.map((p) => Object.assign(p, { _key: p.pid })); rows = tree ? (st.q ? filt(rows) : treeRows().map((p) => Object.assign(p, { _key: p.pid }))) : filt(rows);
-        T.render(rows, st.sel, tree && !st.q); const n = st.procs.length; live.textContent = n + ' süreç' + (st.mode === 'ext' ? ' · ' + st.procs.filter((p) => p.level === 'high').length + ' yüksek, ' + st.procs.filter((p) => p.level === 'mid').length + ' orta şüphe' : '');
+        if (stage.firstChild !== T.wrap) stage.replaceChildren(T.wrap); T.render(rows, st.sel, tree && !st.q); const n = st.procs.length; live.textContent = n + ' süreç' + (st.mode === 'ext' ? ' · ' + st.procs.filter((p) => p.level === 'high').length + ' yüksek, ' + st.procs.filter((p) => p.level === 'mid').length + ' orta şüphe' : '');
       }
       async function pick(p) { st.sel = p.pid; endBtn.disabled = p.pid === st.self; draw(); if (st.mode === 'ext') { detail.hidden = false; detail.replaceChildren(h('p', {}, 'Ayrıntılar okunuyor…')); const d = await H.sysDetail(p.pid); if (st.sel !== p.pid) return; st.detail = d; drawDetail(d); } }
       function kvs(pairs) { const dl_ = h('dl', { class: 'sm-kv' }); for (const [k, v] of pairs) { if (v == null || v === '') continue; dl_.append(h('dt', {}, k), h('dd', {}, v)); } return dl_; }
@@ -11397,12 +11407,36 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const acts = h('div', { class: 'cv-actions' }, d.path ? h('button', { type: 'button', class: 'cv-btn', onclick: () => H.sysReveal(d.pid) }, 'Klasörde göster') : null, d.path ? h('button', { type: 'button', class: 'cv-btn', onclick: () => copy(d.path, 'Yol') }, 'Yolu kopyala') : null, d.sha256 ? h('button', { type: 'button', class: 'cv-btn', onclick: () => copy(d.sha256, 'SHA-256') }, 'SHA-256 kopyala') : null, d.sha256 && H.openVirusTotal ? h('button', { type: 'button', class: 'cv-btn', onclick: () => H.openVirusTotal('https://www.virustotal.com/gui/file/' + d.sha256) }, 'VirusTotal’da hash’i aç') : null, d.pid !== st.self ? h('button', { type: 'button', class: 'cv-btn', onclick: () => kill(d.pid, () => { st.sel = null; detail.hidden = true; refresh(); }) }, 'Sonlandır') : null);
         detail.replaceChildren(h('h2', {}, d.name + ' ', pill(d.level || 'low', 'Şüphe ' + (d.score || 0) + ' · ' + LV[d.level || 'low'])), why, kvs([['PID', String(d.pid)], ['Üst süreç', d.parent ? d.parent + ' (' + d.ppid + ')' : String(d.ppid)], ['Alt süreçler', d.children.map((c) => c.name + ' (' + c.pid + ')').join(', ')], ['Yol', d.path], ['Komut satırı', d.cmd], ['Kullanıcı', d.owner], ['Yayıncı / sürüm', [d.company, d.version].filter(Boolean).join(' · ')], ['Açıklama', d.desc], ['İmza', sig], ['SHA-256', d.sha256], ['Boyut', d.size ? B(d.size) : ''], ['Başlangıç', d.start ? dt(d.start) : ''], ['Bellek', B(d.mem)], ['İş parçacığı / Handle', d.threads + ' / ' + d.handles], ['Barındırdığı hizmetler', d.services.map((s) => s.n + ' (' + s.s + ')').join(', ')]]), con, mod, acts);
       }
+      /* sag tik menusu (GPU listesi): dis tiklama veya Escape ile kapanir */
+      function ctxMenu(x, y, items) {
+        document.querySelectorAll('.sm-menu').forEach((old) => old.remove());
+        const m = h('div', { class: 'sm-menu', role: 'menu' }, items.map(([t, fn, d]) => h('button', { type: 'button', role: 'menuitem', disabled: d || null, onclick: () => { close(); fn(); } }, t)));
+        const close = () => { m.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', esc, true); };
+        const off = (e) => { if (!m.contains(e.target)) close(); }; const esc = (e) => { if (e.key === 'Escape') close(); };
+        document.body.append(m); m.style.left = Math.max(0, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(0, Math.min(y, innerHeight - m.offsetHeight - 8)) + 'px';
+        document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', esc, true); const first = m.querySelector('button:not([disabled])'); if (first) first.focus();
+      }
+      /* GPU sekmesi: GPU/VRAM kullanan surecler (H.sysGpu, Windows PDH sayaclari) */
+      const gcols = [{ k: 'name', t: 'Ad', v: (p) => p.name.toLowerCase(), f: (p) => nameCell(p) }, { k: 'pid', t: 'PID', n: 1, v: (p) => p.pid }, { k: 'gpu', t: 'GPU', n: 1, v: (p) => p.gpu, f: (p) => pc(p.gpu) }, { k: 'vram', t: 'VRAM', n: 1, v: (p) => p.vram, f: (p) => B(p.vram) }, { k: 'path', t: 'Yol', w: 1, v: (p) => p.path || '', f: (p) => p.path || '—' }];
+      let G = null;
+      const gpuMenu = (p, x, y) => { st.gsel = p.pid; draw(); ctxMenu(x, y, [['Görevi sonlandır', () => kill(p.pid, () => { st.gsel = null; refresh(); }), p.pid <= 4 || p.pid === st.self]]); };
+      function drawGpu() {
+        const g = st.gpu; if (!g) { stage.replaceChildren(h('p', { class: 'cv-note' }, st.gpuErr || 'GPU verisi okunuyor…')); live.textContent = ''; return; }
+        if (g.platform !== 'win32') { stage.replaceChildren(h('p', { class: 'cv-note' }, 'GPU süreç listesi yalnızca Windows’ta okunur.')); live.textContent = ''; return; }
+        if (!G) G = mkTable(gcols, st.gsort, (p) => { st.gsel = p.pid; draw(); }, draw, gpuMenu);
+        if (stage.firstChild !== G.wrap) stage.replaceChildren(G.wrap);
+        const q = st.q; const rows = (g.procs || []).map((p) => Object.assign({ _key: p.pid }, p)).filter((p) => !q || (p.name + ' ' + p.pid + ' ' + (p.path || '')).toLowerCase().includes(q));
+        G.render(rows, st.gsel); const v = g.gpu;
+        live.textContent = rows.length + ' süreç GPU/VRAM kullanıyor' + (v ? ' · GPU ' + pc(v.util) + ' · VRAM ' + B(v.vramUsed) + ' / ' + B(v.vramTotal) : ' · nvidia-smi okunamadı') + (g.ready ? '' : ' · süreç verisi hazırlanıyor…');
+      }
       function exportCsv() { const rows = st.procs; dl('gorev-yoneticisi-' + Date.now() + '.csv', csv(rows, [{ t: 'Şüphe', v: (p) => p.score || 0 }, { t: 'Ad', v: (p) => p.name }, { t: 'PID', v: (p) => p.pid }, { t: 'Üst PID', v: (p) => p.ppid }, { t: 'İmza', v: (p) => p.sig || '' }, { t: 'Yol', v: (p) => p.path || '' }, { t: 'Komut', v: (p) => p.cmd || '' }, { t: 'Gerekçe', v: (p) => (p.why || []).join(' | ') }]), 'text/csv'); }
       async function refresh() {
         if (st.busy) return; st.busy = true;
         try {
           const r = await H.sysProcs(st.mode === 'ext'); if (r.error) { live.textContent = r.message; return; } st.procs = r.procs; st.stats = r.stats; st.plat = r.platform; st.self = r.self;
           const s = r.stats; setCard(cCpu, pc(s.cpu), s.cores + ' çekirdek · ' + (s.model || ''), s.cpu); const mu = s.memTotal - s.memFree; setCard(cMem, pc((mu / s.memTotal) * 100), B(mu) + ' / ' + B(s.memTotal), (mu / s.memTotal) * 100); if (s.disk) { const du = s.disk.total - s.disk.free; setCard(cDsk, pc((du / s.disk.total) * 100), s.disk.root + ' ' + B(du) + ' / ' + B(s.disk.total), (du / s.disk.total) * 100); } else setCard(cDsk, '—', 'okunamadı', 0); setCard(cUp, up(s.uptime), s.host + ' · ' + r.procs.length + ' süreç', 0);
+          const g = H.sysGpu ? await H.sysGpu().catch(() => null) : null; st.gpu = g && !g.error ? g : null; st.gpuErr = g && g.error ? g.message : '';
+          const gv = st.gpu && st.gpu.gpu; if (gv) { setCard(cGpu, pc(gv.util), gv.name + ' · ' + gv.temp + ' °C', gv.util); const vp = gv.vramTotal ? (gv.vramUsed / gv.vramTotal) * 100 : 0; setCard(cVram, pc(vp), B(gv.vramUsed) + ' / ' + B(gv.vramTotal), vp); } else { setCard(cGpu, '—', st.gpuErr || 'GPU okunamadı (nvidia-smi)', 0); setCard(cVram, '—', 'VRAM okunamadı', 0); }
           if (st.mode === 'ext' && Date.now() - st.sigAt > 90000 && r.platform === 'win32') { st.sigAt = Date.now(); H.sysSigs(); }
           if (st.sel != null && !st.procs.some((p) => p.pid === st.sel)) { st.sel = null; detail.hidden = true; endBtn.disabled = true; } else if (st.sel != null) endBtn.disabled = st.sel === st.self;
           draw();

@@ -52,6 +52,9 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 
 - `StatScan.html` içindeki `kovanSys`, Basic ve Extended süreç tablolarında işlemci ve bellek hücrelerine kullanımla orantılı renk verir. Basic görünümündeki Disk G/Ç sütunu da aynı vurguyu kullanır. Her sütunun renk ölçeği sabittir ve aramadan, sıralamadan veya şüphe puanından bağımsızdır.
 
+## Görev Yöneticisi GPU
+- GPU kullanımı ve toplam VRAM için `nvidia-smi`, Windows süreçleri için GPU Engine ve GPU Process Memory sayaçları kullanılır. `sys:gpu` kanalını `preload.js` içindeki `sysGpu()` arayüze bağlar. GPU sekmesindeki sonlandırma mevcut onaylı `sys:kill` kanalından geçer.
+
 ## Depodan doğrudan güncelleme (REPOMOD + `app.js` `repoHandOff`/`checkRepo`)
 
 Açılış ve elle denetim aynı işi paylaşır. Elle denetim durum göstergesini açar. Önceki yapıda SHA-1 ve boyutu eşleşen dosyalar yeniden kullanılır; kalanlar altılı gruplarla indirilir ve doğrulanır.
