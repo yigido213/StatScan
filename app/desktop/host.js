@@ -737,6 +737,34 @@ const SYSMOD = (() => {
       return { cpu, cores: NCPU, model: (cpus[0] && cpus[0].model) || '', memTotal: os.totalmem(), memFree: os.freemem(), uptime: os.uptime(), disk, host: os.hostname(), platform: plat() };
     }
     /* --- imza (Windows) --- */
+    /* --- GPU: toplam icin nvidia-smi, surec bazli icin PDH sayaclari (yavas: 6-10 sn; arka planda, onbellekli) --- */
+    let gpuTot = { t: 0, data: null }; let gpuTotBusy = false; let gpuPr = { t: 0, list: [], ok: false }; let gpuPrBusy = false;
+    async function gpuTotals() {
+      const out = await run(isWin() ? 'nvidia-smi.exe' : 'nvidia-smi', ['--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu', '--format=csv,noheader,nounits'], 8000);
+      const parts = String(out || '').trim().split(/\r?\n/)[0].split(',').map((s) => s.trim()); if (parts.length < 5) return null;
+      const n = parts.slice(-4).map(num);
+      return { name: parts.slice(0, -4).join(',').trim(), util: n[0], vramUsed: n[1] * 1048576, vramTotal: n[2] * 1048576, temp: n[3] };
+    }
+    async function gpuProcesses() {
+      if (!isWin()) return [];
+      const out = await winPS(J('(Get-Counter -Counter @(\'\\GPU Engine(*)\\Utilization Percentage\',\'\\GPU Process Memory(*)\\Dedicated Usage\') -ErrorAction SilentlyContinue).CounterSamples | ForEach-Object { [pscustomobject]@{p=$_.Path;i=$_.InstanceName;v=[double]$_.CookedValue} }'), run, 30000);
+      const eng = new Map(); const mem = new Map();
+      for (const r of parseJson(out)) {
+        const m = /^pid_(\d+)_/i.exec(String(r.i || '')); if (!m) continue; const pid = +m[1];
+        if (/gpu engine/i.test(String(r.p))) { const t = /engtype_(.+)$/i.exec(String(r.i)); const k = t ? t[1] : 'x'; if (!eng.has(pid)) eng.set(pid, new Map()); const em = eng.get(pid); em.set(k, (em.get(k) || 0) + num(r.v)); }
+        else if (/gpu process memory/i.test(String(r.p))) mem.set(pid, (mem.get(pid) || 0) + num(r.v));
+      }
+      const pids = new Set([...eng.keys(), ...mem.keys()]);
+      return [...pids].map((pid) => { const em = eng.get(pid); const gpu = em && em.size ? Math.min(100, Math.max(...em.values())) : 0; return { pid, gpu, vram: mem.get(pid) || 0 }; }).filter((x) => x.gpu > 0 || x.vram > 0).sort((a, b) => b.gpu - a.gpu || b.vram - a.vram).slice(0, 300);
+    }
+    async function gpuGet() {
+      const t = now();
+      if (t - gpuTot.t > 2000 && !gpuTotBusy) { gpuTotBusy = true; gpuTot.t = t; try { gpuTot.data = await gpuTotals(); } catch (e) { gpuTot.data = null; } finally { gpuTotBusy = false; } }
+      if (t - gpuPr.t > 8000 && !gpuPrBusy) { gpuPrBusy = true; gpuPr.t = t; gpuProcesses().then((l) => { gpuPr.list = l; gpuPr.ok = true; }).catch(() => { gpuPr.list = []; }).finally(() => { gpuPrBusy = false; }); }
+      const names = new Map((procCache.list || []).map((p) => [p.pid, p]));
+      const procs = gpuPr.list.map((x) => { const p = names.get(x.pid); return { pid: x.pid, name: p ? p.name : 'PID ' + x.pid, path: p ? p.path : '', gpu: x.gpu, vram: x.vram }; });
+      return { platform: plat(), available: !!gpuTot.data, gpu: gpuTot.data, procs, ready: gpuPr.ok, pending: gpuPrBusy && !gpuPr.ok };
+    }
     async function sigs(paths) {
       const need = [...new Set(paths.filter((p) => p && /^[A-Za-z]:\\/.test(p)))].filter((p) => !sigCache.has(p)).slice(0, 400); if (!isWin() || !need.length) return;
       const esc = need.map((p) => "'" + p.replace(/'/g, "''") + "'").join(',');
@@ -815,6 +843,7 @@ const SYSMOD = (() => {
         'sys:nethist': async () => { try { return { hist: history(), since: netStart }; } catch (e) { return errObj(e); } },
         'sys:netreset': async () => { hist.clear(); netStart = now(); return { ok: true, since: netStart }; },
         'sys:reveal': async (_e, pid) => { try { const n = asPid(pid); const p = (procCache.list || []).find((x) => x.pid === n); if (!p || !p.path) return { error: 'nopath', message: 'Bu sürecin dosya yolu okunamadı.' }; if (deps.showItemInFolder) deps.showItemInFolder(p.path); return { ok: true }; } catch (e) { return errObj(e); } },
+        'sys:gpu': async () => { try { return await gpuGet(); } catch (e) { return errObj(e); } },
         'sys:kill': async (_e, pid) => {
           try {
             const n = asPid(pid); if (n === null || n <= 4) return { error: 'bad', message: 'Bu süreç sonlandırılamaz.' }; if (n === ownPid) return { error: 'self', message: 'StatScan kendi sürecini buradan sonlandırmaz.' };

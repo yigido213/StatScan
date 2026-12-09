@@ -66,6 +66,7 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   sysNetReset: () => call('sys:netreset'),
   sysReveal: (pid) => call('sys:reveal', Number(pid)),
   sysKill: (pid) => call('sys:kill', Number(pid)),
+  sysGpu: () => call('sys:gpu'),
   memTools: (force) => call('mem:tools', force === true),
   memChooseVol: () => call('mem:chooseVol'),
   memChooseDump: () => call('mem:chooseDump'),
