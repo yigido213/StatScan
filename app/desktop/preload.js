@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   mcCreatorLoad: () => call('mccreator:load'),
   mcCreatorSave: workspace => call('mccreator:save', workspace),
   mcCreatorGenerate: input => call('mccreator:generate', input),
+  mcCreatorAssist: input => call('mccreator:assist', input),
   mcCreatorSources: project => call('mccreator:sources', project),
   mcCreatorBuild: project => call('mccreator:build', project),
   onKovanMessage: (listener) => {

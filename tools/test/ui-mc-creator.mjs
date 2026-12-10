@@ -12,12 +12,22 @@ try {
   const toolHost = createMcCreator({ dataDir: '.' });
   await page.exposeFunction('presetGenerate', toolHost.generate);
   await page.exposeFunction('presetSources', toolHost.sources);
+  await page.exposeFunction('assistantGenerate', input => toolHost.assist(input, async () => {
+    if (!input.project) return { text: JSON.stringify({ message: 'Bir proje aç.', files: [], remove: [] }) };
+    const file = input.project.files.find(file => file.name.endsWith('/Main.java'));
+    return { text: JSON.stringify({
+      message: 'Karşılama mesajı değişti.',
+      files: [{ name: file.name, text: file.text.replace('Selam {player}', 'Maden açık!') }],
+      remove: []
+    }) };
+  }));
   await page.addInitScript(() => {
     const storage = 'mccreator-test';
     window.statscanHost = {
       mcCreatorLoad: () => JSON.parse(localStorage.getItem(storage) || '{"active":-1,"projects":[]}'),
       mcCreatorSave: value => { localStorage.setItem(storage, JSON.stringify(value)); return { ok: true }; },
       mcCreatorGenerate: req => window.presetGenerate(req),
+      mcCreatorAssist: req => window.assistantGenerate(req),
       mcCreatorSources: project => window.presetSources(project),
       mcCreatorBuild: () => ({ name: 'ev-1.0.0.jar', bytes: new Uint8Array([0x50, 0x4b]) })
     };
@@ -29,6 +39,8 @@ try {
   await page.locator('#app-c-minecraft').getByRole('button', { name: /Mod & Plugin Creator/ }).click();
   const tool = page.locator('#app-mccreator');
   assert.equal(await tool.getByText(/API anahtarı|OpenAI/).count(), 0);
+  assert.equal(await tool.getByLabel('Üretim yöntemi').inputValue(), 'assistant');
+  await tool.getByLabel('Üretim yöntemi').selectOption('presets');
   await tool.getByLabel('Proje adı').fill('Ev');
   await tool.getByLabel('Hazır özellik komutu').fill('ev ekle');
   await tool.getByRole('button', { name: 'Komutu uygula' }).click();
@@ -50,10 +62,19 @@ try {
   await tool.getByRole('button', { name: 'JAR derle' }).waitFor();
   assert.equal(await tool.getByLabel('Karşılama mesajı ({player} oyuncu adıdır)').inputValue(), 'Selam {player}');
   assert.ok(await tool.getByLabel('Ev kaydetme ve ışınlanma (/sethome, /home)').isChecked());
+  await tool.getByLabel('Üretim yöntemi').selectOption('assistant');
+  await tool.getByLabel('Proje tarifi').fill('Karşılama mesajını Maden açık! yap.');
+  await tool.getByRole('button', { name: 'Düzeltmeyi gönder' }).click();
+  await tool.getByRole('log').getByText('Karşılama mesajı değişti.').waitFor();
+  await tool.getByText('Proje kaydedildi.').waitFor();
+  await page.reload();
+  await tool.getByRole('log').getByText('Karşılama mesajı değişti.').waitFor();
+  assert.equal(await tool.getByLabel('Üretim yöntemi').inputValue(), 'assistant');
+  assert.ok(await tool.getByLabel('Üretim yöntemi').locator('option[value="presets"]').isDisabled());
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.evaluate(() => localStorage.setItem('kovan.lang', 'en'));
   await page.reload();
-  await tool.getByRole('button', { name: 'Update project' }).waitFor();
+  await tool.getByRole('button', { name: 'Send revision' }).waitFor();
   await page.goto(url + '#/c-guvenlik');
   await page.locator('#app-c-guvenlik').getByRole('button', { name: /Obfuscate Detector/ }).waitFor();
   assert.deepEqual(errors, []);

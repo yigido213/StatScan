@@ -38,6 +38,69 @@ async function test() {
     assert.deepEqual(tool.sources({ ...project, files: [{ name: '../build.gradle', text: 'escape' }] }), { error: 'request' });
     console.log('Preset generation, revision, local persistence, and legacy project loading passed.');
 
+    const assistInput = { name: input.name, target: input.target, version: input.version,
+      project, prompt: 'Karşılama mesajını değiştir', language: 'tr', history: [] };
+    const newMain = { name: project.files[0].name, text: project.files[0].text.replace('Merhaba', 'Selam') };
+    const revised = await tool.assist(assistInput, async (messages, schema) => {
+      assert.ok(messages[0].content.includes('Mojang'));
+      const context = JSON.parse(messages[1].content);
+      assert.equal(context.files.length, project.files.length - 1);
+      assert.ok(context.plugin.commands.home);
+      assert.ok(schema.required.includes('plugin'));
+      return { text: JSON.stringify({ message: 'Mesaj değişti.', files: [newMain], remove: [] }) };
+    });
+    assert.equal(revised.project.preset, undefined);
+    assert.equal(revised.project.files.find(file => file.name === newMain.name).text, newMain.text);
+    assert.ok(revised.project.files.some(file => file.name.endsWith('plugin.yml')));
+    const rejected = await tool.assist(assistInput, async () => ({ text: JSON.stringify({
+      message: 'Geçersiz dosya', files: [{ name: '../build.gradle', text: 'escape' }], remove: []
+    }) }));
+    assert.deepEqual(rejected, { error: 'output' });
+    assert.deepEqual(await tool.assist(assistInput, async () => ({
+      text: JSON.stringify({ message: 'Hangi mesaj?', files: [], remove: [] })
+    })), { message: 'Hangi mesaj?' });
+    assert.deepEqual(await tool.assist({ ...assistInput, target: 'forge' }, async () => assert.fail()), { error: 'request' });
+    const newCommand = await tool.assist(assistInput, async () => ({ text: JSON.stringify({
+      message: 'Komut tanımı değişti.', files: [], remove: [], plugin: {
+        description: '', commands: [{ name: 'selam', description: '', usage: '', permission: '', aliases: ['merhaba'] }],
+        permissions: []
+      }
+    }) }));
+    assert.deepEqual(JSON.parse(newCommand.project.files.find(file => file.name.endsWith('plugin.yml')).text)
+      .commands, { selam: { aliases: ['merhaba'] } });
+    console.log('Assistant revisions preserve untouched files and reject invalid paths.');
+
+    if (process.env.KOVAN_ASSIST_MODEL_DIR) {
+      const { createAssistantRuntime } = require('../../app/desktop/assistant-runtime.js');
+      const { createHost } = require('../../app/desktop/host.js');
+      const runtime = createAssistantRuntime(process.env.KOVAN_ASSIST_MODEL_DIR);
+      const host = createHost({ service: {}, assistant: runtime, mcCreator: { dataDir, build } });
+      const ipcEvent = { senderFrame: {} };
+      try {
+        const created = await host.handlers['mccreator:assist'](ipcEvent, {
+          ...assistInput, name: 'Selam', project: null,
+          prompt: 'Oyuncular /selam yazınca Merhaba! mesajını yalnızca kendilerine gönder. Komutu plugin.yml dosyasına kaydet.'
+        });
+        assert.ok(created.project, created.error || created.message);
+        assert.ok(created.project.files.some(file => file.text.includes('Merhaba')));
+        console.log('Local assistant generated Paper /selam.');
+        const edited = await host.handlers['mccreator:assist'](ipcEvent, {
+          ...assistInput, name: created.project.name, project: created.project,
+          prompt: 'Var olan /selam komutundaki mesajı Maden açık! olarak değiştir.'
+        });
+        assert.ok(edited.project, edited.error || edited.message);
+        assert.ok(edited.project.files.some(file => file.text.includes('Maden açık!')));
+        assert.equal(edited.project.id, created.project.id);
+        console.log('Local assistant revised the same project.');
+        if (build) {
+          const jar = await tool.build(edited.project);
+          assert.ok(jar.bytes?.length > 100, jar.log || jar.error);
+          console.log('Local assistant project compiled to a JAR.');
+        }
+      } finally { host.closeAssistant(); }
+      return;
+    }
+
     const targets = process.env.KOVAN_TEST_TARGET ? [process.env.KOVAN_TEST_TARGET] : ['paper', 'purpur', 'fabric', 'forge'];
     const versions = process.env.KOVAN_TEST_VERSION ? [process.env.KOVAN_TEST_VERSION] : ['1.21.1', '1.20.1'];
     for (const target of targets) {

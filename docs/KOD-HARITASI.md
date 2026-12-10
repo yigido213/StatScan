@@ -202,10 +202,10 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 
 ## Minecraft Mod & Plugin Creator
 
-- Minecraft kategorisindeki `#/mccreator` aracı seçilen hazır özellikleri yerel Java şablonlarıyla birleştirir. Özellikler kutulardan veya `ev ekle` gibi listelenen komutlarla seçilir. Paper, Purpur, Fabric ve Forge için Minecraft 1.20.1 ve 1.21.1 profilleri vardır.
-- `mc-creator-presets.js` karşılama mesajını, oyuncuya özel ev kaydını ve yönetici iyileştirme komutunu üretir. `mc-creator.js` proje ayarlarını doğrular, Gradle dosyalarını hazırlar ve projeleri `kovan-minecraft-creator/projects.json` dosyasına kaydeder. Daha önce üretilen kaynaklar açılabilir, dışa aktarılabilir ve derlenebilir.
+- Minecraft kategorisindeki `#/mccreator` aracı Kovan Asistanı ile yazılı tariften proje üretir ve mevcut kaynakları sonraki isteklerle günceller. Hazır özellikler kutulardan veya `ev ekle` gibi listelenen komutlarla seçilebilir. Paper, Purpur, Fabric ve Forge için Minecraft 1.20.1 ve 1.21.1 profilleri vardır.
+- `mc-creator-presets.js` karşılama mesajını, oyuncuya özel ev kaydını ve yönetici iyileştirme komutunu üretir. `mccreator:assist` mevcut yerel asistan oturumunda yapılandırılmış JSON yanıtı ister. `mc-creator.js` kaynak ve dosya yollarını doğrular, sabit Gradle dosyalarını hazırlar ve projeleri sohbetle birlikte `kovan-minecraft-creator/projects.json` dosyasına kaydeder.
 - Kaynak ZIP’i indirilebilir. Windows’ta `mc-creator-build.js` doğrulanmış Java ve Gradle dağıtımlarıyla bir geçici klasörde JAR derler.
-- `node tools/test/mc-creator.cjs` şablon üretimini, revizyonları ve eski kayıtların yüklenmesini kontrol eder. `KOVAN_TEST_TOOLS` ayarlandığında gerçek JAR derlemelerini çalıştırır. `ui-mc-creator.mjs` kategori, form, revizyon ve indirme akışını kontrol eder.
+- `node tools/test/mc-creator.cjs` şablon üretimini, revizyonları ve eski kayıtların yüklenmesini kontrol eder. `KOVAN_TEST_TOOLS` ayarlandığında gerçek JAR derlemelerini çalıştırır. `KOVAN_ASSIST_MODEL_DIR` ayarlandığında gerçek yerel modelle Paper üretimi ve revizyonu denenir. `ui-mc-creator.mjs` kategori, form, revizyon ve indirme akışını kontrol eder.
 
 ## Minecraft / Sunucu Yöneticisi
 

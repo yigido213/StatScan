@@ -21,16 +21,20 @@ async function freePort() {
   });
 }
 
-function requestAssistantChat(local, messages, { stream, think, tokens, context, signal, temperature }) {
+function requestAssistantChat(local, messages, { stream, think, tokens, context, signal, temperature, schema }) {
   return fetch(local ? local.base + '/v1/chat/completions' : 'http://127.0.0.1:11434/api/chat', {
     method: 'POST', redirect: 'error', signal,
     headers: { ...local?.headers, 'Content-Type': 'application/json' },
     body: JSON.stringify(local ? {
       model: MODEL, stream, messages, max_tokens: tokens, temperature,
-      chat_template_kwargs: { enable_thinking: think }
+      chat_template_kwargs: { enable_thinking: think },
+      ...(schema && { response_format: {
+        type: 'json_schema', json_schema: { name: 'minecraft_project', strict: true, schema }
+      } })
     } : {
       model: MODEL, stream, think, messages,
-      options: { num_ctx: context, num_predict: tokens, temperature }
+      options: { num_ctx: context, num_predict: tokens, temperature },
+      ...(schema && { format: schema })
     })
   });
 }

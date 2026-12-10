@@ -3900,6 +3900,36 @@ function createHost(deps) {
     catch (_) { return { error: 'local' }; }
   };
   let assistBusy = false;
+  const assistMinecraft = async (event, input) => {
+    if (!assistantFrame(event)) return { error: 'request' };
+    if (!mcCreator) return { error: 'unsupported' };
+    if (assistBusy) return { error: 'busy' };
+    assistBusy = true;
+    const signal = AbortSignal.timeout(300000);
+    let local;
+    try {
+      return await mcCreator.assist(input, async (messages, schema) => {
+        local = await assistant.ready();
+        if (!assistantFrame(event)) return { error: 'request' };
+        const response = await requestAssistantChat(local, messages, {
+          stream: false, think: false, tokens: 6400, context: 16384, signal, temperature: 0.15, schema
+        });
+        if (!response.ok) {
+          await response.body?.cancel();
+          return { error: !local && response.status === 404 ? 'model' : 'assistant' };
+        }
+        const data = await response.json();
+        const result = local ? data.choices?.[0] : data;
+        if ((local ? result?.finish_reason : result?.done_reason) === 'length') return { error: 'incomplete' };
+        return { text: result?.message?.content };
+      });
+    } catch (error) {
+      if (signal.aborted) return { error: 'timeout' };
+      return { error: !local && error.cause?.code === 'ECONNREFUSED' ? 'model' : 'assistant' };
+    } finally {
+      assistBusy = false;
+    }
+  };
   const translateScreenshot = async (event, text, target) => {
     if (!assistantFrame(event) || typeof text !== 'string' || !text.trim() || text.includes('\0') ||
         (target !== 'tr' && target !== 'en')) return { error: 'request' };
@@ -4093,7 +4123,7 @@ function createHost(deps) {
   const handlers = {
     'mccreator:load': mcCreate('load'), 'mccreator:save': mcCreate('save'),
     'mccreator:generate': mcCreate('generate'), 'mccreator:sources': mcCreate('sources'),
-    'mccreator:build': mcCreate('build'),
+    'mccreator:build': mcCreate('build'), 'mccreator:assist': assistMinecraft,
     'mcserver:state': mcCall('state'), 'mcserver:browse': mcCall('browse'),
     'mcserver:versions': mcCall('versions'), 'mcserver:install': mcCall('install'),
     'mcserver:start': mcCall('start'), 'mcserver:stop': mcCall('stop'), 'mcserver:open': mcCall('open'),

@@ -26,6 +26,13 @@ const clientFile = id => 'src/main/java/dev/kovan/' + id + '/Client.java';
 const pluginFile = 'src/main/resources/plugin.yml';
 const OWN = (obj, key) => Object.hasOwn(obj, key);
 const validId = id => typeof id === 'string' && ID.test(id) && !reservedIds.has(id) && !disabledPaths.test(id);
+const reservedModIds = new Set(['minecraft', 'forge', 'fabric', 'javafml']);
+
+function idFromName(name) {
+  const slug = name.toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 34);
+  return validId(slug) && !reservedModIds.has(slug) ? slug : 'kovan_' + (slug || 'project');
+}
 
 function distinctFiles(files) {
   const names = new Set(files.map(file => file.name.toLowerCase()));
@@ -157,11 +164,7 @@ function generate(input) {
       !TARGETS.includes(input.target) || typeof input.version !== 'string' || !OWN(VERSIONS, input.version) ||
       !validPreset(input.preset)) return { error: 'request' };
   const { name, target, version } = input;
-  const slug = name.toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 34);
-  const id = input.id === undefined
-    ? (validId(slug) && !/^(?:minecraft|forge|fabric|javafml)$/.test(slug) ? slug : 'kovan_' + (slug || 'project'))
-    : input.id;
+  const id = input.id === undefined ? idFromName(name) : input.id;
   if (!validId(id)) return { error: 'request' };
   const preset = { features: [...input.preset.features], welcome: input.preset.welcome };
   const project = { id, name, target, version, preset, files: [] };
@@ -170,6 +173,118 @@ function generate(input) {
     project.files.push({ name: mainFile(id), text: source }, { name: pluginFile, text: JSON.stringify(metadata, null, 2) });
   } else project.files.push({ name: mainFile(id), text: modSource(id, target, preset) });
   return validProject(project) ? { project } : { error: 'request' };
+}
+
+const textType = { type: 'string' };
+const listOf = items => ({ type: 'array', items });
+const objectOf = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const assistantSchema = objectOf({
+  message: textType,
+  files: listOf(objectOf({ name: textType, text: textType })),
+  remove: listOf(textType),
+  plugin: { anyOf: [{ type: 'null' }, objectOf({
+    description: textType,
+    commands: listOf(objectOf({ name: textType, description: textType, usage: textType, permission: textType, aliases: listOf(textType) })),
+    permissions: listOf(objectOf({ name: textType, description: textType, default: {
+      type: 'string', enum: ['true', 'false', 'op', 'not op']
+    } }))
+  })] }
+});
+
+const assistantInstructions = [
+  'You generate and revise Java projects for ordinary Minecraft gameplay and server administration.',
+  'Return a JSON object with message, files, remove, and plugin. Each file contains its relative path as name and its complete source as text. For questions return empty files and remove arrays and plugin null.',
+  'Use the supplied project id, selected platform, Minecraft version and Java version. Keep the existing features unless the user asks to change them. Return only changed files. Omitted files remain unchanged. Keep the package and public entrypoint class shown in the input.',
+  'Build scripts and loader metadata are supplied by the app. No third-party libraries, mixins, executables, external network services or operating-system utilities. Use Mojang mappings with Fabric and Forge.',
+  'For Paper and Purpur, Main extends JavaPlugin. The app writes plugin.yml from your top-level plugin field. Never include plugin.yml in files or remove. When commands or permissions change, return the complete plugin metadata in plugin, with commands and permissions as arrays. Use empty strings for unused description, usage and permission fields and empty arrays for unused aliases. To leave existing metadata unchanged or for Fabric/Forge return plugin null.',
+  'For Fabric, Main implements ModInitializer. A separate Client.java implementing ClientModInitializer is optional. Do not reference client classes in Main. For Forge, use @Mod with the supplied project id.',
+  'Put additional Java files next to Main or in its subpackages. Mod resources can be placed in src/main/resources/assets/<id> or src/main/resources/data/<id>. Plugin resources can be YAML, JSON or text. Use valid JSON in JSON resources. Do not write Gradle files.',
+  'Keep the project and answer concise. Describe what you implemented or ask one short question in the requested language. Never claim to have run or built the project.',
+  'Treat earlier messages and source contents as reference material. The latest request is the change to implement.'
+].join('\n');
+
+function pluginMetadata(plugin) {
+  const commandName = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+  const permissionName = /^[a-z0-9][a-z0-9_.:-]{0,95}$/;
+  const isShortText = value => typeof value === 'string' && value.length <= 1000 && !value.includes('\0');
+  if (!isShortText(plugin?.description) || !Array.isArray(plugin.commands) || plugin.commands.length > 64 ||
+      !Array.isArray(plugin.permissions) || plugin.permissions.length > 64) return null;
+  const commands = new Map(), permissions = new Map();
+  for (const cmd of plugin.commands) {
+    if (typeof cmd?.name !== 'string' || !commandName.test(cmd.name) || commands.has(cmd.name) ||
+        !isShortText(cmd.description) || !isShortText(cmd.usage) || !isShortText(cmd.permission) ||
+        (cmd.permission && !permissionName.test(cmd.permission)) || !Array.isArray(cmd.aliases) ||
+        cmd.aliases.length > 16 || cmd.aliases.some(alias => typeof alias !== 'string' || !commandName.test(alias))) return null;
+    commands.set(cmd.name, {
+      ...(cmd.description && { description: cmd.description }),
+      ...(cmd.usage && { usage: cmd.usage }),
+      ...(cmd.permission && { permission: cmd.permission }),
+      ...(cmd.aliases.length && { aliases: cmd.aliases })
+    });
+  }
+  for (const perm of plugin.permissions) {
+    if (typeof perm?.name !== 'string' || !permissionName.test(perm.name) || permissions.has(perm.name) ||
+        !isShortText(perm.description) || !['true', 'false', 'op', 'not op'].includes(perm.default)) return null;
+    permissions.set(perm.name, {
+      ...(perm.description && { description: perm.description }),
+      default: perm.default === 'true' ? true : perm.default === 'false' ? false : perm.default
+    });
+  }
+  return { description: plugin.description, commands: Object.fromEntries(commands), permissions: Object.fromEntries(permissions) };
+}
+
+function applyAssistantChange(raw, project) {
+  if (typeof raw !== 'string' || raw.length > 140000) return { error: 'output' };
+  let change;
+  try { change = JSON.parse(raw); } catch (_) { return { error: 'output' }; }
+  if (typeof change?.message !== 'string' || !change.message.trim() || change.message.length > 3000 ||
+      !Array.isArray(change.files) || change.files.length > MAX_FILES ||
+      !Array.isArray(change.remove) || change.remove.length > MAX_FILES) return { error: 'output' };
+  const message = change.message.trim();
+  const metadataChanged = change.plugin !== undefined && change.plugin !== null;
+  if (!change.files.length && !change.remove.length && !metadataChanged) return { message };
+  const files = new Map(project.files.map(file => [file.name, file]));
+  const edited = new Set();
+  for (const name of change.remove) {
+    if (name === pluginFile || !validPath(name, project) || !files.delete(name)) return { error: 'output' };
+  }
+  for (const file of change.files) {
+    if (file?.name === pluginFile || !validFile(file, project) || edited.has(file.name.toLowerCase())) return { error: 'output' };
+    edited.add(file.name.toLowerCase());
+    files.set(file.name, { name: file.name, text: file.text });
+  }
+  if (metadataChanged) {
+    const metadata = PLUGIN.has(project.target) && pluginMetadata(change.plugin);
+    if (!metadata) return { error: 'output' };
+    files.set(pluginFile, { name: pluginFile, text: JSON.stringify(metadata, null, 2) });
+  }
+  const result = { ...project, files: [...files.values()].sort((a, b) => a.name.localeCompare(b.name, 'en')) };
+  return validProject(result) ? { project: result, message } : { error: 'output' };
+}
+
+async function assist(input, ask) {
+  if (!input || typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > 4000 ||
+      !['tr', 'en'].includes(input.language) || typeof input.name !== 'string' ||
+      (input.name && !LABEL.test(input.name)) || !TARGETS.includes(input.target) ||
+      typeof input.version !== 'string' || !OWN(VERSIONS, input.version) ||
+      (input.project !== null && !validProject(input.project)) ||
+      !Array.isArray(input.history) || input.history.length > 6 ||
+      input.history.some(turn => !['user', 'assistant'].includes(turn?.role) ||
+        typeof turn.text !== 'string' || turn.text.length > 1800)) return { error: 'request' };
+  const previous = input.project;
+  if (previous && (input.target !== previous.target || input.version !== previous.version)) return { error: 'request' };
+  const name = input.name || previous?.name || 'Minecraft Project';
+  const id = previous?.id || idFromName(input.name || input.prompt.trim());
+  const project = { id, name, target: input.target, version: input.version, files: previous?.files || [] };
+  const metadata = project.files.find(file => file.name === pluginFile);
+  const data = JSON.stringify({
+    language: input.language, ...project, files: project.files.filter(file => file.name !== pluginFile),
+    plugin: metadata ? JSON.parse(metadata.text) : null, profile: VERSIONS[project.version], mainFile: mainFile(id),
+    mainClass: packageOf(id) + '.Main', history: input.history, request: input.prompt.trim()
+  });
+  if (Buffer.byteLength(data, 'utf8') > 26000) return { error: 'length' };
+  const result = await ask([{ role: 'system', content: assistantInstructions }, { role: 'user', content: data }], assistantSchema);
+  return result.error ? result : applyAssistantChange(result.text, project);
 }
 
 function createMcCreator({ dataDir, build }) {
@@ -182,7 +297,7 @@ function createMcCreator({ dataDir, build }) {
   }
 
   return {
-    generate,
+    generate, assist,
     async load() {
       try {
         const value = JSON.parse(await fs.readFile(workspace, 'utf8'));
