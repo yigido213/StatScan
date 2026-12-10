@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- 2026-12-11 — Codex: Minecraft kategorisine bulut destekli Mod ve Plugin Üreticisi eklendi (Kovan 1.0.6). Paper, Purpur, Fabric ve Forge için Minecraft 1.20.1/1.21.1 proje üretimi, sohbetle revizyon, yerel kayıt, ZIP ve JAR çıktısı. Dal: codex/kovan-minecraft-ureticisi.
 - 2026-12-10 — Codex: Görev Yöneticisi GPU ve VRAM kartları, Windows GPU süreç listesi ve mevcut onaylı sonlandırma menüsü tamamlandı. Host testleri ve sahte GPU verisiyle Windows Edge kontrolü geçti. Dal: codex/xor-cozucu.
 - Satranç Analizi dokulu tahtalar — Codex: tamamlandı. Düz ve dokulu temalar birlikte algılanır. Tam boyut, küçültülmüş ve sıkıştırılmış örnekler ile iki ayrı tahta doğrulandı (Kovan 1.0.5).
 - Satranç Analizi bekleme sınırı — Codex: tamamlandı. Konuma göre otomatik beklemenin üst sınırı 20 saniye. En zor aralık 17–20 saniye (Kovan 1.0.4).

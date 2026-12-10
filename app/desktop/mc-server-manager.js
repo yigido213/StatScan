@@ -52,29 +52,31 @@ async function javaMajor(file) {
   }
 }
 
-async function javaFor(major, runtimeDir, progress, fetchAsset = javaAsset) {
+async function javaFor(major, runtimeDir, progress, fetchAsset = javaAsset, jdkOnly = false) {
   const dest = path.join(runtimeDir, 'java-' + major);
   const cached = path.join(dest, 'bin', 'java.exe');
-  if (await javaMajor(cached) === major) return cached;
+  const supported = async file => (!jdkOnly || await isFile(path.join(path.dirname(file), 'javac.exe'))) &&
+    await javaMajor(file) === major;
+  if (await supported(cached)) return cached;
   const home = process.env.JAVA_HOME;
   const found = await run(path.join(SYS, 'where.exe'), ['java.exe'],
     { ...javaOptions(), timeout: 5000 }).then(({ stdout }) => stdout.trim().split(/\r?\n/), () => []);
   const candidates = [...new Set([...(home ? [path.join(home, 'bin', 'java.exe')] : []), ...found])];
   for (const candidate of candidates) {
-    if (path.isAbsolute(candidate) && await javaMajor(candidate) === major) return candidate;
+    if (path.isAbsolute(candidate) && await supported(candidate)) return candidate;
   }
   progress('java');
   await fs.mkdir(runtimeDir, { recursive: true });
   const temp = await fs.mkdtemp(path.join(runtimeDir, '.java-'));
   try {
     const bundle = path.join(temp, 'runtime.zip');
-    await download(await fetchAsset(major), bundle);
+    await download(await fetchAsset(major, jdkOnly), bundle);
     await run(path.join(SYS, 'tar.exe'), ['-xf', bundle, '-C', temp], { ...javaOptions(), timeout: 120000 });
     const folders = await fs.readdir(temp, { withFileTypes: true });
     const candidates = folders.filter((entry) => entry.isDirectory()).map((entry) => path.join(temp, entry.name));
     const available = await Promise.all(candidates.map((candidate) => isFile(path.join(candidate, 'bin', 'java.exe'))));
     const source = candidates[available.indexOf(true)];
-    if (!source || await javaMajor(path.join(source, 'bin', 'java.exe')) !== major) {
+    if (!source || !(await supported(path.join(source, 'bin', 'java.exe')))) {
       throw new Error('Java ' + major + ' could not be validated.');
     }
     if (await exists(dest)) throw new Error('The cached Java folder needs to be repaired: ' + dest);
@@ -349,4 +351,4 @@ function createMcServerManager({ defaultRoot, dataDir, chooseRoot, reveal, confi
     versions: (type, refresh) => catalog.versions(type, refresh) };
 }
 
-module.exports = { createMcServerManager, launchArgs, validName, validate };
+module.exports = { createMcServerManager, launchArgs, validName, validate, javaFor };

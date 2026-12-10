@@ -200,6 +200,13 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - `.kv` sayfaları kullanılabilir çalışma alanını doldurur. OCR'de görsel ve düzenlenebilir metin, QR Kutusu'nda okuma ve üretme panelleri geniş alanda yan yana, dar alanda alt alta yerleşir.
 - Test: `node tools/test/ui-tool-layout.mjs` araç ve kategori sayfalarını 1920, 1024 ve 390 pikselde kontrol eder.
 
+## Minecraft Mod ve Plugin Üreticisi
+
+- Minecraft kategorisindeki `#/mccreator` aracı Türkçe veya İngilizce tarifleri OpenAI Responses API üzerinden Java projelerine çevirir. Paper, Purpur, Fabric ve Forge için Minecraft 1.20.1 ve 1.21.1 profilleri vardır. İlk tarifte platform ve sürüm seçilebilir ya da modelin seçimine bırakılabilir.
+- `app/desktop/mc-creator.js` yapılandırılmış model yanıtından kaynak değişikliklerini doğrular ve sabit Gradle şablonlarını üretir. Revizyonlar mevcut kaynaklar ve sohbet bağlamıyla yapılır. API anahtarı Electron `safeStorage` ile saklanır. Projeler masaüstü kullanıcı verilerindeki `kovan-minecraft-creator/projects.json` dosyasına yazılır.
+- Kaynak ZIP’i indirilebilir. Windows’ta `mc-creator-build.js` doğrulanmış Java ve Gradle dağıtımlarıyla bir geçici klasörde JAR derler. Arayüz Java derleyicisi hatasını yeni bir revizyon olarak modele gönderebilir. JAR kullanıcının indirmesi için sunulur.
+- `node tools/test/mc-creator.cjs` API sözleşmesini ve kaynak doğrulamasını kontrol eder. `KOVAN_TEST_TOOLS` ayarlandığında gerçek JAR derlemelerini de çalıştırır. `ui-mc-creator.mjs` kategori, sohbet, revizyon ve indirme akışını kontrol eder.
+
 ## Minecraft / Sunucu Yöneticisi
 
 - Yönetici seçilen kökte her sunucu için ayrı klasör oluşturur. Varsayılan kök masaüstündeki Worlds klasörüdür. Kurulum düğmesi EULA kabulünü içerir. Sunucu çalıştırması kendi bilgisayarında, varsayılan olarak loopback üzerinden yapılır. Yerel ağ seçeneği sunucunun yerel IP üzerinden dinlemesini sağlar.

@@ -3881,6 +3881,7 @@ function createWatcher(deps) {
 function createHost(deps) {
   const svc = deps.service;
   const mc = deps.mcServers && require('./mc-server-manager.js').createMcServerManager(deps.mcServers);
+  const mcCreator = deps.mcCreator && require('./mc-creator.js').createMcCreator(deps.mcCreator);
   const recognizeScreenshot = require('./screenshot-ocr.js').createScreenshotOcr();
   const fileHolder = deps.chooseFileHolder && require('./file-holder.js').createFileHolder(deps.chooseFileHolder);
   const archive = deps.screenshots && require('./screenshot-archive.js').createScreenshotArchive(deps.screenshots);
@@ -4087,7 +4088,13 @@ function createHost(deps) {
     try { return await mc[method](...args); }
     catch (error) { return { error: 'operation', message: String(error.message).slice(0, 500) }; }
   };
+  const mcCreate = method => (event, ...args) => assistantFrame(event)
+    ? mcCreator?.[method](...args) ?? { error: 'unsupported' } : { error: 'request' };
   const handlers = {
+    'mccreator:status': mcCreate('status'), 'mccreator:key': mcCreate('saveKey'),
+    'mccreator:load': mcCreate('load'), 'mccreator:save': mcCreate('save'),
+    'mccreator:generate': mcCreate('generate'), 'mccreator:sources': mcCreate('sources'),
+    'mccreator:build': mcCreate('build'),
     'mcserver:state': mcCall('state'), 'mcserver:browse': mcCall('browse'),
     'mcserver:versions': mcCall('versions'), 'mcserver:install': mcCall('install'),
     'mcserver:start': mcCall('start'), 'mcserver:stop': mcCall('stop'), 'mcserver:open': mcCall('open'),

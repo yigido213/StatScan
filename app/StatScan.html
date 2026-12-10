@@ -728,6 +728,18 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
 .ocr-preview { display:block; width:100%; max-width:100%; height:auto; background:var(--surface); cursor:crosshair; touch-action:none; border-radius:8px; }
 .ocr-textarea { display:block; width:100%; min-width:0; min-height:clamp(240px, 44vh, 560px); box-sizing:border-box; resize:vertical; margin:8px 0 12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:14px/1.55 var(--f-mono, monospace); }
 .mccrash-evidence { margin: 4px 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; direction: ltr; unicode-bidi: isolate; }
+.mccreate-form, .mccreate-output { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mccreate-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.mccreate-controls > label { flex: 1 1 145px; min-width: 0; }
+.mccreate-form :is(select, input, textarea), .mccreate-output select {
+  width: 100%; min-width: 0; padding: 8px 10px; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 7px; font: inherit;
+}
+.mccreate-form textarea { resize: vertical; min-height: 100px; }
+.mccreate-chat { display: grid; gap: 12px; max-height: 340px; overflow: auto; padding-inline: 2px; }
+.mccreate-chat article { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.mccreate-chat p, .mccreate-output pre { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mccreate-output pre { max-height: 320px; overflow: auto; }
 .cv-live { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--muted); }
 .cv-res { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; background: var(--surface); display: grid; gap: 12px; }
 .cv-res h2 { margin: 0; font-size: 18px; } .cv-sum { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
@@ -1557,6 +1569,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-redact" class="kv" aria-label="Ekran Görüntüsü Sansürleyici" hidden></section>
 <section id="app-ocr" class="kv" aria-label="Ekran Görüntüsünden Metin" hidden></section>
 <section id="app-mccrash" class="kv" aria-label="Çökme Raporu Okuyucu" hidden></section>
+<section id="app-mccreator" class="kv" aria-label="Mod ve Plugin Üreticisi" hidden></section>
 <section id="app-mccompat" class="kv" aria-label="Mod ve Plugin Uyumluluk Denetçisi" hidden></section>
 <section id="app-compiler" class="kv" aria-label="Derleyici" hidden></section>
 <section id="app-obfuscate" class="kv" aria-label="Obfuscate" hidden></section>
@@ -7693,6 +7706,56 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
      KAPSAM DISI: StatScan'in analiz ekranlari ve olusturulan raporlar (.md) / motorun uyari ayrintilari — Turkce kalir. */
   const KL = (function () {
     const EN = {
+      'Mod ve Plugin Üreticisi': 'Mod and Plugin Creator',
+      'Tarifinden Minecraft modu veya eklentisi üret, sohbetle düzelt ve JAR olarak derle.': 'Generate a Minecraft mod or plugin from your description, revise it in chat, and build a JAR.',
+      'Bu araç Kovan masaüstü uygulamasında çalışır.': 'This tool runs in the Kovan desktop app.',
+      'OpenAI bağlantısı': 'OpenAI connection',
+      'OpenAI bağlantısı hazır': 'OpenAI connection ready',
+      'API anahtarı': 'API key',
+      'Anahtarı kaydet': 'Save key',
+      'Anahtarı kaldır': 'Remove key',
+      'Tarif, sohbet bağlamı ve mevcut proje dosyaları OpenAI API’ye gönderilir. API kullanımı ücretlendirilebilir.': 'Your prompt, chat context and current project files are sent to the OpenAI API. API usage may incur charges.',
+      'Yeni proje': 'New project',
+      'Kayıtlı projeler': 'Saved projects',
+      'Otomatik seç': 'Auto-select',
+      'Minecraft sürümü': 'Minecraft version',
+      'Platform': 'Platform',
+      'Ne yapmak istiyorsun?': 'What do you want to make?',
+      'Örnek: Paper 1.21.1 için /ev komutu olsun. Oyuncu kendine özel bir ev noktası kaydedebilsin.': 'Example: Make a /home command for Paper 1.21.1. Let each player save their own home location.',
+      'Örnek: Işınlanma 3 saniye sürsün ve oyuncu hareket ederse iptal olsun.': 'Example: Add a three-second teleport delay and cancel it if the player moves.',
+      'Projeyi üret': 'Generate project',
+      'Düzeltmeyi gönder': 'Send revision',
+      'Bulut modeli çalışıyor…': 'The cloud model is working…',
+      'JAR derleniyor… İlk derlemede Java, Gradle ve bağımlılıklar indirilir.': 'Building the JAR… The first build downloads Java, Gradle and dependencies.',
+      'Kaynak ZIP’i indir': 'Download source ZIP',
+      'JAR derle': 'Build JAR',
+      'JAR indir': 'Download JAR',
+      'Proje dosyaları': 'Project files',
+      'Derleme çıktısı': 'Build output',
+      'Derleme hatasını düzelt': 'Fix build error',
+      'Derleme hatasını mevcut projede düzelt. Derleyici çıktısı:': 'Fix the current project’s build error. Compiler output:',
+      'Proje kaydedildi.': 'Project saved.',
+      'JAR hazır.': 'JAR ready.',
+      'Bu alanda en fazla 20 proje kaydedilebilir.': 'This workspace holds up to 20 projects.',
+      'Önce geçerli bir OpenAI API anahtarı kaydet.': 'Save a valid OpenAI API key first.',
+      'OpenAI anahtarı veya model erişimi reddedildi.': 'OpenAI rejected the key or model access.',
+      'OpenAI kullanım sınırına ulaşıldı veya API kotası yetersiz.': 'The OpenAI rate limit was reached or the API quota is insufficient.',
+      'Bağlantı zaman aşımına uğradı.': 'The connection timed out.',
+      'OpenAI’ye ulaşılamadı.': 'Could not reach OpenAI.',
+      'OpenAI bu isteği işleyemedi.': 'OpenAI could not process this request.',
+      'Model yanıtı yarım kaldı. İsteği daha küçük bir adımla gönder.': 'The model response was incomplete. Send the request in a smaller step.',
+      'Model geçerli proje dosyaları döndürmedi. Tekrar dene.': 'The model did not return valid project files. Try again.',
+      'Yerel kayıt okunamadı veya yazılamadı.': 'Could not read or write local storage.',
+      'Başka bir işlem devam ediyor.': 'Another operation is in progress.',
+      'Derleme başarısız oldu.': 'Build failed.',
+      'Java veya Gradle hazırlanamadı.': 'Could not prepare Java or Gradle.',
+      'Derleme zaman aşımına uğradı.': 'The build timed out.',
+      'Derleme kullanılabilir bir JAR üretmedi.': 'The build did not produce a usable JAR.',
+      'JAR derlemek için Windows masaüstü uygulaması gerekir.': 'Building a JAR requires the Windows desktop app.',
+      'Bu işlem tamamlanamadı.': 'Could not complete this operation.',
+      'Sohbet': 'Chat',
+      'Sen': 'You',
+      'Üretici': 'Creator',
       "Bağlantı": "Link",
       "Sunucu Yöneticisi": "Server Manager",
       "Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.": "Set up and run Minecraft Java servers on this computer.",
@@ -8996,7 +9059,242 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.0.5';
+  const KOVAN_VER = '1.0.6';
+  (function minecraftCreator() {
+    const root = $('#app-mccreator');
+    const host = window.statscanHost;
+    root.setAttribute('aria-label', KT('Mod ve Plugin Üreticisi'));
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Mod ve Plugin Üreticisi', 'Minecraft')));
+    if (!host?.mcCreatorGenerate) {
+      root.append(h('p', { class: 'note' }, KT('Bu araç Kovan masaüstü uygulamasında çalışır.')));
+      return;
+    }
+    const button = (label, primary = false) => h('button', {
+      type: 'button', class: 'cv-btn' + (primary ? ' cv-primary' : '')
+    }, KT(label));
+    const field = (label, control) => h('label', { class: 'cv-f' }, h('span', {}, KT(label)), control);
+    const option = (value, label) => h('option', { value }, label);
+    const picker = (options) => h('select', {}, options.map(([value, label]) => option(value, KT(label))));
+    const nameOf = { paper: 'Paper', purpur: 'Purpur', fabric: 'Fabric', forge: 'Forge' };
+    const target = picker([['auto', 'Otomatik seç'], ...Object.entries(nameOf)]);
+    const version = picker([['auto', 'Otomatik seç'], ['1.21.1', '1.21.1'], ['1.20.1', '1.20.1']]);
+    const projects = picker([]);
+    const apiKey = h('input', { type: 'password', autocomplete: 'off', maxlength: '253', spellcheck: 'false' });
+    const saveKey = button('Anahtarı kaydet'), clearKey = button('Anahtarı kaldır');
+    const connection = h('summary', {}, KT('OpenAI bağlantısı'));
+    const credentials = h('details', { class: 'cv-sec' }, connection,
+      h('p', { class: 'note' }, KT('Tarif, sohbet bağlamı ve mevcut proje dosyaları OpenAI API’ye gönderilir. API kullanımı ücretlendirilebilir.')),
+      h('div', { class: 'mccreate-controls' }, field('API anahtarı', apiKey), saveKey, clearKey));
+    const prompt = h('textarea', { maxlength: '12000', rows: '4' });
+    const send = button('Projeyi üret', true);
+    const chat = h('div', { class: 'mccreate-chat', role: 'log', 'aria-label': KT('Sohbet'), hidden: true });
+    const status = h('p', { class: 'cv-live', role: 'status' });
+    const zip = button('Kaynak ZIP’i indir'), build = button('JAR derle', true), jar = button('JAR indir');
+    const repair = button('Derleme hatasını düzelt');
+    const fileList = picker([]);
+    const source = h('pre');
+    const preview = h('details', { class: 'cv-sec' }, h('summary', {}, KT('Proje dosyaları')),
+      field('Proje dosyaları', fileList), source);
+    const buildLog = h('pre');
+    const logBox = h('details', { class: 'cv-sec', hidden: true }, h('summary', {}, KT('Derleme çıktısı')), buildLog);
+    const output = h('div', { class: 'mccreate-output', hidden: true },
+      h('div', { class: 'cv-actions' }, zip, build, jar, repair), preview, logBox);
+    const form = h('form', { class: 'mccreate-form cv-sec' },
+      credentials, h('div', { class: 'mccreate-controls' }, field('Kayıtlı projeler', projects),
+        field('Platform', target), field('Minecraft sürümü', version)), chat,
+      field('Ne yapmak istiyorsun?', prompt), h('div', { class: 'cv-actions' }, send), status);
+    root.append(form, output);
+
+    const errors = {
+      key: 'Önce geçerli bir OpenAI API anahtarı kaydet.',
+      auth: 'OpenAI anahtarı veya model erişimi reddedildi.',
+      limit: 'OpenAI kullanım sınırına ulaşıldı veya API kotası yetersiz.',
+      timeout: 'Bağlantı zaman aşımına uğradı.',
+      network: 'OpenAI’ye ulaşılamadı.',
+      cloud: 'OpenAI bu isteği işleyemedi.', refusal: 'OpenAI bu isteği işleyemedi.',
+      incomplete: 'Model yanıtı yarım kaldı. İsteği daha küçük bir adımla gönder.',
+      output: 'Model geçerli proje dosyaları döndürmedi. Tekrar dene.',
+      storage: 'Yerel kayıt okunamadı veya yazılamadı.',
+      busy: 'Başka bir işlem devam ediyor.',
+      build: 'Derleme başarısız oldu.',
+      tools: 'Java veya Gradle hazırlanamadı.',
+      'build-timeout': 'Derleme zaman aşımına uğradı.',
+      artifact: 'Derleme kullanılabilir bir JAR üretmedi.',
+      unsupported: 'JAR derlemek için Windows masaüstü uygulaması gerekir.'
+    };
+    const say = message => { status.textContent = message ? KT(message) : ''; };
+    const showError = code => say(Object.hasOwn(errors, code) ? errors[code] : 'Bu işlem tamamlanamadı.');
+    let workspace = { active: -1, projects: [] }, draft = [], files = [], artifact, busy = true, connected = false;
+    let canSave = true;
+    const entry = () => workspace.projects[workspace.active];
+    const project = () => entry()?.project;
+    const currentHistory = () => entry()?.history || draft;
+
+    function showConnection(ready) {
+      connected = ready;
+      connection.textContent = KT(ready ? 'OpenAI bağlantısı hazır' : 'OpenAI bağlantısı');
+      if (!ready) credentials.open = true;
+    }
+    function sync() {
+      const p = project();
+      projects.disabled = prompt.disabled = apiKey.disabled = saveKey.disabled = clearKey.disabled = busy;
+      target.disabled = version.disabled = busy || Boolean(p);
+      send.disabled = busy || !prompt.value.trim();
+      zip.disabled = build.disabled = jar.disabled = repair.disabled = busy;
+      jar.hidden = !artifact;
+      repair.hidden = !/\.java:\d+/.test(buildLog.textContent);
+      output.hidden = !p;
+      send.textContent = KT(p ? 'Düzeltmeyi gönder' : 'Projeyi üret');
+      prompt.placeholder = KT(p ? 'Örnek: Işınlanma 3 saniye sürsün ve oyuncu hareket ederse iptal olsun.'
+        : 'Örnek: Paper 1.21.1 için /ev komutu olsun. Oyuncu kendine özel bir ev noktası kaydedebilsin.');
+    }
+    function showChat() {
+      const history = currentHistory();
+      chat.hidden = history.length === 0;
+      chat.replaceChildren(...history.map(turn => h('article', {}, h('b', {}, KT(turn.role === 'user' ? 'Sen' : 'Üretici')),
+        h('p', {}, turn.text))));
+      chat.scrollTop = chat.scrollHeight;
+    }
+    function showFile() {
+      const selected = files[Number(fileList.value)];
+      source.textContent = selected ? (selected.name.endsWith('.png') ? selected.name : selected.text) : '';
+    }
+    async function showFiles() {
+      const p = project();
+      files = [];
+      if (p) {
+        const result = await host.mcCreatorSources(p);
+        if (result.error) showError(result.error);
+        else files = result.files;
+      }
+      fileList.replaceChildren(...files.map((file, index) => option(String(index), file.name)));
+      showFile();
+    }
+    async function showProject() {
+      projects.replaceChildren(option('-1', KT('Yeni proje')), ...workspace.projects.map((saved, i) =>
+        option(String(i), saved.project.name + ' · ' + nameOf[saved.project.target] + ' ' + saved.project.version)));
+      projects.value = String(workspace.active);
+      target.value = project()?.target || 'auto';
+      version.value = project()?.version || 'auto';
+      artifact = undefined;
+      buildLog.textContent = '';
+      logBox.hidden = true;
+      showChat();
+      await showFiles();
+    }
+    async function persist() {
+      if (!canSave) return false;
+      const result = await host.mcCreatorSave(workspace);
+      return result.ok === true;
+    }
+    async function run(task) {
+      if (busy) return;
+      busy = true;
+      sync();
+      try { await task(); } catch (_) { showError('request'); }
+      finally { busy = false; sync(); }
+    }
+    async function generate(text) {
+      await run(async () => {
+        if (!connected) { credentials.open = true; apiKey.focus(); showError('key'); return; }
+        if (!project() && workspace.projects.length >= 20) { say('Bu alanda en fazla 20 proje kaydedilebilir.'); return; }
+        say('Bulut modeli çalışıyor…');
+        const history = currentHistory();
+        const result = await host.mcCreatorGenerate({
+          project: project() || null, target: target.value, version: version.value, prompt: text, language: KL.lang,
+          context: history.map(turn => turn.role + ': ' + turn.text).join('\n').slice(-24000)
+        });
+        if (result.error) { showError(result.error); return; }
+        const next = [...history, { role: 'user', text }, { role: 'assistant', text: result.message }].slice(-24);
+        if (result.project) {
+          if (!project()) workspace.active = workspace.projects.length;
+          workspace.projects[workspace.active] = { project: result.project, history: next };
+          draft = [];
+          await showProject();
+        } else if (entry()) {
+          entry().history = next;
+          showChat();
+        } else {
+          draft = next;
+          showChat();
+        }
+        prompt.value = '';
+        const saved = !entry() || await persist();
+        if (!saved) showError('storage');
+        else say(result.project ? 'Proje kaydedildi.' : '');
+      });
+    }
+    async function keyUpdate(value) {
+      await run(async () => {
+        const result = await host.mcCreatorKey(value);
+        if (result.error) { showError(result.error); return; }
+        apiKey.value = '';
+        showConnection(result.connected);
+        credentials.open = !result.connected;
+        say('');
+      });
+    }
+    send.addEventListener('click', () => generate(prompt.value.trim()));
+    form.addEventListener('submit', event => event.preventDefault());
+    prompt.addEventListener('input', sync);
+    prompt.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !send.disabled) {
+        event.preventDefault();
+        send.click();
+      }
+    });
+    saveKey.addEventListener('click', () => {
+      if (apiKey.value.trim()) keyUpdate(apiKey.value.trim());
+      else showError('key');
+    });
+    clearKey.addEventListener('click', () => keyUpdate(''));
+    projects.addEventListener('change', () => run(async () => {
+      workspace.active = Number(projects.value);
+      prompt.value = '';
+      say('');
+      await showProject();
+      if (!(await persist())) showError('storage');
+    }));
+    fileList.addEventListener('change', showFile);
+    zip.addEventListener('click', () => {
+      const encoder = new TextEncoder();
+      if (!files.length) return;
+      saveBlob(project().id + '-kaynak.zip', makeZip(files.map(file => ({
+        name: file.name, data: file.name.endsWith('.png')
+          ? Uint8Array.from(atob(file.text), char => char.charCodeAt(0)) : encoder.encode(file.text)
+      }))));
+    });
+    build.addEventListener('click', () => run(async () => {
+      artifact = undefined;
+      buildLog.textContent = '';
+      logBox.hidden = true;
+      sync();
+      say('JAR derleniyor… İlk derlemede Java, Gradle ve bağımlılıklar indirilir.');
+      const result = await host.mcCreatorBuild(project());
+      if (result.error) {
+        buildLog.textContent = result.log || '';
+        logBox.hidden = !result.log;
+        logBox.open = Boolean(result.log);
+        showError(result.error);
+      } else {
+        artifact = result;
+        say('JAR hazır.');
+        saveBlob(artifact.name, new Blob([artifact.bytes], { type: 'application/java-archive' }));
+      }
+    }));
+    jar.addEventListener('click', () => {
+      if (artifact) saveBlob(artifact.name, new Blob([artifact.bytes], { type: 'application/java-archive' }));
+    });
+    repair.addEventListener('click', () => generate(KT('Derleme hatasını mevcut projede düzelt. Derleyici çıktısı:') +
+      '\n' + buildLog.textContent));
+    sync();
+    Promise.all([host.mcCreatorStatus(), host.mcCreatorLoad()]).then(async ([service, saved]) => {
+      showConnection(service.connected === true);
+      if (!saved.error) workspace = saved;
+      else { canSave = false; showError(saved.error); }
+      await showProject();
+    }).catch(() => { canSave = false; showError('storage'); }).finally(() => { busy = false; sync(); });
+  })();
   (function screenshotRedactor() {
     const root = $('#app-redact');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
@@ -13507,6 +13805,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'modconv', cat: 'minecraft', name: 'Mod sürüm ayarlayıcı', icon: 'puzzle', beta: true, desc: 'Mod/eklenti bildirimindeki hedef Minecraft sürümünü günceller ve kırılma riskini raporlar. Derlenmiş kodu çevirmez; çalışacağını garanti etmez.', actions: [] },
       { id: "mccompat", cat: "minecraft", name: "Mod ve Plugin Uyumluluk Denetçisi", icon: "puzzle", beta: true, desc: "Minecraft modlarını ve sunucu eklentilerini topluca kontrol eder. Eksik bağımlılıkları, çift yüklemeleri ve sürüm uyuşmazlıklarını gösterir.", actions: [] },
       { id: "mccrash", cat: "minecraft", name: "Çökme Raporu Okuyucu", icon: "note", beta: true, desc: "Minecraft raporlarında eksik bağımlılıkları, Java uyuşmazlıklarını ve adı geçen modları gösterir.", actions: [] },
+      { id: 'mccreator', cat: 'minecraft', name: 'Mod ve Plugin Üreticisi', icon: 'puzzle', beta: true, desc: 'Tarifinden Minecraft modu veya eklentisi üret, sohbetle düzelt ve JAR olarak derle.', actions: [] },
       { id: 'compiler', cat: 'kodlama', name: 'Derleyici', icon: 'hammer', beta: true, desc: 'Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran ve D kaynak dosyalarını otomatik algılar, bilgisayarındaki derleyiciyle derler ve çıktıyı İndirilenler klasörüne kaydeder. Derleyicileri kendin kurarsın; yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'obfuscate', cat: 'kodlama', name: 'Obfuscate', icon: 'mask', beta: true, desc: 'Kaynak kodunu (Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran, D) yorumlardan/gereksiz boşluktan arındırır ve desteklenen dillerde yalnızca güvenli olduğu kanıtlanabilen yerel (fonksiyon içi) değişken adlarını anlamsız adlarla değiştirir. Dosyalar hiçbir yere gönderilmez; her şey bu cihazda, tarayıcıda çalışır. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'taskmgr', cat: 'windows', name: 'Görev Yöneticisi', icon: 'monitor', beta: true, ver: '0.0.1', desc: 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.', actions: [{ label: 'Görev Yöneticisi: Extended modu', run: () => { LS.set('kovan.tm.mode', 'ext'); if (location.hash === '#/taskmgr') location.reload(); else location.hash = '#/taskmgr'; } }] },

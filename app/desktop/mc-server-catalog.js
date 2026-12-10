@@ -20,7 +20,8 @@ const HOSTS = new Set([
   'piston-meta.mojang.com', 'piston-data.mojang.com', 'launcher.mojang.com', 'launchermeta.mojang.com',
   'fill.papermc.io', 'fill-data.papermc.io', 'api.purpurmc.org', 'meta.fabricmc.net',
   'meta.quiltmc.org', 'maven.quiltmc.org', 'maven.minecraftforge.net', 'maven.neoforged.net',
-  'api.adoptium.net', 'corretto.aws', 'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'
+  'api.adoptium.net', 'corretto.aws', 'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com',
+  'downloads.gradle.org', 'repo.huaweicloud.com'
 ]);
 const RELEASE = /^\d+(?:\.\d+){1,3}$/;
 const BUILD = /^[a-z0-9][a-z0-9.+-]{0,95}$/i;
@@ -194,7 +195,7 @@ function createCatalog() {
   return { versions, resolve };
 }
 
-async function javaAsset(major) {
+async function javaAsset(major, jdkOnly = false) {
   const arch = process.arch === 'arm64' ? 'aarch64' : process.arch === 'ia32' ? 'x86' : 'x64';
   if (arch === 'x64' && [8, 11, 17, 21, 25].includes(major)) {
     const name = 'amazon-corretto-' + major + '-x64-windows-jdk.zip';
@@ -202,7 +203,7 @@ async function javaAsset(major) {
     const sha256 = /\b[a-f0-9]{64}\b/i.exec(checksum)?.[0];
     if (sha256) return { url: 'https://corretto.aws/downloads/latest/' + name, sha256 };
   }
-  for (const type of ['jre', 'jdk']) {
+  for (const type of jdkOnly ? ['jdk'] : ['jre', 'jdk']) {
     const entries = await json('https://api.adoptium.net/v3/assets/latest/' + major +
       '/hotspot?architecture=' + arch + '&image_type=' + type + '&os=windows&vendor=eclipse').catch(() => []);
     const asset = entries.find((entry) => entry.binary?.package?.name.endsWith('.zip'))?.binary.package;

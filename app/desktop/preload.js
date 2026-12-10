@@ -14,6 +14,13 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   mcServerOpen: (name) => call('mcserver:open', name),
   mcServerRestart: (name) => call('mcserver:restart', name),
   mcServerRemove: (name) => call('mcserver:remove', name),
+  mcCreatorStatus: () => call('mccreator:status'),
+  mcCreatorKey: key => call('mccreator:key', key),
+  mcCreatorLoad: () => call('mccreator:load'),
+  mcCreatorSave: workspace => call('mccreator:save', workspace),
+  mcCreatorGenerate: input => call('mccreator:generate', input),
+  mcCreatorSources: project => call('mccreator:sources', project),
+  mcCreatorBuild: project => call('mccreator:build', project),
   onKovanMessage: (listener) => {
     ipcRenderer.on('kovan:message', (_event, id, options) => listener(id, options));
   },
