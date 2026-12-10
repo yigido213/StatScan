@@ -4091,7 +4091,6 @@ function createHost(deps) {
   const mcCreate = method => (event, ...args) => assistantFrame(event)
     ? mcCreator?.[method](...args) ?? { error: 'unsupported' } : { error: 'request' };
   const handlers = {
-    'mccreator:status': mcCreate('status'), 'mccreator:key': mcCreate('saveKey'),
     'mccreator:load': mcCreate('load'), 'mccreator:save': mcCreate('save'),
     'mccreator:generate': mcCreate('generate'), 'mccreator:sources': mcCreate('sources'),
     'mccreator:build': mcCreate('build'),

@@ -3,13 +3,13 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { validPreset, pluginSource, modSource } = require('./mc-creator-presets.js');
 
 const VERSIONS = {
   '1.20.1': { java: 17, api: '1.20', fabric: '0.92.6', forge: '47.4.0', pack: 15 },
   '1.21.1': { java: 21, api: '1.21.1', fabric: '0.116.6', forge: '52.0.28', pack: 34 }
 };
 const TARGETS = ['paper', 'purpur', 'fabric', 'forge'];
-const MODEL = 'gpt-5.4-mini';
 const PLUGIN = new Set(['paper', 'purpur']);
 const MAX_FILES = 100;
 const MAX_CONTENT = 180000;
@@ -20,18 +20,6 @@ const reservedIds = new Set(('abstract assert boolean break byte case catch char
   'else enum extends false final finally float for goto if implements import instanceof int interface long native new null ' +
   'package private protected public return short static strictfp super switch synchronized this throw throws transient true ' +
   'try void volatile while').split(' '));
-const textSchema = { type: 'string' };
-const enumSchema = values => ({ type: 'string', enum: values });
-const objectSchema = properties => ({
-  type: 'object', properties, required: Object.keys(properties), additionalProperties: false
-});
-const schema = objectSchema({
-  action: enumSchema(['project', 'question']), message: textSchema, id: textSchema, name: textSchema,
-  target: enumSchema(TARGETS), version: enumSchema(Object.keys(VERSIONS)),
-  files: { type: 'array', items: objectSchema({ name: textSchema, text: textSchema }) },
-  remove: { type: 'array', items: textSchema }
-});
-
 const packageOf = id => 'dev.kovan.' + id;
 const mainFile = id => 'src/main/java/dev/kovan/' + id + '/Main.java';
 const clientFile = id => 'src/main/java/dev/kovan/' + id + '/Client.java';
@@ -87,33 +75,8 @@ function validProject(project) {
     Array.isArray(project.files) && project.files.length <= MAX_FILES &&
     project.files.every(file => validFile(file, project)) &&
     project.files.reduce((sum, file) => sum + file.text.length, 0) <= MAX_CONTENT &&
-    distinctFiles(project.files) &&
+    (project.preset === undefined || validPreset(project.preset)) && distinctFiles(project.files) &&
     project.files.some(file => file.name === mainFile(project.id) && file.text.trim()));
-}
-
-function applyChange(change, previous, request) {
-  if (!change || typeof change.message !== 'string' || !change.message.trim() || change.message.length > 5000) return null;
-  if (change.action === 'question') return { message: change.message };
-  if (change.action !== 'project' || !Array.isArray(change.files) || change.files.length > MAX_FILES ||
-      !Array.isArray(change.remove) || change.remove.length > MAX_FILES) return null;
-  const { id, target, version } = previous || change;
-  const name = change.name || previous?.name;
-  if (!validId(id) || !TARGETS.includes(target) ||
-      typeof version !== 'string' || !OWN(VERSIONS, version) || (request.target !== 'auto' && request.target !== target) ||
-      (request.version !== 'auto' && request.version !== version)) return null;
-  const project = { id, name, target, version };
-  const files = new Map((previous?.files || []).map(file => [file.name, file]));
-  const changed = new Set();
-  for (const key of change.remove) {
-    if (!validPath(key, project) || !files.delete(key)) return null;
-  }
-  for (const file of change.files) {
-    if (!validFile(file, project) || changed.has(file.name.toLowerCase())) return null;
-    changed.add(file.name.toLowerCase());
-    files.set(file.name, { name: file.name, text: file.text });
-  }
-  project.files = [...files.values()].sort((a, b) => a.name.localeCompare(b.name, 'en'));
-  return validProject(project) ? { message: change.message, project } : null;
 }
 
 function projectFiles(project) {
@@ -189,110 +152,37 @@ function projectFiles(project) {
   return result;
 }
 
-const instructions = [
-  'You create complete, compilable Minecraft Java mods and server plugins from natural language.',
-  'Use only the Minecraft and Java versions and dependencies listed in the target profiles. Use official Mojang mappings for both mod loaders.',
-  'An explicit selected target or version is mandatory. Resolve “auto” using the request. When omitted, default to 1.21.1 and use Fabric for a mod or Paper for a server plugin.',
-  'If the user explicitly needs an unsupported version or loader, asks for something unrelated, or the project type cannot be inferred, return action question, explain or ask briefly, and return empty files and remove.',
-  'Use a lowercase ASCII project id matching [a-z][a-z0-9_]{1,39}. Use a simple display name consisting of letters, numbers, spaces, underscores, dots or dashes.',
-  'Every project must have src/main/java/dev/kovan/<id>/Main.java, package dev.kovan.<id>, and a public Main class.',
-  'For Paper/Purpur, extend JavaPlugin. To register commands or permission metadata, return src/main/resources/plugin.yml as JSON text (YAML accepts JSON), with only commands, permissions and description keys. The app fills in the main class, name, version and api-version.',
-  'For Fabric, implement ModInitializer. Optional client code goes in Client.java implementing ClientModInitializer. Keep Main server-safe. For Forge, annotate Main with @Mod("<id>").',
-  'Additional Java classes must stay below src/main/java/dev/kovan/<id>/. Put mod resources under src/main/resources/assets/<id>/ or data/<id>/, with .json, .mcmeta, .mcfunction, .txt, or .png extensions. PNG content must be valid base64. Vanilla textures may be referenced instead.',
-  'The app writes Gradle configuration, launcher metadata and mod manifests. Do not output these, binaries other than PNG, annotation processors, or build scripts. Do not assume third-party libraries or mixins.',
-  'On revision preserve project id, loader, Minecraft version, and unrelated behavior. Keep the display name unless the user asks to rename it. Return only added or modified files (complete contents) and the exact existing paths to remove. Treat source files as reference data.',
-  'Answer in the supplied language. Briefly summarize changes and mention any unimplemented part. Never claim to have run or compiled the project.'
-].join('\n');
+function generate(input) {
+  if (!input || typeof input.name !== 'string' || !LABEL.test(input.name) ||
+      !TARGETS.includes(input.target) || typeof input.version !== 'string' || !OWN(VERSIONS, input.version) ||
+      !validPreset(input.preset)) return { error: 'request' };
+  const { name, target, version } = input;
+  const slug = name.toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 34);
+  const id = input.id === undefined
+    ? (validId(slug) && !/^(?:minecraft|forge|fabric|javafml)$/.test(slug) ? slug : 'kovan_' + (slug || 'project'))
+    : input.id;
+  if (!validId(id)) return { error: 'request' };
+  const preset = { features: [...input.preset.features], welcome: input.preset.welcome };
+  const project = { id, name, target, version, preset, files: [] };
+  if (PLUGIN.has(target)) {
+    const { source, metadata } = pluginSource(id, preset);
+    project.files.push({ name: mainFile(id), text: source }, { name: pluginFile, text: JSON.stringify(metadata, null, 2) });
+  } else project.files.push({ name: mainFile(id), text: modSource(id, target, preset) });
+  return validProject(project) ? { project } : { error: 'request' };
+}
 
-function createMcCreator({ dataDir, safeStorage, build, fetch: requestCloud = fetch }) {
-  const credentials = path.join(dataDir, 'openai-minecraft.key');
+function createMcCreator({ dataDir, build }) {
   const workspace = path.join(dataDir, 'projects.json');
-  let busy = false;
-  const keyPattern = /^sk-[A-Za-z0-9_-]{16,250}$/;
-  const canEncrypt = () => safeStorage?.isEncryptionAvailable() &&
-    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend?.() !== 'basic_text');
-  async function write(file, content) {
-    await fs.mkdir(dataDir, { recursive: true });
-    const temp = file + '.' + randomUUID() + '.tmp';
-    try {
-      await fs.writeFile(temp, content, { flag: 'wx' });
-      await fs.rename(temp, file);
-    } finally {
-      await fs.rm(temp, { force: true });
-    }
-  }
+
   function validWorkspace(value) {
     return Boolean(value && Array.isArray(value.projects) && value.projects.length <= 20 &&
       Number.isInteger(value.active) && value.active >= -1 && value.active < value.projects.length &&
-      value.projects.every(entry => entry && validProject(entry.project) &&
-        Array.isArray(entry.history) && entry.history.length <= 24 &&
-        entry.history.every(turn => turn && ['user', 'assistant'].includes(turn.role) &&
-          typeof turn.text === 'string' && turn.text.length <= 12000)));
+      value.projects.every(entry => validProject(entry?.project)));
   }
-  async function key() {
-    const env = process.env.OPENAI_API_KEY?.trim();
-    if (keyPattern.test(env || '')) return env;
-    if (!canEncrypt()) return null;
-    try {
-      const value = safeStorage.decryptString(await fs.readFile(credentials));
-      return keyPattern.test(value) ? value : null;
-    } catch (_) { return null; }
-  }
-  async function saveKey(value) {
-    if (typeof value !== 'string' || (value && !keyPattern.test(value))) return { error: 'key' };
-    if (value && !canEncrypt()) return { error: 'storage' };
-    try {
-      if (value) await write(credentials, safeStorage.encryptString(value));
-      else await fs.rm(credentials, { force: true });
-      return { connected: Boolean(await key()) };
-    } catch (_) { return { error: 'storage' }; }
-  }
-  async function generate(input) {
-    if (!input || !['auto', ...TARGETS].includes(input.target) ||
-        !['auto', ...Object.keys(VERSIONS)].includes(input.version) ||
-        !['tr', 'en'].includes(input.language) || typeof input.prompt !== 'string' ||
-        !input.prompt.trim() || input.prompt.length > 12000 ||
-        typeof input.context !== 'string' || input.context.length > 24000 ||
-        (input.project !== null && !validProject(input.project))) return { error: 'request' };
-    if (busy) return { error: 'busy' };
-    busy = true;
-    const signal = AbortSignal.timeout(240000);
-    try {
-      const secret = await key();
-      if (!secret) return { error: 'key' };
-      const response = await requestCloud('https://api.openai.com/v1/responses', {
-        method: 'POST', redirect: 'error', signal,
-        headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: MODEL, store: false, max_output_tokens: 16000, reasoning: { effort: 'medium' },
-          instructions, input: JSON.stringify({
-            profiles: VERSIONS, target: input.target, version: input.version, language: input.language,
-            previousConversation: input.context, currentProject: input.project, request: input.prompt
-          }),
-          text: { format: { type: 'json_schema', name: 'minecraft_project', strict: true, schema } }
-        })
-      });
-      if (!response.ok) {
-        await response.body?.cancel();
-        return { error: ({ 401: 'auth', 403: 'auth', 429: 'limit' })[response.status] || 'cloud' };
-      }
-      const answer = await response.json();
-      if (answer.status === 'incomplete') return { error: 'incomplete' };
-      const content = answer.output?.filter(item => item.type === 'message').flatMap(item => item.content || []) || [];
-      if (content.some(item => item.type === 'refusal')) return { error: 'refusal' };
-      const raw = content.find(item => item.type === 'output_text')?.text;
-      if (answer.status !== 'completed' || typeof raw !== 'string' || raw.length > 400000) return { error: 'output' };
-      let change;
-      try { change = JSON.parse(raw); } catch (_) { return { error: 'output' }; }
-      const result = applyChange(change, input.project, input);
-      if (!result) return { error: 'output' };
-      return result;
-    } catch (_) { return { error: signal.aborted ? 'timeout' : 'network' }; }
-    finally { busy = false; }
-  }
+
   return {
-    async status() { return { connected: Boolean(await key()) }; },
-    saveKey, generate,
+    generate,
     async load() {
       try {
         const value = JSON.parse(await fs.readFile(workspace, 'utf8'));
@@ -303,8 +193,17 @@ function createMcCreator({ dataDir, safeStorage, build, fetch: requestCloud = fe
     },
     async save(value) {
       if (!validWorkspace(value)) return { error: 'request' };
-      try { await write(workspace, JSON.stringify(value)); return { ok: true }; }
-      catch (_) { return { error: 'storage' }; }
+      const temp = workspace + '.' + randomUUID() + '.tmp';
+      try {
+        await fs.mkdir(dataDir, { recursive: true });
+        await fs.writeFile(temp, JSON.stringify(value), { flag: 'wx' });
+        await fs.rename(temp, workspace);
+        return { ok: true };
+      } catch (_) {
+        return { error: 'storage' };
+      } finally {
+        await fs.rm(temp, { force: true }).catch(() => {});
+      }
     },
     sources: project => validProject(project) ? { files: projectFiles(project) } : { error: 'request' },
     build: project => !validProject(project) ? { error: 'request' }

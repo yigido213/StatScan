@@ -1,11 +1,11 @@
 // Gorev Yoneticisi + Ag Izleyici arayuz testi (Playwright). Arayuz GERCEK host koduna (SYSMOD) kopruyle baglanir; Linux'ta /proc verisiyle calisir.
-import { createRequire } from 'node:module'; const require = createRequire('/home/claude/.npm-global/lib/node_modules/'); const { chromium } = require('playwright');
+import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 import net from 'node:net';
 const { createHost } = createRequire(import.meta.url)('../../app/desktop/host.js');
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
-const URL = 'file:///home/claude/statscan/app/StatScan.html';
+const URL = new globalThis.URL('../../app/StatScan.html', import.meta.url).href;
 let killAsked = 0; const host = createHost({ service: { closeAll() {} }, sys: { platform: process.platform === 'linux' ? 'linux' : process.platform, confirm: async () => { killAsked++; return false; } } });
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+const b = await chromium.launch(process.env.KOVAN_TEST_BROWSER ? { channel: process.env.KOVAN_TEST_BROWSER } : {});
 async function page(vp, withHost = true) {
   const ctx = await b.newContext({ viewport: vp || { width: 1366, height: 900 }, reducedMotion: 'reduce' }); const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message)); pg.on('console', (m) => m.type() === 'error' && pg.errs.push(m.text()));
   if (withHost) { await pg.exposeFunction('__h', async (ch, ...a) => { const f = host.handlers[ch]; return f ? JSON.parse(JSON.stringify(await f(null, ...a))) : { error: 'nochan' }; });
@@ -14,7 +14,7 @@ async function page(vp, withHost = true) {
 }
 // ---------- Gorev Yoneticisi ----------
 let pg = await page(); await pg.goto(URL + '#/taskmgr'); await pg.waitForSelector('#app-taskmgr .sm-t tbody tr', { timeout: 15000 });
-ok((await pg.title()) === 'Görev Yöneticisi · Kovan', 'başlık: Görev Yöneticisi · Kovan');
+ok((await pg.title()) === 'Task Manager · Kovan', 'başlık: Task Manager · Kovan');
 ok(await pg.evaluate(() => document.querySelector('#app-taskmgr .sm-seg [data-v="basic"]').getAttribute('aria-pressed')) === 'true', 'varsayılan mod Basic');
 ok(await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-tabs button')].map((b) => b.textContent).join('|')) === 'Süreçler|Başlangıç|Hizmetler|GPU', 'Basic sekmeleri: Süreçler | Başlangıç | Hizmetler | GPU');
 const heads = await pg.evaluate(() => [...document.querySelectorAll('#app-taskmgr .sm-t th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim())); ok(heads.join('|') === 'Ad|PID|İşlemci|Bellek|Disk G/Ç', 'Basic sütunları sade: ' + heads.join(', '));
@@ -43,7 +43,7 @@ ok(await pg.evaluate(() => [...document.querySelectorAll('#tm-detail .sm-pill')]
 await pg.click('#app-taskmgr .sm-tabs button:nth-child(4)'); await pg.waitForTimeout(500); ok(true, 'Sürücüler sekmesi hatasız açıldı');
 // guvenlik: sonlandir onay ister, reddedilince oldurmez
 await pg.click('#app-taskmgr .sm-tabs button:nth-child(2)'); await pg.waitForTimeout(300); await pg.fill('#tm-q', 'sleep'); await pg.waitForTimeout(100); await pg.fill('#tm-q', '');
-ok(pg.errs.length === 0, 'Görev Yöneticisi: konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
+ok(pg.errs.length === 0, 'Task Manager: konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
 // dar ekran
 const pn = await page({ width: 390, height: 800 }); await pn.goto(URL + '#/taskmgr'); await pn.waitForSelector('#app-taskmgr .sm-t tbody tr', { timeout: 15000 }); ok(await pn.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'telefon genişliği: sayfa yatay taşmıyor (tablo kendi içinde kayar)');
 ok(await pn.evaluate(() => { const r = document.querySelector('#side-settings').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.left >= 0 && r.bottom <= innerHeight + 1; }), 'telefon: Ayarlar düğmesi ekranda (alt çubuk kaydırılabilir)');
@@ -51,7 +51,7 @@ ok(await pn.evaluate(() => { const n = document.querySelector('#side-nav'); retu
 // ---------- Ag Izleyici ----------
 const srv = net.createServer((s) => s.on('data', () => {})); await new Promise((r) => srv.listen(0, '0.0.0.0', r)); const port = srv.address().port; const cl = net.connect(port, '127.0.0.1'); await new Promise((r) => cl.on('connect', r));
 pg = await page(); await pg.goto(URL + '#/netmon'); await pg.waitForSelector('#app-netmon #nm-chips .sm-card', { timeout: 15000 });
-ok((await pg.title()) === 'Ağ İzleyici · Kovan', 'başlık: Ağ İzleyici · Kovan');
+ok((await pg.title()) === 'Network Monitor · Kovan', 'başlık: Network Monitor · Kovan');
 ok(/Wireshark/.test(await pg.textContent('#app-netmon .sm-note')) && /DNS\/GeoIP sorgusu/.test(await pg.textContent('#app-netmon .sm-note')), 'dürüst kapsam notu: Wireshark farkı + dış sorgu yok');
 ok(await pg.evaluate(() => document.querySelectorAll('#nm-chips .sm-card').length) === 6, 'özet kartları (toplam, kurulu, internete açık, dinleyen, işaretli, izleme)');
 await pg.selectOption('#nm-dir', 'listen'); await pg.waitForTimeout(300); const lrows = await pg.evaluate(() => [...document.querySelectorAll('#app-netmon .sm-t tbody tr')].map((r) => r.textContent)); ok(lrows.some((t) => t.includes(':' + port) && /node/.test(t)), 'dinleyen soket süreçle eşleşti (port ' + port + ' → node)');
@@ -64,7 +64,7 @@ await pg.click('#app-netmon .sm-tabs button:nth-child(4)'); await pg.waitForTime
 await pg.click('#app-netmon .sm-tabs button:nth-child(1)'); await pg.click('#nm-pause'); ok((await pg.textContent('#nm-pause')) === 'Devam et', 'Duraklat düğmesi çalışır'); await pg.click('#nm-pause');
 const dlp = pg.waitForEvent('download', { timeout: 5000 }); await pg.click('#nm-exp'); const dl = await dlp; ok(/^ag-izleyici-\d+\.csv$/.test(dl.suggestedFilename()), 'CSV dışa aktarma: ' + dl.suggestedFilename());
 await pg.click('#nm-reset'); await pg.waitForTimeout(500); ok(true, 'Geçmişi sıfırla hatasız');
-ok(pg.errs.length === 0, 'Ağ İzleyici: konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
+ok(pg.errs.length === 0, 'Network Monitor: konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
 // ---------- tarayici modu (masaustu koprusu yok) ----------
-const pb = await page(null, false); await pb.goto(URL + '#/taskmgr'); await pb.waitForTimeout(300); ok(/masaüstü uygulaması gerektirir/.test(await pb.textContent('#app-taskmgr')), 'tarayıcı modu: Görev Yöneticisi nazik uyarı gösterir'); await pb.goto(URL + '#/netmon'); await pb.waitForTimeout(300); ok(/masaüstü uygulaması gerektirir/.test(await pb.textContent('#app-netmon')), 'tarayıcı modu: Ağ İzleyici nazik uyarı gösterir'); ok(pb.errs.length === 0, 'tarayıcı modunda hata yok ' + pb.errs.slice(0, 2).join(' | '));
+const pb = await page(null, false); await pb.goto(URL + '#/taskmgr'); await pb.waitForTimeout(300); ok(/masaüstü uygulaması gerektirir/.test(await pb.textContent('#app-taskmgr')), 'tarayıcı modu: Task Manager nazik uyarı gösterir'); await pb.goto(URL + '#/netmon'); await pb.waitForTimeout(300); ok(/masaüstü uygulaması gerektirir/.test(await pb.textContent('#app-netmon')), 'tarayıcı modu: Network Monitor nazik uyarı gösterir'); ok(pb.errs.length === 0, 'tarayıcı modunda hata yok ' + pb.errs.slice(0, 2).join(' | '));
 cl.destroy(); srv.close(); await b.close(); console.log(bad ? '\n' + bad + ' HATA' : '\nTÜMÜ GEÇTİ'); process.exit(bad ? 1 : 0);

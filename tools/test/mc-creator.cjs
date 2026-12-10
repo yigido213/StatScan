@@ -7,112 +7,64 @@ const path = require('node:path');
 const { createMcCreator } = require('../../app/desktop/mc-creator.js');
 const { createMcBuilder } = require('../../app/desktop/mc-creator-build.js');
 
-const id = 'ev_noktasi';
-const main = 'src/main/java/dev/kovan/' + id + '/Main.java';
-const config = 'src/main/resources/config.yml';
-const pluginFile = 'src/main/resources/plugin.yml';
-const pkg = 'package dev.kovan.' + id + ';\n';
-const pluginSource = pkg + 'import org.bukkit.plugin.java.JavaPlugin;\n' +
-  'public class Main extends JavaPlugin { public void onEnable() { getLogger().info("Ev hazır"); } }';
-const entries = {
-  paper: pluginSource, purpur: pluginSource,
-  fabric: pkg + 'import net.fabricmc.api.ModInitializer;\n' +
-    'public class Main implements ModInitializer { public void onInitialize() { System.out.println("Ready"); } }',
-  forge: pkg + 'import net.minecraftforge.fml.common.Mod;\n' +
-    '@Mod("' + id + '") public class Main { public Main() { System.out.println("Ready"); } }'
-};
-const reply = (target, version) => ({
-  action: 'project', id, name: 'Ev Noktası', target, version, message: 'Proje hazır.',
-  files: [{ name: main, text: entries[target] }], remove: []
-});
-const request = { project: null, target: 'auto', version: 'auto', language: 'tr', context: '', prompt: 'Paper eklentisi yap' };
-const secret = 'sk-fake_key_for_test_only';
-
 async function test() {
-  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'kovan-mccreator-test-'));
-  let answer = reply('paper', '1.21.1');
-  const makeCreator = overrides => createMcCreator({
-    dataDir: tmp,
-    safeStorage: {
-      isEncryptionAvailable: () => true, encryptString: value => Buffer.from('encrypted:' + value),
-      decryptString: value => value.toString().slice(10)
-    },
-    async fetch(url, options) {
-      assert.equal(url, 'https://api.openai.com/v1/responses');
-      assert.equal(options.headers.Authorization, 'Bearer ' + secret);
-      const sent = JSON.parse(options.body);
-      assert.equal(sent.store, false);
-      assert.equal(sent.text.format.strict, true);
-      const input = JSON.parse(sent.input);
-      if (input.currentProject) assert.ok(input.currentProject.files.some(file => file.name === main));
-      return Response.json({ status: 'completed', output: [{
-        type: 'message', content: [{ type: 'output_text', text: JSON.stringify(answer) }]
-      }] });
-    },
-    ...overrides
-  });
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kovan-mccreator-test-'));
+  const tools = process.env.KOVAN_TEST_TOOLS;
+  const build = tools && createMcBuilder(tools);
+  const tool = createMcCreator({ dataDir, build });
+  const preset = { features: ['welcome', 'home', 'heal'], welcome: 'Merhaba {player}! "Hoş geldin."' };
+  const input = { name: 'Ev Noktası', target: 'paper', version: '1.21.1', preset };
   try {
-    delete process.env.OPENAI_API_KEY;
-    const tool = makeCreator();
     assert.deepEqual(await tool.load(), { active: -1, projects: [] });
-    assert.deepEqual(await tool.generate(request), { error: 'key' });
-    assert.deepEqual(await tool.saveKey(secret), { connected: true });
-    answer.files.push({ name: config, text: 'delay: 0\n' }, { name: pluginFile, text: '{"commands":{"ev":{}}}' });
-    const first = await tool.generate(request);
-    const workspace = { active: 0, projects: [{ project: first.project, history: [{ role: 'user', text: request.prompt }] }] };
+    assert.deepEqual(tool.generate({ ...input, preset: { features: [], welcome: '' } }), { error: 'request' });
+    assert.deepEqual(tool.generate({ ...input, target: 'other' }), { error: 'request' });
+    assert.deepEqual(tool.generate({ ...input, id: '../project' }), { error: 'request' });
+    const { project } = tool.generate(input);
+    assert.equal(project.id, 'ev_noktasi');
+    const workspace = { active: 0, projects: [{ project }] };
     assert.deepEqual(await tool.save(workspace), { ok: true });
-    assert.deepEqual(await makeCreator().load(), workspace);
-    const sources = tool.sources(first.project).files;
-    const descriptor = JSON.parse(sources.find(file => file.name === pluginFile).text);
-    assert.equal(descriptor.main, 'dev.kovan.' + id + '.Main');
-    assert.equal(descriptor['api-version'], '1.21.1');
-    assert.deepEqual(descriptor.commands, { ev: {} });
-    assert.match(sources.find(file => file.name === 'build.gradle').text, /paper-api:1\.21\.1/);
+    assert.deepEqual(await createMcCreator({ dataDir }).load(), workspace);
+    const prior = { ...project };
+    delete prior.preset;
+    const legacy = { active: 0, projects: [{ project: prior, history: [] }] };
+    assert.deepEqual(await tool.save(legacy), { ok: true });
+    assert.deepEqual(await tool.load(), legacy);
+    const revision = tool.generate({
+      ...input, id: project.id, name: 'Yeni Ev', preset: { features: ['welcome'], welcome: 'Selam {player}' }
+    }).project;
+    assert.equal(revision.id, project.id);
+    assert.ok(revision.files[0].text.includes('Selam {player}'));
+    assert.ok(!revision.files[0].text.includes('getCommand("home")'));
+    assert.deepEqual(tool.sources({ ...project, files: [{ name: '../build.gradle', text: 'escape' }] }), { error: 'request' });
+    console.log('Preset generation, revision, local persistence, and legacy project loading passed.');
 
-    const revise = { ...request, project: first.project, target: 'paper', version: '1.21.1', prompt: 'Üç saniye beklesin' };
-    answer = { ...reply('paper', '1.21.1'), files: [{ name: config, text: 'delay: 3\n' }] };
-    const second = await tool.generate(revise);
-    assert.equal(second.project.files.find(file => file.name === main).text, pluginSource);
-    assert.equal(second.project.files.find(file => file.name === config).text, 'delay: 3\n');
-    answer = { ...reply('paper', '1.21.1'), files: [], remove: [config] };
-    assert.ok(!(await tool.generate({ ...revise, project: second.project })).project.files.some(file => file.name === config));
-    answer = { ...reply('paper', '1.21.1'), files: [{ name: 'src/main/resources/../../build.gradle', text: 'evil' }] };
-    assert.deepEqual(await tool.generate(revise), { error: 'output' });
-    answer = { ...reply('paper', '1.21.1'), files: [{ name: 'build.gradle', text: 'evil' }] };
-    assert.deepEqual(await tool.generate(revise), { error: 'output' });
-    answer = { ...reply('paper', '1.21.1'), files: [], remove: [main] };
-    assert.deepEqual(await tool.generate(revise), { error: 'output' });
-    answer = { action: 'question', message: 'Mod mu, eklenti mi?' };
-    assert.deepEqual(await tool.generate(request), { message: answer.message });
-    const limited = makeCreator({ fetch: async () => new Response(null, { status: 429 }) });
-    assert.deepEqual(await limited.generate(request), { error: 'limit' });
-    console.log('Cloud contract, local persistence, project revisions, and path validation passed.');
-
-    const tools = process.env.KOVAN_TEST_TOOLS;
-    const build = tools && createMcBuilder(tools);
-    for (const target of (process.env.KOVAN_TEST_TARGET ? [process.env.KOVAN_TEST_TARGET] : Object.keys(entries))) {
-      for (const version of (process.env.KOVAN_TEST_VERSION ? [process.env.KOVAN_TEST_VERSION] : ['1.21.1', '1.20.1'])) {
-        answer = reply(target, version);
-        const { project } = await tool.generate({ ...request, target, version });
+    const targets = process.env.KOVAN_TEST_TARGET ? [process.env.KOVAN_TEST_TARGET] : ['paper', 'purpur', 'fabric', 'forge'];
+    const versions = process.env.KOVAN_TEST_VERSION ? [process.env.KOVAN_TEST_VERSION] : ['1.21.1', '1.20.1'];
+    for (const target of targets) {
+      for (const version of versions) {
+        const { project } = tool.generate({ ...input, target, version });
         const output = tool.sources(project).files;
-        assert.ok(output.find(file => file.name === 'settings.gradle'));
-        assert.ok(output.find(file => file.name === 'build.gradle'));
         const metadata = ({ fabric: 'fabric.mod.json', forge: 'META-INF/mods.toml' })[target] || 'plugin.yml';
         assert.ok(output.find(file => file.name === 'src/main/resources/' + metadata));
+        assert.ok(output.find(file => file.name === 'build.gradle'));
+        if (metadata === 'plugin.yml') {
+          const descriptor = JSON.parse(output.find(file => file.name.endsWith(metadata)).text);
+          assert.deepEqual(Object.keys(descriptor.commands), ['sethome', 'home', 'heal']);
+          assert.equal(descriptor.permissions['ev_noktasi.heal'].default, 'op');
+        }
         if (build) {
           console.log('Building ' + target + ' ' + version);
-          const result = await makeCreator({ build }).build(project);
+          const result = await tool.build(project);
           assert.ok(result.bytes?.[0] === 0x50 && result.bytes?.[1] === 0x4b, result.log || result.error);
           const jar = Buffer.from(result.bytes);
-          assert.ok(jar.includes(Buffer.from('dev/kovan/' + id + '/Main.class')));
+          assert.ok(jar.includes(Buffer.from('dev/kovan/ev_noktasi/Main.class')));
           assert.ok(jar.includes(Buffer.from(metadata)));
-          console.log('JAR OK ' + target + ' ' + version + ' (' + result.bytes.length + ' bytes)');
+          console.log('JAR OK ' + target + ' ' + version);
         }
       }
     }
-    assert.deepEqual(await tool.saveKey(''), { connected: false });
   } finally {
-    await fs.rm(tmp, { recursive: true, force: true });
+    await fs.rm(dataDir, { recursive: true, force: true });
   }
 }
 

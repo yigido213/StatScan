@@ -1,4 +1,4 @@
-// Kovan Güvenlik araçları: İmza ve Sertifika Denetçisi, Paketleyici/Obfuscation Dedektörü, IOC Çıkarıcı (Playwright).
+// Kovan Güvenlik araçları (Playwright).
 // Örnek dosyalar SENTETİKTİR (tools/test/gen/build_sig.py, build_packsec.py üretir; python3 + cryptography gerekir). Hiçbiri çalıştırılmaz.
 import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
@@ -14,9 +14,9 @@ const txt = (sel) => pg.textContent(sel);
 /* ---- kabuk ---- */
 await pg.goto(pathToFileURL(path.join(ROOT, 'app/StatScan.html')).href + '#/c-guvenlik'); await pg.waitForTimeout(250);
 const cards = await pg.$$eval('#app-c-guvenlik .toolcard[data-open]:not(.empty)', (l) => l.map((x) => x.dataset.open).join(','));
-ok(cards === 'statscan,imza,paketleyici,ioc,exedump,xorcozucu', 'Güvenlik kategorisinde 6 araç: ' + cards);
-/* ---- İmza ve Sertifika Denetçisi ---- */
-await open('imza'); ok(/İmza ve Sertifika Denetçisi/.test(await txt('#app-imza h1')), 'imza: başlık'); ok(await pg.getByRole('button', { name: 'Dosya seç', exact: true }).count() > 0, 'imza: dosya seçimi erişilebilir');
+ok(cards === 'statscan,malware-sandbox,imza,paketleyici,ioc,exedump,xorcozucu', 'Güvenlik kategorisinde 7 araç: ' + cards);
+/* ---- Signature & Certificate Inspector ---- */
+await open('imza'); ok(/Signature & Certificate Inspector/.test(await txt('#app-imza h1')), 'imza: başlık'); ok(await pg.getByRole('button', { name: 'Dosya seç', exact: true }).count() > 0, 'imza: dosya seçimi erişilebilir');
 ok(/YOK/.test(await txt('#app-imza .tool-scope')) && /iptal/i.test(await txt('#app-imza .tool-scope')), 'imza: kök deposu/iptal sınırı açıkça yazılı');
 const sg = async (f) => { await pg.setInputFiles('#sg-file', sig + '/' + f); await pg.waitForSelector('#sg-res:not([hidden]) .sc-body', { timeout: 20000 }); await pg.waitForTimeout(150); return txt('#sg-res'); };
 let r = await sg('ok.exe'); ok(/Dosya içi denetimlerde sorun görülmedi/.test(r) && /Acme Software Ltd/.test(r), 'imza ok.exe: sorun yok + imzalayan görünür');
@@ -34,8 +34,8 @@ r = await sg('sha1.exe'); ok(/Zayıf özet/.test(r), 'imza sha1.exe: SHA-1 uyar�
 r = await sg('ec.exe'); ok(/yalnızca RSA/.test(r) && !/GEÇERSİZ/.test(r), 'imza ec.exe: ECDSA doğrulanamaz diye dürüstçe yazılır (geçersiz denmez)');
 r = await sg('unsigned.exe'); ok(/Dijital imza yok/.test(r), 'imza unsigned.exe: imza yok');
 fs.writeFileSync(wd + '/n.txt', 'merhaba'); await pg.setInputFiles('#sg-file', wd + '/n.txt'); await pg.waitForTimeout(800); ok(/PE dosyaları içindir/.test(await txt('#sg-res')), 'imza: PE olmayan dosya için açık mesaj');
-/* ---- Paketleyici / Obfuscation Dedektörü ---- */
-await open('paketleyici'); ok(/Paketleyici \/ Obfuscation Dedektörü/.test(await txt('#app-paketleyici h1')), 'paket: başlık'); ok(/tek başına zararlı DEĞİLDİR/.test(await txt('#app-paketleyici .tool-scope')), 'paket: “paketli = zararlı değil” notu');
+/* ---- Obfuscate Detector ---- */
+await open('paketleyici'); ok(/Obfuscate Detector/.test(await txt('#app-paketleyici h1')), 'paket: başlık'); ok(/tek başına zararlı DEĞİLDİR/.test(await txt('#app-paketleyici .tool-scope')), 'paket: “paketli = zararlı değil” notu');
 const pkf = async (f) => { await pg.setInputFiles('#pk-file', pk + '/' + f); await pg.waitForSelector('#pk-res:not([hidden]) .sc-body', { timeout: 20000 }); await pg.waitForTimeout(150); return txt('#pk-res'); };
 r = await pkf('upx.exe'); ok(/Paketleyici \/ koruyucu izi kesin/.test(r) && /UPX/.test(r) && /upx -d/.test(r), 'paket upx.exe: UPX kesin iz + geri açma ipucu'); ok(/UPX0/.test(r) && /UPX1/.test(r) && await pg.$$eval('#pk-res .sc-ent', (x) => x.length) >= 2, 'paket: bölüm tablosu entropi çubuklarıyla'); ok(/Zararlılık puanı/.test(r), 'paket: zararlılık puanı gösterilir');
 r = await pkf('vmp.exe'); ok(/VMProtect/.test(r) && /kesin/.test(r), 'paket vmp.exe: VMProtect');
@@ -45,8 +45,8 @@ r = await pkf('nsis.exe'); ok(/NSIS/.test(r) && /Paketleme izi yok/.test(r), 'pa
 r = await pkf('obf.jar'); ok(/Allatori/.test(r) && /Java sınıf adları/.test(r), 'paket obf.jar: Allatori izi + kısa sınıf adı istatistiği');
 r = await pkf('enc.jar'); ok(/0xCAFEBABE/.test(r), 'paket enc.jar: bozuk/şifreli .class başlığı');
 r = await pkf('plain.jar'); ok(/Paketleme izi yok/.test(r), 'paket plain.jar: normal jar temiz');
-/* ---- IOC Çıkarıcı ---- */
-await open('ioc'); ok(/IOC Çıkarıcı/.test(await txt('#app-ioc h1')), 'ioc: başlık'); ok(/maskelenir/.test(await txt('#app-ioc .tool-scope')), 'ioc: token maskeleme notu');
+/* ---- IOC Extractor ---- */
+await open('ioc'); ok(/IOC Extractor/.test(await txt('#app-ioc h1')), 'ioc: başlık'); ok(/maskelenir/.test(await txt('#app-ioc .tool-scope')), 'ioc: token maskeleme notu');
 await pg.setInputFiles('#ic-file', wd + '/drop.ps1'); await pg.waitForSelector('#ic-res:not([hidden]) .sc-ioc', { timeout: 30000 }); await pg.waitForTimeout(200);
 r = await txt('#ic-res'); ok(/evil-c2\.example\.net/.test(r), 'ioc: URL/alan adı listelendi'); ok(/203\.0\.113\.77/.test(r), 'ioc: IP listelendi'); ok(/webhook/i.test(r) && /telegram/i.test(r), 'ioc: Discord webhook + Telegram bot göstergeleri var');
 ok(!/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/.test(r) && !/AAE_fakefakefake/.test(r), 'ioc: tam token ekrana yazılmaz (maskeli)'); ok(/Zararlılık puanı/.test(r), 'ioc: zararlılık puanı gösterilir');

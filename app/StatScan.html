@@ -731,15 +731,13 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
 .mccreate-form, .mccreate-output { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .mccreate-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
 .mccreate-controls > label { flex: 1 1 145px; min-width: 0; }
-.mccreate-form :is(select, input, textarea), .mccreate-output select {
+.mccreate-form :is(select, input:not([type="checkbox"])), .mccreate-output select {
   width: 100%; min-width: 0; padding: 8px 10px; color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 7px; font: inherit;
 }
-.mccreate-form textarea { resize: vertical; min-height: 100px; }
-.mccreate-chat { display: grid; gap: 12px; max-height: 340px; overflow: auto; padding-inline: 2px; }
-.mccreate-chat article { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
-.mccreate-chat p, .mccreate-output pre { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.mccreate-output pre { max-height: 320px; overflow: auto; }
+.mccreate-presets { display: flex; flex-wrap: wrap; gap: 8px 18px; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 7px; }
+.mccreate-presets legend { padding-inline: 5px; color: var(--muted); }
+.mccreate-output pre { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
 .cv-live { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--muted); }
 .cv-res { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; background: var(--surface); display: grid; gap: 12px; }
 .cv-res h2 { margin: 0; font-size: 18px; } .cv-sum { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
@@ -1558,30 +1556,30 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
   <h2>Çalışma alanı</h2>
   <ul class="facts" id="home-facts"></ul>
 </section>
-<section id="app-texpack" class="kv" aria-label="Doku paketi dönüştürücü" hidden></section>
-<section id="app-modconv" class="kv" aria-label="Mod sürüm ayarlayıcı" hidden></section>
-<section id="app-qr" class="kv" aria-label="QR Kutusu" hidden></section>
-<section id="app-mc-server" class="kv" aria-label="Sunucu Yöneticisi" hidden></section>
+<section id="app-texpack" class="kv" aria-label="Texture Pack Converter" hidden></section>
+<section id="app-modconv" class="kv" aria-label="Mod Version Editor" hidden></section>
+<section id="app-qr" class="kv" aria-label="QR Toolbox" hidden></section>
+<section id="app-mc-server" class="kv" aria-label="Server Manager" hidden></section>
 <section id="app-chess" class="kv" aria-label="Satranç Analizi" hidden></section>
-<section id="app-file-holder" class="kv" aria-label="Açık Dosyayı Kim Tutuyor?" hidden></section>
-<section id="app-screenshot-archive" class="kv" aria-label="Ekran Görüntüsü Arşivi" hidden></section>
+<section id="app-file-holder" class="kv" aria-label="File Lock Finder" hidden></section>
+<section id="app-screenshot-archive" class="kv" aria-label="Screenshot Archive" hidden></section>
 <section id="app-translater" class="kv" aria-label="Translater" hidden></section>
-<section id="app-redact" class="kv" aria-label="Ekran Görüntüsü Sansürleyici" hidden></section>
-<section id="app-ocr" class="kv" aria-label="Ekran Görüntüsünden Metin" hidden></section>
-<section id="app-mccrash" class="kv" aria-label="Çökme Raporu Okuyucu" hidden></section>
-<section id="app-mccreator" class="kv" aria-label="Mod ve Plugin Üreticisi" hidden></section>
-<section id="app-mccompat" class="kv" aria-label="Mod ve Plugin Uyumluluk Denetçisi" hidden></section>
-<section id="app-compiler" class="kv" aria-label="Derleyici" hidden></section>
+<section id="app-redact" class="kv" aria-label="Screenshot Redactor" hidden></section>
+<section id="app-ocr" class="kv" aria-label="Screenshot OCR" hidden></section>
+<section id="app-mccrash" class="kv" aria-label="Crash Report Reader" hidden></section>
+<section id="app-mccreator" class="kv" aria-label="Mod & Plugin Creator" hidden></section>
+<section id="app-mccompat" class="kv" aria-label="Mod & Plugin Compatibility Checker" hidden></section>
+<section id="app-compiler" class="kv" aria-label="Compiler" hidden></section>
 <section id="app-obfuscate" class="kv" aria-label="Obfuscate" hidden></section>
-<section id="app-imza" class="kv" aria-label="İmza ve Sertifika Denetçisi" hidden></section>
-<section id="app-paketleyici" class="kv" aria-label="Paketleyici / Obfuscation Dedektörü" hidden></section>
+<section id="app-imza" class="kv" aria-label="Signature & Certificate Inspector" hidden></section>
+<section id="app-paketleyici" class="kv" aria-label="Obfuscate Detector" hidden></section>
 <section id="app-exedump" class="kv" aria-label="EXE Dumper" hidden></section>
 <section id="app-malware-sandbox" class="kv kv-wide" aria-label="Malware Sandbox" hidden></section>
-<section id="app-xorcozucu" class="kv" aria-label="XOR Çözücü" hidden></section>
-<section id="app-ioc" class="kv" aria-label="IOC Çıkarıcı" hidden></section>
-<section id="app-taskmgr" class="kv kv-wide" aria-label="Görev Yöneticisi" hidden></section>
-<section id="app-netmon" class="kv kv-wide" aria-label="Ağ İzleyici" hidden></section>
-<section id="app-ramanaliz" class="kv kv-wide" aria-label="RAM Analizi" hidden></section>
+<section id="app-xorcozucu" class="kv" aria-label="XOR Decoder" hidden></section>
+<section id="app-ioc" class="kv" aria-label="IOC Extractor" hidden></section>
+<section id="app-taskmgr" class="kv kv-wide" aria-label="Task Manager" hidden></section>
+<section id="app-netmon" class="kv kv-wide" aria-label="Network Monitor" hidden></section>
+<section id="app-ramanaliz" class="kv kv-wide" aria-label="Memory Analysis" hidden></section>
 <section id="app-lolcounter" class="kv kv-wide" aria-label="Blitz" hidden></section>
 <section id="app-notes" class="kv" aria-label="Notlarım" hidden></section>
 <section id="app-admin" class="kv" aria-label="Yönetim" hidden></section>
@@ -7706,45 +7704,41 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
      KAPSAM DISI: StatScan'in analiz ekranlari ve olusturulan raporlar (.md) / motorun uyari ayrintilari — Turkce kalir. */
   const KL = (function () {
     const EN = {
-      'Mod ve Plugin Üreticisi': 'Mod and Plugin Creator',
-      'Tarifinden Minecraft modu veya eklentisi üret, sohbetle düzelt ve JAR olarak derle.': 'Generate a Minecraft mod or plugin from your description, revise it in chat, and build a JAR.',
+      'Hazır özelliklerden Minecraft modu veya eklentisi oluştur ve JAR olarak derle.': 'Create a Minecraft mod or plugin from presets and build a JAR.',
       'Bu araç Kovan masaüstü uygulamasında çalışır.': 'This tool runs in the Kovan desktop app.',
-      'OpenAI bağlantısı': 'OpenAI connection',
-      'OpenAI bağlantısı hazır': 'OpenAI connection ready',
-      'API anahtarı': 'API key',
-      'Anahtarı kaydet': 'Save key',
-      'Anahtarı kaldır': 'Remove key',
-      'Tarif, sohbet bağlamı ve mevcut proje dosyaları OpenAI API’ye gönderilir. API kullanımı ücretlendirilebilir.': 'Your prompt, chat context and current project files are sent to the OpenAI API. API usage may incur charges.',
       'Yeni proje': 'New project',
       'Kayıtlı projeler': 'Saved projects',
-      'Otomatik seç': 'Auto-select',
       'Minecraft sürümü': 'Minecraft version',
-      'Platform': 'Platform',
-      'Ne yapmak istiyorsun?': 'What do you want to make?',
-      'Örnek: Paper 1.21.1 için /ev komutu olsun. Oyuncu kendine özel bir ev noktası kaydedebilsin.': 'Example: Make a /home command for Paper 1.21.1. Let each player save their own home location.',
-      'Örnek: Işınlanma 3 saniye sürsün ve oyuncu hareket ederse iptal olsun.': 'Example: Add a three-second teleport delay and cancel it if the player moves.',
+      'Proje adı': 'Project name',
+      'Hazır özellikler': 'Presets',
+      'Oyuncuya karşılama mesajı': 'Player welcome message',
+      'Ev kaydetme ve ışınlanma (/sethome, /home)': 'Save and teleport home (/sethome, /home)',
+      'Yönetici iyileştirme komutu (/heal)': 'Operator heal command (/heal)',
+      'Karşılama mesajı ({player} oyuncu adıdır)': 'Welcome message ({player} is the player name)',
+      'Hoş geldin, {player}!': 'Welcome, {player}!',
+      'Hazır özellik komutu': 'Preset command',
+      'Örnek: ev ekle': 'Example: add home',
+      'Komutu uygula': 'Apply command',
+      'Komut listesinden bir seçenek seç veya “karşılama: Mesaj” yaz.': 'Select a command from the list or type “welcome: Message”.',
+      'karşılama ekle': 'add welcome',
+      'karşılama kaldır': 'remove welcome',
+      'ev ekle': 'add home',
+      'ev kaldır': 'remove home',
+      'iyileştirme ekle': 'add heal',
+      'iyileştirme kaldır': 'remove heal',
       'Projeyi üret': 'Generate project',
-      'Düzeltmeyi gönder': 'Send revision',
-      'Bulut modeli çalışıyor…': 'The cloud model is working…',
+      'Projeyi güncelle': 'Update project',
+      'Çıktıyı yenilemek için projeyi güncelle.': 'Update the project to refresh the output.',
+      'Proje adını ve seçili özelliklerin ayarlarını kontrol et.': 'Check the project name and selected preset settings.',
       'JAR derleniyor… İlk derlemede Java, Gradle ve bağımlılıklar indirilir.': 'Building the JAR… The first build downloads Java, Gradle and dependencies.',
       'Kaynak ZIP’i indir': 'Download source ZIP',
       'JAR derle': 'Build JAR',
       'JAR indir': 'Download JAR',
       'Proje dosyaları': 'Project files',
       'Derleme çıktısı': 'Build output',
-      'Derleme hatasını düzelt': 'Fix build error',
-      'Derleme hatasını mevcut projede düzelt. Derleyici çıktısı:': 'Fix the current project’s build error. Compiler output:',
       'Proje kaydedildi.': 'Project saved.',
       'JAR hazır.': 'JAR ready.',
       'Bu alanda en fazla 20 proje kaydedilebilir.': 'This workspace holds up to 20 projects.',
-      'Önce geçerli bir OpenAI API anahtarı kaydet.': 'Save a valid OpenAI API key first.',
-      'OpenAI anahtarı veya model erişimi reddedildi.': 'OpenAI rejected the key or model access.',
-      'OpenAI kullanım sınırına ulaşıldı veya API kotası yetersiz.': 'The OpenAI rate limit was reached or the API quota is insufficient.',
-      'Bağlantı zaman aşımına uğradı.': 'The connection timed out.',
-      'OpenAI’ye ulaşılamadı.': 'Could not reach OpenAI.',
-      'OpenAI bu isteği işleyemedi.': 'OpenAI could not process this request.',
-      'Model yanıtı yarım kaldı. İsteği daha küçük bir adımla gönder.': 'The model response was incomplete. Send the request in a smaller step.',
-      'Model geçerli proje dosyaları döndürmedi. Tekrar dene.': 'The model did not return valid project files. Try again.',
       'Yerel kayıt okunamadı veya yazılamadı.': 'Could not read or write local storage.',
       'Başka bir işlem devam ediyor.': 'Another operation is in progress.',
       'Derleme başarısız oldu.': 'Build failed.',
@@ -7753,11 +7747,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Derleme kullanılabilir bir JAR üretmedi.': 'The build did not produce a usable JAR.',
       'JAR derlemek için Windows masaüstü uygulaması gerekir.': 'Building a JAR requires the Windows desktop app.',
       'Bu işlem tamamlanamadı.': 'Could not complete this operation.',
-      'Sohbet': 'Chat',
-      'Sen': 'You',
-      'Üretici': 'Creator',
       "Bağlantı": "Link",
-      "Sunucu Yöneticisi": "Server Manager",
       "Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.": "Set up and run Minecraft Java servers on this computer.",
       "Ana klasörü seç": "Choose base folder",
       "Sürüm listesini yenile": "Refresh versions",
@@ -7791,7 +7781,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Sunucu kuruldu. Listeden başlatabilirsin.": "Server installed. Start it from the list.",
       "İşlem sürüyor…": "Working…",
       "Klasörü aç": "Open folder",
-      "Açık Dosyayı Kim Tutuyor?": "Who Is Using This File?",
       "Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.": "Choose a file and see the apps or services using it.",
       "Yeniden kontrol et": "Check again",
       "Dosya seçimi bekleniyor…": "Waiting for file selection…",
@@ -7804,7 +7793,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Uygulama adı kullanılamıyor": "App name unavailable",
       "Hizmet": "Service",
       "{0} uygulama veya hizmet bulundu.": "{0} apps or services found.",
-      "Ekran Görüntüsü Arşivi": "Screenshot Archive",
       "Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.": "Browse and manage screenshots saved by Windows.",
       "Ekran görüntüleri": "Screenshots",
       "Ekran görüntüsü önizlemesi": "Screenshot preview",
@@ -7841,7 +7829,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Yerel model şu anda başka bir işlem yapıyor.": "The local model is processing another request.",
       "Çeviri zaman aşımına uğradı.": "Translation timed out.",
       "Çeviri tamamlanamadı. Çıkarılan metin hazır.": "Translation could not finish. The extracted text is available.",
-      "QR Kutusu": "QR Toolbox",
       "İnternet": "Internet",
       "Bağlantı ve QR araçları.": "Link and QR tools.",
       "QR kodlarını çevrimdışı okur ve metin, bağlantı veya Wi-Fi için QR kod üretir.": "Reads QR codes offline and creates QR codes for text, links or Wi-Fi.",
@@ -7874,7 +7861,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "QR kod hazır.": "QR code is ready.",
       "QR kod oluşturulamadı.": "Could not create the QR code.",
       "Okunan metin burada görünecek.": "Recognized text will appear here.",
-      "Ekran Görüntüsünden Metin": "Image to Text",
       "Belgeler": "Documents",
       "Görsel ve belge işleme araçları.": "Image and document tools.",
       "Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.": "Extracts Turkish and English text from screenshots offline.",
@@ -7908,7 +7894,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Metin hazır. Düzenleyebilir veya kopyalayabilirsin.": "Text is ready to edit or copy.",
       "Görsel açılamadı veya okunamadı.": "The image could not be opened or read.",
       "Metin seçildi. Ctrl+C ile kopyala.": "Text selected. Press Ctrl+C to copy.",
-      "Çökme Raporu Okuyucu": "Crash Report Reader",
       "Minecraft raporlarında eksik bağımlılıkları, Java uyuşmazlıklarını ve adı geçen modları gösterir.": "Finds missing dependencies, Java mismatches, and named mods in Minecraft reports.",
       "Rapor seç": "Choose report",
       "Raporu buraya bırak": "Drop your report here",
@@ -7924,7 +7909,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Bu raporda tanınan bir hata satırı bulunamadı.": "No recognized error lines were found in this report.",
       "Her başlık için ilk 12 farklı satır gösteriliyor.": "Showing the first 12 unique lines in each category.",
       "Listelenen mod adları rapordaki ipuçlarıdır. Çökmenin nedeni ayrıca doğrulanmalıdır.": "The mod names are clues from the report. Confirm the cause of the crash separately.",
-      "Mod ve Plugin Uyumluluk Denetçisi": "Mod and Plugin Compatibility Checker",
       "Minecraft modlarını ve sunucu eklentilerini topluca kontrol eder. Eksik bağımlılıkları, çift yüklemeleri ve sürüm uyuşmazlıklarını gösterir.": "Check Minecraft mods and server plugins in bulk for missing dependencies, duplicates, and version mismatches.",
       "Bir mods veya plugins klasörü seç. JAR dosyaları bu cihazda yalnızca okunur.": "Choose a mods or plugins folder. JAR files are read locally and never run.",
       "Sonuçlar bildirime ve sınıf başlıklarına dayanır. Eklentiler arasındaki çalışma zamanı çakışmaları bu denetimin dışındadır.": "Checks use manifests and class headers. Runtime conflicts between plugins are outside the scope of this check.",
@@ -7963,7 +7947,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Denetim tamamlanamadı.": "The check could not be completed.",
       'Birden fazla dosya seçilebilir': 'Multiple files supported', 'Kapsam': 'Scope', 'Hoş geldin,': 'Welcome,', 'Ana sayfa': 'Home', 'Komut ara': 'Find a command',
       'Uygulama': 'Application', 'ayarları.': 'settings.', 'Çalışma alanı': 'Workspace',
-      'çalışma alanı': 'workspace', 'Ara…': 'Search…', 'Araçlar': 'Tools', 'Güvenlik': 'Security', 'Kodlama': 'Coding', 'Görev Yöneticisi': 'Task Manager', 'Ağ İzleyici': 'Network Monitor', 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.': 'Basic: plain, like the Windows Task Manager. Extended: shows everything that is running in detail (process tree, signature, SHA-256, command line, DLLs, connections, services, drivers, startup, scheduled tasks) and gives a suspicion score. Works only in the desktop app.', 'Hangi süreç nereye bağlanıyor? Her bağlantıyı sürece ve imzasına bağlar; şüpheli port, imzasız/geçici klasör süreçlerinin internete çıkışı ve düzenli aralıklı (beacon benzeri) trafiği işaretler. Yalnızca masaüstü uygulamasında çalışır.': 'Which process connects where? Ties every connection to its process and signature; flags suspicious ports, unsigned or temp-folder processes reaching the internet, and regularly timed (beacon-like) traffic. Works only in the desktop app.', 'Görev Yöneticisi: Extended modu': 'Task Manager: Extended mode', 'Bu araç sistem bilgisini okumak için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.': 'This tool needs the desktop app to read system information; it does not work in a browser page.', 'Derleyici': 'Compiler', 'Doku paketi dönüştürücü': 'Texture pack converter', 'Mod sürüm ayarlayıcı': 'Mod version adjuster', 'Ayarlar': 'Settings', 'Tema': 'Theme',
+      'çalışma alanı': 'workspace', 'Ara…': 'Search…', 'Araçlar': 'Tools', 'Güvenlik': 'Security', 'Kodlama': 'Coding', 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.': 'Basic: plain, like the Windows Task Manager. Extended: shows everything that is running in detail (process tree, signature, SHA-256, command line, DLLs, connections, services, drivers, startup, scheduled tasks) and gives a suspicion score. Works only in the desktop app.', 'Hangi süreç nereye bağlanıyor? Her bağlantıyı sürece ve imzasına bağlar; şüpheli port, imzasız/geçici klasör süreçlerinin internete çıkışı ve düzenli aralıklı (beacon benzeri) trafiği işaretler. Yalnızca masaüstü uygulamasında çalışır.': 'Which process connects where? Ties every connection to its process and signature; flags suspicious ports, unsigned or temp-folder processes reaching the internet, and regularly timed (beacon-like) traffic. Works only in the desktop app.', 'Task Manager: Extended modu': 'Task Manager: Extended mode', 'Bu araç sistem bilgisini okumak için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.': 'This tool needs the desktop app to read system information; it does not work in a browser page.', 'Ayarlar': 'Settings', 'Tema': 'Theme',
       'Ana gezinme': 'Main navigation', 'Kovan — Home': 'Kovan — Home', 'Ara veya komut çalıştır (Ctrl K)': 'Search or run a command (Ctrl K)', 'Bölümler': 'Sections', 'Ayarlar (Ctrl+,)': 'Settings (Ctrl+,)', 'Açık/koyu tema': 'Light/dark theme', 'Açık/koyu temayı değiştir': 'Switch light/dark theme', 'Kenar çubuğunu daralt': 'Collapse sidebar', 'Kenar çubuğunu genişlet': 'Expand sidebar', 'İçeriğe geç': 'Skip to content',
       'Kovan, araçlarını tek yerde toplayan çalışma alanın. Araçlar kategorilere ayrıldı: Güvenlik (StatScan), Windows (Görev Yöneticisi, Ağ İzleyici), Minecraft (doku paketi dönüştürücü, mod sürüm ayarlayıcı) ve Kodlama (derleyici).': 'Kovan is your workspace that gathers your tools in one place. Tools are grouped into categories: Security (StatScan), Windows (Task Manager, Network Monitor), Minecraft (texture pack converter, mod version adjuster) and Coding (compiler).',
       'Ara veya komut çalıştır': 'Search or run a command', 'Adı değiştir': 'Change name', 'Hazır': 'Ready', 'Beta': 'Beta', 'Aç →': 'Open →', 'Çalışma alanı': 'Workspace', 'Sürüm': 'Version', 'Çalışma biçimi': 'Mode', 'Tarayıcı sayfası': 'Browser page', 'Masaüstü uygulaması': 'Desktop app', 'Gizlilik': 'Privacy',
@@ -8454,7 +8438,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Anahtarı yeniden seç (imzalamak için)': 'Choose the key again (to sign)',
       'Derleniyor': 'Compiling',
       'Derleyici bulunamadı': 'Compiler not found',
-      'RAM Analizi': 'Memory Analysis',
       'Windows bellek dökümünü (.raw .mem .dmp .vmem .lime) kendi Volatility 3 kurulumunla çözer; gizli süreç, enjekte kod, silinmiş modül, taklit sistem süreci ve şüpheli komut/bağlantıları sezgisel olarak işaretler ve 0-100 şüphe puanı verir. “Temiz” hükmü vermez. Yalnızca masaüstü uygulamasında çalışır.': 'Decodes a Windows memory dump (.raw .mem .dmp .vmem .lime) with your own Volatility 3 installation; flags hidden processes, injected code, unlinked modules, system-process impersonation and suspicious commands/connections heuristically and gives a 0-100 suspicion score. Never declares a dump “clean”. Works only in the desktop app.',
       'Bu araç bellek dökümünü Volatility 3 ile çözmek için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.': 'This tool needs the desktop app to decode a memory dump with Volatility 3; it does not run in a browser page.',
       'Windows bellek dökümünü (.raw .mem .dmp .vmem .lime) kendi bilgisayarındaki Volatility 3 ile çözer; gizli süreçleri, enjekte kodu, silinmiş modülleri, taklit sistem süreçlerini ve şüpheli komut/bağlantıları sezgisel kurallarla işaretler.': 'Decodes a Windows memory dump (.raw .mem .dmp .vmem .lime) with the Volatility 3 on your own computer; flags hidden processes, injected code, unlinked modules, impersonated system processes and suspicious commands/connections with heuristic rules.',
@@ -8901,8 +8884,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     };
         /*#en-sectools*/
     Object.assign(EN, {
-      'İmza ve Sertifika Denetçisi': 'Signature & Certificate Inspector',
-      'Paketleyici / Obfuscation Dedektörü': 'Packer / Obfuscation Detector',
       'Gömülü bölümler': 'Embedded regions',
       'Gömülü XOR içeriği çözüldü ({0})': 'Embedded XOR content decoded ({0})',
       'Gömülü çıktıyı önizle': 'Preview embedded output',
@@ -8931,7 +8912,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'EXE Dumplandı!': 'EXE dumped!',
       'Kaydetme iptal edildi.': 'Save canceled.',
       'Paketleyici izlerini incele ve çalışan EXE’nin ana modülünü kaydet.': 'Inspect packer indicators and save the main module of a running EXE.',
-      'XOR Çözücü': 'XOR Decoder',
       'XOR ile gizlenen veriyi yerel olarak çöz ve tara.': 'Recover and scan XOR-encoded data locally.',
       'En fazla 16 MiB ve 5 katman. Güven puanı sezgiseldir.': 'Up to 16 MiB and 5 layers. Confidence is a heuristic estimate.',
       'Elle çöz': 'Decode manually',
@@ -8948,7 +8928,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Önizleme (ilk 512 bayt)': 'Preview (first 512 bytes)',
       'Tarama başarısız': 'Scan failed',
       'Elle girildi': 'Manual key',
-      'IOC Çıkarıcı': 'IOC Extractor',
       'Bir .exe/.dll/.sys dosyasının dijital imzasını açar: imzalayan kim, sertifika zinciri, geçerlilik tarihleri, zaman damgası, imza matematiği ve yayıncı adının sahte/taklit olup olmadığı.': 'Opens the digital signature of an .exe/.dll/.sys file: who signed it, the certificate chain, validity dates, timestamp, signature math and whether the publisher name looks fake or imitated.',
       'Dosyanın paketlenmiş (UPX, VMProtect, Themida …), koruyucuyla sarılmış ya da obfuscate edilmiş (.NET, Java) olup olmadığını bölüm adları, entropi, giriş noktası, import kalıpları ve bilinen araç izlerinden çıkarır.': 'Works out whether a file is packed (UPX, VMProtect, Themida …), wrapped by a protector or obfuscated (.NET, Java) from section names, entropy, entry point, import patterns and known tool traces.',
       'Dosyanın (EXE/DLL, JAR, betik, arşiv, belge …) içindeki URL, IP, alan adı, Discord webhook, Telegram bot, davet, e-posta, cüzdan, kayıt defteri ve dosya yolu göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır.': 'Collects URLs, IPs, domains, Discord webhooks, Telegram bots, invites, e-mails, wallets, registry keys and file paths found inside a file (EXE/DLL, JAR, script, archive, document …) into one list; exports it as TXT/CSV/JSON/blocklist.',
@@ -9041,7 +9020,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   const KT = KL.t;
   function pageHeading(title, area, tail) {
     const captions = {
-      Derleyici: ['Kaynak', 'derleme', 'Source', 'compilation'],
+      Compiler: ['Source', 'Compiler', 'Source', 'Compiler'],
       Obfuscate: ['Kod', 'gizleme', 'Code', 'obfuscation'],
       Blitz: ['Oyuncu', 'profili', 'Player', 'profile'],
       Notlarım: ['Kişisel', 'notlar', 'Personal', 'notes'],
@@ -9059,12 +9038,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.0.6';
+  const KOVAN_VER = '1.0.7';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
-    root.setAttribute('aria-label', KT('Mod ve Plugin Üreticisi'));
-    root.append(h('header', { class: 'cv-head' }, pageHeading('Mod ve Plugin Üreticisi', 'Minecraft')));
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Mod & Plugin Creator', 'Minecraft')));
     if (!host?.mcCreatorGenerate) {
       root.append(h('p', { class: 'note' }, KT('Bu araç Kovan masaüstü uygulamasında çalışır.')));
       return;
@@ -9074,23 +9052,45 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }, KT(label));
     const field = (label, control) => h('label', { class: 'cv-f' }, h('span', {}, KT(label)), control);
     const option = (value, label) => h('option', { value }, label);
-    const picker = (options) => h('select', {}, options.map(([value, label]) => option(value, KT(label))));
+    const picker = options => h('select', {}, options.map(([value, label]) => option(value, KT(label))));
     const nameOf = { paper: 'Paper', purpur: 'Purpur', fabric: 'Fabric', forge: 'Forge' };
-    const target = picker([['auto', 'Otomatik seç'], ...Object.entries(nameOf)]);
-    const version = picker([['auto', 'Otomatik seç'], ['1.21.1', '1.21.1'], ['1.20.1', '1.20.1']]);
     const projects = picker([]);
-    const apiKey = h('input', { type: 'password', autocomplete: 'off', maxlength: '253', spellcheck: 'false' });
-    const saveKey = button('Anahtarı kaydet'), clearKey = button('Anahtarı kaldır');
-    const connection = h('summary', {}, KT('OpenAI bağlantısı'));
-    const credentials = h('details', { class: 'cv-sec' }, connection,
-      h('p', { class: 'note' }, KT('Tarif, sohbet bağlamı ve mevcut proje dosyaları OpenAI API’ye gönderilir. API kullanımı ücretlendirilebilir.')),
-      h('div', { class: 'mccreate-controls' }, field('API anahtarı', apiKey), saveKey, clearKey));
-    const prompt = h('textarea', { maxlength: '12000', rows: '4' });
+    const name = h('input', { maxlength: '60', required: true });
+    const target = picker(Object.entries(nameOf));
+    const version = picker([['1.21.1', '1.21.1'], ['1.20.1', '1.20.1']]);
+    const labels = {
+      welcome: 'Oyuncuya karşılama mesajı',
+      home: 'Ev kaydetme ve ışınlanma (/sethome, /home)',
+      heal: 'Yönetici iyileştirme komutu (/heal)'
+    };
+    const features = Object.fromEntries(Object.keys(labels).map(key => [key, h('input', { type: 'checkbox' })]));
+    const welcome = h('input', { maxlength: '200', autocomplete: 'off' });
+    const commandNames = {
+      welcome: ['karşılama ekle', 'karşılama kaldır'],
+      home: ['ev ekle', 'ev kaldır'],
+      heal: ['iyileştirme ekle', 'iyileştirme kaldır']
+    };
+    const commands = new Map();
+    for (const [key, terms] of Object.entries(commandNames)) {
+      terms.forEach((term, index) => {
+        commands.set(term, [features[key], index === 0]);
+        commands.set(KT(term), [features[key], index === 0]);
+      });
+    }
+    const command = h('input', { list: 'mccreate-commands', maxlength: '215', autocomplete: 'off', placeholder: KT('Örnek: ev ekle') });
+    const commandList = h('datalist', { id: 'mccreate-commands' },
+      Object.values(commandNames).flat().map(term => option(KT(term), '')));
+    const applyCommand = button('Komutu uygula');
+    const welcomeField = field('Karşılama mesajı ({player} oyuncu adıdır)', welcome);
+    const checks = h('fieldset', { class: 'mccreate-presets' }, h('legend', {}, KT('Hazır özellikler')),
+      ...Object.entries(features).map(([key, control]) => h('label', {}, control, ' ', KT(labels[key]))));
+    const fields = h('div', { class: 'mccreate-form' },
+      h('div', { class: 'mccreate-controls' }, field('Proje adı', name), field('Platform', target),
+        field('Minecraft sürümü', version)), checks, welcomeField,
+      h('div', { class: 'mccreate-controls' }, field('Hazır özellik komutu', command), applyCommand, commandList));
     const send = button('Projeyi üret', true);
-    const chat = h('div', { class: 'mccreate-chat', role: 'log', 'aria-label': KT('Sohbet'), hidden: true });
     const status = h('p', { class: 'cv-live', role: 'status' });
     const zip = button('Kaynak ZIP’i indir'), build = button('JAR derle', true), jar = button('JAR indir');
-    const repair = button('Derleme hatasını düzelt');
     const fileList = picker([]);
     const source = h('pre');
     const preview = h('details', { class: 'cv-sec' }, h('summary', {}, KT('Proje dosyaları')),
@@ -9098,22 +9098,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const buildLog = h('pre');
     const logBox = h('details', { class: 'cv-sec', hidden: true }, h('summary', {}, KT('Derleme çıktısı')), buildLog);
     const output = h('div', { class: 'mccreate-output', hidden: true },
-      h('div', { class: 'cv-actions' }, zip, build, jar, repair), preview, logBox);
+      h('div', { class: 'cv-actions' }, zip, build, jar), preview, logBox);
     const form = h('form', { class: 'mccreate-form cv-sec' },
-      credentials, h('div', { class: 'mccreate-controls' }, field('Kayıtlı projeler', projects),
-        field('Platform', target), field('Minecraft sürümü', version)), chat,
-      field('Ne yapmak istiyorsun?', prompt), h('div', { class: 'cv-actions' }, send), status);
+      field('Kayıtlı projeler', projects), fields, h('div', { class: 'cv-actions' }, send), status);
     root.append(form, output);
 
     const errors = {
-      key: 'Önce geçerli bir OpenAI API anahtarı kaydet.',
-      auth: 'OpenAI anahtarı veya model erişimi reddedildi.',
-      limit: 'OpenAI kullanım sınırına ulaşıldı veya API kotası yetersiz.',
-      timeout: 'Bağlantı zaman aşımına uğradı.',
-      network: 'OpenAI’ye ulaşılamadı.',
-      cloud: 'OpenAI bu isteği işleyemedi.', refusal: 'OpenAI bu isteği işleyemedi.',
-      incomplete: 'Model yanıtı yarım kaldı. İsteği daha küçük bir adımla gönder.',
-      output: 'Model geçerli proje dosyaları döndürmedi. Tekrar dene.',
+      request: 'Proje adını ve seçili özelliklerin ayarlarını kontrol et.',
       storage: 'Yerel kayıt okunamadı veya yazılamadı.',
       busy: 'Başka bir işlem devam ediyor.',
       build: 'Derleme başarısız oldu.',
@@ -9124,43 +9115,42 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     };
     const say = message => { status.textContent = message ? KT(message) : ''; };
     const showError = code => say(Object.hasOwn(errors, code) ? errors[code] : 'Bu işlem tamamlanamadı.');
-    let workspace = { active: -1, projects: [] }, draft = [], files = [], artifact, busy = true, connected = false;
-    let canSave = true;
-    const entry = () => workspace.projects[workspace.active];
-    const project = () => entry()?.project;
-    const currentHistory = () => entry()?.history || draft;
+    let workspace = { active: -1, projects: [] }, files = [], artifact, busy = true, dirty = false, canSave = true;
+    const project = () => workspace.projects[workspace.active]?.project;
+    const legacy = () => Boolean(project() && !project().preset);
 
-    function showConnection(ready) {
-      connected = ready;
-      connection.textContent = KT(ready ? 'OpenAI bağlantısı hazır' : 'OpenAI bağlantısı');
-      if (!ready) credentials.open = true;
-    }
     function sync() {
-      const p = project();
-      projects.disabled = prompt.disabled = apiKey.disabled = saveKey.disabled = clearKey.disabled = busy;
-      target.disabled = version.disabled = busy || Boolean(p);
-      send.disabled = busy || !prompt.value.trim();
-      zip.disabled = build.disabled = jar.disabled = repair.disabled = busy;
+      const readOnly = legacy();
+      projects.disabled = busy;
+      for (const control of [name, target, version, welcome, command, applyCommand, ...Object.values(features)]) control.disabled = busy || readOnly;
+      fields.hidden = send.hidden = readOnly;
+      welcomeField.hidden = !features.welcome.checked;
+      send.disabled = busy || !name.value.trim() || !Object.values(features).some(control => control.checked) ||
+        (features.welcome.checked && !welcome.value.trim());
+      zip.disabled = build.disabled = jar.disabled = busy || dirty;
       jar.hidden = !artifact;
-      repair.hidden = !/\.java:\d+/.test(buildLog.textContent);
-      output.hidden = !p;
-      send.textContent = KT(p ? 'Düzeltmeyi gönder' : 'Projeyi üret');
-      prompt.placeholder = KT(p ? 'Örnek: Işınlanma 3 saniye sürsün ve oyuncu hareket ederse iptal olsun.'
-        : 'Örnek: Paper 1.21.1 için /ev komutu olsun. Oyuncu kendine özel bir ev noktası kaydedebilsin.');
-    }
-    function showChat() {
-      const history = currentHistory();
-      chat.hidden = history.length === 0;
-      chat.replaceChildren(...history.map(turn => h('article', {}, h('b', {}, KT(turn.role === 'user' ? 'Sen' : 'Üretici')),
-        h('p', {}, turn.text))));
-      chat.scrollTop = chat.scrollHeight;
+      output.hidden = !project();
+      send.textContent = KT(project() ? 'Projeyi güncelle' : 'Projeyi üret');
     }
     function showFile() {
-      const selected = files[Number(fileList.value)];
-      source.textContent = selected ? (selected.name.endsWith('.png') ? selected.name : selected.text) : '';
+      const file = files[Number(fileList.value)];
+      source.textContent = file ? (file.name.endsWith('.png') ? file.name : file.text) : '';
     }
-    async function showFiles() {
+    async function showProject() {
       const p = project();
+      projects.replaceChildren(option('-1', KT('Yeni proje')), ...workspace.projects.map((saved, i) =>
+        option(String(i), saved.project.name + ' · ' + nameOf[saved.project.target] + ' ' + saved.project.version)));
+      projects.value = String(workspace.active);
+      name.value = p?.name || '';
+      target.value = p?.target || 'paper';
+      version.value = p?.version || '1.21.1';
+      welcome.value = p?.preset?.welcome ?? KT('Hoş geldin, {player}!');
+      command.value = '';
+      for (const [key, control] of Object.entries(features)) control.checked = p?.preset?.features.includes(key) ?? key === 'welcome';
+      artifact = undefined;
+      dirty = false;
+      buildLog.textContent = '';
+      logBox.hidden = true;
       files = [];
       if (p) {
         const result = await host.mcCreatorSources(p);
@@ -9170,22 +9160,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       fileList.replaceChildren(...files.map((file, index) => option(String(index), file.name)));
       showFile();
     }
-    async function showProject() {
-      projects.replaceChildren(option('-1', KT('Yeni proje')), ...workspace.projects.map((saved, i) =>
-        option(String(i), saved.project.name + ' · ' + nameOf[saved.project.target] + ' ' + saved.project.version)));
-      projects.value = String(workspace.active);
-      target.value = project()?.target || 'auto';
-      version.value = project()?.version || 'auto';
-      artifact = undefined;
-      buildLog.textContent = '';
-      logBox.hidden = true;
-      showChat();
-      await showFiles();
-    }
     async function persist() {
-      if (!canSave) return false;
-      const result = await host.mcCreatorSave(workspace);
-      return result.ok === true;
+      return canSave && (await host.mcCreatorSave(workspace)).ok === true;
     }
     async function run(task) {
       if (busy) return;
@@ -9194,63 +9170,57 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       try { await task(); } catch (_) { showError('request'); }
       finally { busy = false; sync(); }
     }
-    async function generate(text) {
-      await run(async () => {
-        if (!connected) { credentials.open = true; apiKey.focus(); showError('key'); return; }
+    function generate() {
+      return run(async () => {
+        if (legacy() || send.hidden) return;
         if (!project() && workspace.projects.length >= 20) { say('Bu alanda en fazla 20 proje kaydedilebilir.'); return; }
-        say('Bulut modeli çalışıyor…');
-        const history = currentHistory();
         const result = await host.mcCreatorGenerate({
-          project: project() || null, target: target.value, version: version.value, prompt: text, language: KL.lang,
-          context: history.map(turn => turn.role + ': ' + turn.text).join('\n').slice(-24000)
+          id: project()?.id, name: name.value.trim(), target: target.value, version: version.value,
+          preset: { features: Object.keys(features).filter(key => features[key].checked), welcome: welcome.value.trim() }
         });
         if (result.error) { showError(result.error); return; }
-        const next = [...history, { role: 'user', text }, { role: 'assistant', text: result.message }].slice(-24);
-        if (result.project) {
-          if (!project()) workspace.active = workspace.projects.length;
-          workspace.projects[workspace.active] = { project: result.project, history: next };
-          draft = [];
-          await showProject();
-        } else if (entry()) {
-          entry().history = next;
-          showChat();
-        } else {
-          draft = next;
-          showChat();
-        }
-        prompt.value = '';
-        const saved = !entry() || await persist();
-        if (!saved) showError('storage');
-        else say(result.project ? 'Proje kaydedildi.' : '');
+        if (!project()) workspace.active = workspace.projects.length;
+        workspace.projects[workspace.active] = { project: result.project };
+        await showProject();
+        if (await persist()) say('Proje kaydedildi.');
+        else showError('storage');
       });
     }
-    async function keyUpdate(value) {
-      await run(async () => {
-        const result = await host.mcCreatorKey(value);
-        if (result.error) { showError(result.error); return; }
-        apiKey.value = '';
-        showConnection(result.connected);
-        credentials.open = !result.connected;
-        say('');
-      });
+    send.addEventListener('click', generate);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!send.disabled) generate();
+    });
+    function settingsChanged() {
+      dirty = Boolean(project());
+      if (dirty) say('Çıktıyı yenilemek için projeyi güncelle.');
+      sync();
     }
-    send.addEventListener('click', () => generate(prompt.value.trim()));
-    form.addEventListener('submit', event => event.preventDefault());
-    prompt.addEventListener('input', sync);
-    prompt.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !send.disabled) {
-        event.preventDefault();
-        send.click();
+    fields.addEventListener('input', event => {
+      if (event.target !== command) settingsChanged();
+    });
+    applyCommand.addEventListener('click', () => {
+      const value = command.value.trim();
+      const action = commands.get(value.toLocaleLowerCase(KL.lang));
+      const message = /^(?:karşılama|welcome)\s*:\s*(.{1,200})$/iu.exec(value);
+      if (action) action[0].checked = action[1];
+      else if (message) {
+        features.welcome.checked = true;
+        welcome.value = message[1];
+      } else {
+        say('Komut listesinden bir seçenek seç veya “karşılama: Mesaj” yaz.');
+        return;
       }
+      command.value = '';
+      settingsChanged();
     });
-    saveKey.addEventListener('click', () => {
-      if (apiKey.value.trim()) keyUpdate(apiKey.value.trim());
-      else showError('key');
+    command.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      applyCommand.click();
     });
-    clearKey.addEventListener('click', () => keyUpdate(''));
     projects.addEventListener('change', () => run(async () => {
       workspace.active = Number(projects.value);
-      prompt.value = '';
       say('');
       await showProject();
       if (!(await persist())) showError('storage');
@@ -9264,11 +9234,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           ? Uint8Array.from(atob(file.text), char => char.charCodeAt(0)) : encoder.encode(file.text)
       }))));
     });
+    function downloadJar() {
+      if (artifact) saveBlob(artifact.name, new Blob([artifact.bytes], { type: 'application/java-archive' }));
+    }
     build.addEventListener('click', () => run(async () => {
       artifact = undefined;
       buildLog.textContent = '';
       logBox.hidden = true;
-      sync();
       say('JAR derleniyor… İlk derlemede Java, Gradle ve bağımlılıklar indirilir.');
       const result = await host.mcCreatorBuild(project());
       if (result.error) {
@@ -9279,17 +9251,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       } else {
         artifact = result;
         say('JAR hazır.');
-        saveBlob(artifact.name, new Blob([artifact.bytes], { type: 'application/java-archive' }));
+        downloadJar();
       }
     }));
-    jar.addEventListener('click', () => {
-      if (artifact) saveBlob(artifact.name, new Blob([artifact.bytes], { type: 'application/java-archive' }));
-    });
-    repair.addEventListener('click', () => generate(KT('Derleme hatasını mevcut projede düzelt. Derleyici çıktısı:') +
-      '\n' + buildLog.textContent));
+    jar.addEventListener('click', downloadJar);
     sync();
-    Promise.all([host.mcCreatorStatus(), host.mcCreatorLoad()]).then(async ([service, saved]) => {
-      showConnection(service.connected === true);
+    Promise.resolve(host.mcCreatorLoad()).then(async saved => {
       if (!saved.error) workspace = saved;
       else { canSave = false; showError(saved.error); }
       await showProject();
@@ -9306,7 +9273,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const status = h('p', { class: 'cv-live', role: 'status' });
     const canvas = h('canvas', { class: 'redact-canvas', 'aria-label': 'Sansür önizlemesi', hidden: true });
     const ctx = canvas.getContext('2d');
-    root.append(h('header', { class: 'cv-head' }, pageHeading('Ekran Görüntüsü Sansürleyici', 'Utility'),
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Screenshot Redactor', 'Utility'),
       h('p', { class: 'cv-lead' }, 'Ctrl+V ile yapıştır veya bir görsel seç. Gizlemek istediğin alanın üstüne kutu çiz.')),
       h('div', { class: 'cv-actions' }, file, undo, clear, copyImage, download), status,
       h('div', { class: 'redact-workspace' }, canvas));
@@ -9507,7 +9474,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   })();
   (function kovanMcServers() {
     const root = $('#app-mc-server');
-    root.append(h('header', { class: 'cv-head' }, pageHeading('Sunucu Yöneticisi', 'Minecraft'),
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Server Manager', 'Minecraft'),
       h('p', { class: 'cv-lead' }, 'Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.')));
     const host = window.statscanHost;
     const unsupported = 'Bu araç Windows’ta Kovan masaüstü uygulamasında çalışır.';
@@ -9712,7 +9679,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   (function kovanFileHolder() {
     const root = $('#app-file-holder');
-    const title = 'Açık Dosyayı Kim Tutuyor?';
+    const title = 'File Lock Finder';
     root.append(h('header', { class: 'cv-head' }, h('h1', { 'data-focus': '', tabindex: '-1' }, title),
       h('p', { class: 'cv-lead' }, 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.')));
     const host = window.statscanHost;
@@ -9782,7 +9749,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   (function kovanScreenshotArchive() {
     const root = $('#app-screenshot-archive');
-    root.append(h('header', { class: 'cv-head' }, pageHeading('Ekran Görüntüsü Arşivi', 'Utility')));
+    root.append(h('header', { class: 'cv-head' }, pageHeading('Screenshot Archive', 'Utility')));
     const host = window.statscanHost;
     const unsupported = 'Bu araç Windows’ta Kovan masaüstü uygulamasında çalışır.';
     if (typeof host?.screenshotArchiveList !== 'function') {
@@ -10018,7 +9985,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const createStatus = h('p', { id: 'qr-create-status', class: 'cv-live', role: 'status' });
     const generated = h('div', { class: 'qr-fields', hidden: true }, canvas, h('div', { class: 'cv-actions' }, save));
 
-    root.append(h('header', { class: 'cv-head' }, pageHeading('QR Kutusu', 'İnternet'),
+    root.append(h('header', { class: 'cv-head' }, pageHeading('QR Toolbox', 'İnternet'),
       h('p', { class: 'cv-lead' }, 'QR kodlarını cihazında oku ve üret.')),
       h('div', { class: 'kv-workspace' },
         h('section', { class: 'cv-res' }, h('h2', {}, 'QR kod oku'), drop, input, readStatus, decodedGroup),
@@ -10151,7 +10118,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   function mountScreenshotReader(id, translating) {
     const root = $('#app-' + id);
-    const title = translating ? 'Translater' : 'Ekran Görüntüsünden Metin';
+    const title = translating ? 'Translater' : 'Screenshot OCR';
     const heading = translating ? h('h1', { 'data-focus': '', tabindex: '-1' }, title) : pageHeading(title, 'Belgeler');
     root.append(h('header', { class: 'cv-head' }, heading,
       h('p', { class: 'cv-lead' }, translating ? 'Ekran görüntüsünü bırak. Kovan metni okuyup seçtiğin dile çevirsin.'
@@ -10507,7 +10474,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const name = h('p', { class: 'cv-file', id: 'mccrash-name' });
     const live = h('p', { class: 'cv-live', role: 'status' });
     const results = h('div', { class: 'cv-res', hidden: true });
-    const title = 'Çökme Raporu Okuyucu';
+    const title = 'Crash Report Reader';
     root.append(h('header', { class: 'cv-head' }, pageHeading(title, 'Minecraft'),
       h('p', { class: 'cv-lead' }, 'Minecraft hata satırlarını bu cihazda incele.')), zone, input, name, live, results);
 
@@ -10626,7 +10593,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       sideField, loaderVersionField, submit);
     const form = h('form', {}, fields);
     root.append(h('header', { class: 'cv-head' },
-      h('h1', { 'data-focus': '', tabindex: '-1' }, 'Mod ve Plugin Uyumluluk Denetçisi'),
+      h('h1', { 'data-focus': '', tabindex: '-1' }, 'Mod & Plugin Compatibility Checker'),
       h('p', { class: 'cv-lead' }, 'Bir mods veya plugins klasörü seç. JAR dosyaları bu cihazda yalnızca okunur.')),
       h('div', { class: 'cv-note' }, 'Sonuçlar bildirime ve sınıf başlıklarına dayanır. Eklentiler arasındaki çalışma zamanı çakışmaları bu denetimin dışındadır.'),
       h('div', { class: 'cv-actions' }, pickFolder, pickFiles), folder, jars, selection, form, live, results);
@@ -10764,7 +10731,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     const L = (a) => a.map((x) => x);
     build($('#app-texpack'), {
-      id: 'tp', title: 'Doku paketi dönüştürücü', accept: '.zip,application/zip', pickLabel: 'Doku paketi (.zip) seç', dropTitle: 'Kaynak paketini (.zip) buraya bırak', dropSub: 'Minecraft Java resource pack · dosya yalnızca bu cihazda işlenir', src: true, level: true, mime: 'application/zip',
+      id: 'tp', title: 'Texture Pack Converter', accept: '.zip,application/zip', pickLabel: 'Doku paketi (.zip) seç', dropTitle: 'Kaynak paketini (.zip) buraya bırak', dropSub: 'Minecraft Java resource pack · dosya yalnızca bu cihazda işlenir', src: true, level: true, mime: 'application/zip',
       title2: '', lead: 'Bir Minecraft Java kaynak paketinin pack.mcmeta biçimini ve vanilla doku adlarını seçtiğin sürüme göre günceller. Çıktı yeni bir .zip’tir; orijinal dosyan değişmez.',
       limits: ['Yalnızca dosya adı/yolu değişen dokular taşınır. Yeniden çizilmiş veya parçalara bölünmüş dokular (ör. 1.20.2 GUI sprite’ları) otomatik dönüştürülemez; rapor bunları listeler.', 'Eski sürüme dönüştürme kayıpsız değildir.', 'Yeniden adlandırma tablosu gerçek vanilla dosyalarının sürümler arası karşılaştırmasından üretildi. pack.mcmeta’nın 1.21.9+ biçimi oyunda denenmedi.', 'OptiFine/shader/overlay içeriği dönüştürülmez, olduğu gibi kopyalanır.'],
       detect: async (u8) => { const d = await mcDetectPack(u8); if (!d.ok) return { ok: false, reason: d.reason }; const v = mcVer(d.guess); return { ok: true, guess: d.guess, lines: [['pack_format', d.fmt + ' (' + d.how + ')'], [KT('Tahmini sürüm'), (v ? v.label : '?') + (d.exact ? '' : KT(' — tabloda yok, yakın sürüm varsayıldı'))], ['Girdi sayısı', String(d.entries)], ['Açıklama', d.description || '—']], note: d.exact ? null : 'pack_format tabloda yok: kaynak sürümü elle kontrol et.' }; },
@@ -10773,7 +10740,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       sections: (r) => [['Uyarılar', r.warnings, 'warn'], ['pack.mcmeta değişiklikleri', r.meta], ['Çakışmalar (atlandı)', r.conflicts.map((c) => c.from + ' → ' + c.to), 'warn'], ['Hedefte karşılığı olmayan dokular (silinmedi)', r.gone.map((g) => g.path.replace(MC_TEX_PREFIX, '')), 'warn'], ['Öğe tanımları (1.21.4+)', r.items.converted.map((x) => KT('dönüştürüldü: {0}', x)).concat(r.items.skipped.map((s) => KT('atlandı: {0} — {1}', s.item, s.why)))], ['Yeniden adlandırmalar', r.renamed.map((x) => x.from.replace(MC_TEX_PREFIX, '') + ' → ' + x.to.replace(MC_TEX_PREFIX, ''))]]
     });
     build($('#app-modconv'), {
-      id: 'mc', title: 'Mod sürüm ayarlayıcı', accept: '.jar,.zip,application/java-archive', pickLabel: 'Mod (.jar) seç', dropTitle: 'Mod dosyasını (.jar) buraya bırak', dropSub: 'Fabric · Quilt · Forge · NeoForge · Bukkit/Paper · dosya yalnızca bu cihazda işlenir', mime: 'application/java-archive',
+      id: 'mc', title: 'Mod Version Editor', accept: '.jar,.zip,application/java-archive', pickLabel: 'Mod (.jar) seç', dropTitle: 'Mod dosyasını (.jar) buraya bırak', dropSub: 'Fabric · Quilt · Forge · NeoForge · Bukkit/Paper · dosya yalnızca bu cihazda işlenir', mime: 'application/java-archive',
       lead: 'Modun bildirimindeki hedef Minecraft sürümü aralığını günceller ve kodun hedef sürümde kırılma riskini kanıta dayalı raporlar. Çıktı yeni bir .jar’dır.',
       limits: ['Derlenmiş kod bir Minecraft sürümünden diğerine çevrilemez. Bu araç yalnızca sürüm kısıtını değiştirir; modun hedef sürümde ÇALIŞACAĞINI GARANTİ ETMEZ.', 'Gerçek bir taşıma kaynak kodun yeniden derlenmesini gerektirir (Mixin, access widener ve API değişiklikleri en sık kırılma nedenleridir).', 'İmzalı jar’lardaki imza dosyaları çıkarılır (bildirim değiştiği için zaten geçersiz olurdu).', 'Forge/NeoForge loader ve Fabric API sürüm aralıkları değiştirilmez.'],
       detect: async (u8) => { const a = await mmAnalyze(u8); if (!a.loaders.length) return { ok: false, reason: 'Tanınan bir mod bildirimi yok: bu bir Minecraft modu/eklentisi değil ya da desteklenmeyen biçim.' }; return { ok: true, lines: [['Yükleyici', a.loaders.join(', ')], ['Mod', (a.id || '—') + (a.version ? ' ' + a.version : '')], ['Mevcut kısıt', a.constraints.map((c) => c.v || '(yok)').join(' · ') || '—'], ['Sınıf sayısı', String(a.classes)]] }; },
@@ -10801,7 +10768,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const opts = h('div', { class: 'cv-opts', id: 'cp-opts', hidden: true }, mainFld, fld('cp-name', 'Uygulama adı', nameIn), fld('cp-mode', 'Uygulama türü', modeSel), extra, go, cancel);
       const steps = h('ol', { class: 'cp-steps', hidden: true, 'aria-label': 'Derleme adımları' }); const logBox = h('details', { class: 'cv-sec warn', hidden: true }, h('summary', {}, 'Derleyici çıktısı'), h('pre', { class: 'cp-log' }));
       const ready = h('div', { class: 'cp-ready', id: 'cp-ready', role: 'status', hidden: true }); document.body.append(ready);
-      root.append(h('header', { class: 'cv-head' }, pageHeading('Derleyici', 'Kodlama')),
+      root.append(h('header', { class: 'cv-head' }, pageHeading('Compiler', 'Kodlama')),
         h('details', { class: 'cover tool-scope' }, h('summary', {}, KT('Kapsam')), h('ul', {}, ['Derleyiciler bilgisayarında kurulu olmalı (aşağıdaki “Derleyici durumu”na bak). Araç hiçbir şey indirmez veya kurmaz; bağımlılık (crate, modül, NuGet paketi) de indirmez.', 'Her derlemede tek dil olur. Çıktı bu bilgisayarın işletim sistemi içindir (Go ve Zig için hedef platform seçebilirsin).', 'Java ve Kotlin çıktısı kendi çalışma zamanıyla gelen bir klasördür; C# çıktısı .NET çalışma zamanı ister. Diğerleri tek dosyadır.', 'Derlenen program çalıştırılmaz. Çıktının SHA-256 özeti gösterilir.'].map((x) => h('li', {}, x)))),
         toolsBox, toolsLine, h('div', { class: 'cp-jdkrow' }, toolsBtn), zone, input, info, need, probs, opts, live, steps, logBox);
       const isWinHost = () => !!(st.tools && st.tools.windows); const osIdx = () => (st.tools && st.tools.platform === 'win32' ? 0 : st.tools && st.tools.platform === 'darwin' ? 1 : 2);
@@ -11235,7 +11202,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const findingList = (list) => h('ul', { class: 'sc-list' }, list.slice().sort((a, b) => (SEVO[a.sev] - SEVO[b.sev])).map((x) => h('li', { class: 'sc-f sc-' + x.sev }, pill(x.sev), h('div', {}, h('strong', {}, x.title), x.why ? h('p', {}, x.why) : null, x.act ? h('p', { class: 'sc-act' }, '→ ' + x.act) : null))));
       /* ---------- Imza ve Sertifika Denetcisi ---------- */
       shell('imza', {
-        inputId: 'sg-file', resId: 'sg-res', title: 'İmza ve Sertifika Denetçisi', accept: '.exe,.dll,.sys,.ocx,.scr,.cpl,.msi,.drv,.efi,.mui',
+        inputId: 'sg-file', resId: 'sg-res', title: 'Signature & Certificate Inspector', accept: '.exe,.dll,.sys,.ocx,.scr,.cpl,.msi,.drv,.efi,.mui',
         lead: 'Bir .exe/.dll/.sys dosyasının dijital imzasını açar: imzalayan kim, sertifika zinciri, geçerlilik tarihleri, zaman damgası, imza matematiği ve yayıncı adının sahte/taklit olup olmadığı.',
         notes: ['İmza matematiği ve sertifika zinciri bağlantıları yalnızca dosyanın İÇİNDEKİ sertifikalarla (RSA) doğrulanır. Windows’un güvenilir kök deposu ve sertifika iptal listeleri (CRL/OCSP) bu araçta YOKTUR: kök sertifikanın güvenilir olup olmadığını ve sertifikanın iptal edilip edilmediğini söyleyemez.', 'İptal adresleri (CRL/OCSP) varsa yalnızca listelenir; araç ağa bağlanmaz.', 'Çalınmış/sızdırılmış sertifika listesi yoktur: sorun görünmemesi dosyanın güvenli olduğu anlamına gelmez. “Yayıncı taklidi” denetimi bilinen bir marka listesiyle çalışır; listede olmayan markalar yakalanmaz.', 'Windows’ta kesin sonuç için dosyaya sağ tık → Özellikler → Dijital İmzalar kullan.'],
         async run(f, u8, setLive) {
@@ -11268,7 +11235,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       /* ---------- Paketleyici / Obfuscation Dedektörü ---------- */
       const LV = { none: ['Paketleme izi yok', 'Bilinen bir paketleyici, koruyucu ya da obfuscator izi bulunmadı. Bu, dosyanın paketsiz olduğunu KANITLAMAZ.'], possible: ['Olası paketleme / obfuscation', 'Zayıf ipuçları var (tek başına kanıt değil).'], likely: ['Muhtemelen paketli / obfuscate edilmiş', 'Birden çok gösterge ya da güçlü bir ipucu var.'], confirmed: ['Paketleyici / koruyucu izi kesin', 'Bilinen bir araca özgü iz bulundu.'] };
       shell('paketleyici', {
-        inputId: 'pk-file', resId: 'pk-res', title: 'Paketleyici / Obfuscation Dedektörü', accept: '.exe,.dll,.sys,.scr,.jar,.zip,.bin',
+        inputId: 'pk-file', resId: 'pk-res', title: 'Obfuscate Detector', accept: '.exe,.dll,.sys,.scr,.jar,.zip,.bin',
         lead: 'Dosyanın paketlenmiş (UPX, VMProtect, Themida …), koruyucuyla sarılmış ya da obfuscate edilmiş (.NET, Java) olup olmadığını bölüm adları, entropi, giriş noktası, import kalıpları ve bilinen araç izlerinden çıkarır.',
         notes: ['Paketli ya da obfuscate edilmiş olmak tek başına zararlı DEĞİLDİR: oyun hileleri, lisans koruması olan programlar, kurulum paketleri ve küçültülmüş (minified) Java dosyaları da böyledir. Zararlılar ise analizi zorlaştırmak için sık kullanır.', 'Tüm sonuçlar sezgiseldir (yanlış pozitif ve yanlış negatif olur). Araç dosyayı çalıştırmaz, açmaz (unpack etmez); yalnızca ipuçlarını gösterir.', 'Java: sınıf adlarının kısalığı, bozuk .class başlıkları ve bilinen obfuscator dizeleri aranır; kesin kanıt değil, ipucudur.'],
         async run(f, u8, setLive) {
@@ -11368,7 +11335,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         }
       });
       shell('xorcozucu', {
-        inputId: 'xd-file', resId: 'xd-res', title: 'XOR Çözücü', maxBytes: 16 * 1024 * 1024,
+        inputId: 'xd-file', resId: 'xd-res', title: 'XOR Decoder', maxBytes: 16 * 1024 * 1024,
         notes: ['En fazla 16 MiB ve 5 katman. Güven puanı sezgiseldir.'],
         async run(file, bytes) {
           const box = h('div', { class: 'sc-body' }), result = h('div', { 'aria-live': 'polite' });
@@ -11444,7 +11411,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         }
       });
       const sig = shell('ioc', {
-        inputId: 'ic-file', resId: 'ic-res', title: 'IOC Çıkarıcı', accept: '',
+        inputId: 'ic-file', resId: 'ic-res', title: 'IOC Extractor', accept: '',
         lead: 'Dosyanın (EXE/DLL, JAR, betik, arşiv, belge …) içindeki URL, IP, alan adı, Discord webhook, Telegram bot, davet, e-posta, cüzdan, kayıt defteri ve dosya yolu göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır.',
         notes: ['Göstergeler dosya içeriğindeki metinlerden çıkarılır; hiçbirine bağlanılmaz. Listede olması kötü amaçlı olduğu anlamına GELMEZ: meşru adresler de çıkar (bilinen meşru siteler varsayılan olarak gizlenir).', 'Discord webhook ve Telegram bot token’larının gizli kısmı kasıtlı olarak maskelenir; ekrana, panoya ve dışa aktarılan dosyalara tam token yazılmaz.', 'Dışa aktarırken “güvenli yazım” (hxxp, [.]) seçersen göstergeler yanlışlıkla tıklanamaz hâle gelir.', 'Derin tarama yapılır (arşivlerin içine de girilir); büyük dosyalarda biraz sürebilir. Karıştırılmış (şifreli/kodlanmış) dizeler görünmeyebilir.'],
         async run(f, u8, setLive) {
@@ -11632,7 +11599,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
     /* ================= Gorev Yoneticisi ================= */
     (function taskmgr() {
-      const root = $('#app-taskmgr'); if (!H) { noHost(root, 'Görev Yöneticisi'); return; }
+      const root = $('#app-taskmgr'); if (!H) { noHost(root, 'Task Manager'); return; }
       const st = { mode: LSg('kovan.tm.mode') === 'ext' ? 'ext' : 'basic', tab: 'procs', procs: [], stats: null, sort: { key: 'cpu', dir: -1 }, q: '', sel: null, collapsed: new Set(), lists: {}, listAt: {}, sigAt: 0, busy: false, detail: null, plat: '', self: 0, gpu: null, gpuErr: '', gsel: null, gsort: { key: 'gpu', dir: -1 } };
       const BASIC = [['procs', 'Süreçler'], ['startup', 'Başlangıç'], ['services', 'Hizmetler'], ['gpu', 'GPU']]; const EXT = [['tree', 'Süreç ağacı'], ['procs', 'Tüm süreçler'], ['services', 'Hizmetler'], ['drivers', 'Sürücüler'], ['startup', 'Başlangıç girdileri'], ['tasks', 'Zamanlanmış görevler'], ['gpu', 'GPU']];
       const modeSeg = seg([['basic', 'Basic'], ['ext', 'Extended']], st.mode, (v) => { st.mode = v; LSs('kovan.tm.mode', v); st.tab = v === 'ext' ? 'tree' : 'procs'; st.sel = null; st.detail = null; setup(); refresh(); }, 'Görünüm modu');
@@ -11646,9 +11613,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const search = h('input', { type: 'search', id: 'tm-q', placeholder: 'Süreç adı veya PID ara (Extended: yol ve komut satırı da)', 'aria-label': 'Ara', autocomplete: 'off', spellcheck: 'false', oninput: (e) => { st.q = e.target.value.trim().toLowerCase(); draw(); } });
       const endBtn = h('button', { type: 'button', class: 'cv-btn', id: 'tm-end', disabled: true, 'data-tone': 'danger', onclick: () => st.sel != null && kill(st.sel, () => { st.sel = null; st.detail = null; refresh(); }) }, 'Görevi sonlandır');
       const reloadBtn = h('button', { type: 'button', class: 'cv-btn', id: 'tm-reload', onclick: () => { st.lists = {}; st.listAt = {}; st.sigAt = 0; refresh(); } }, 'Yenile'); const expBtn = h('button', { type: 'button', class: 'cv-btn', id: 'tm-exp', onclick: exportCsv }, 'CSV olarak dışa aktar');
-      const netLink = h('a', { class: 'cv-btn', href: '#/netmon', id: 'tm-net' }, 'Ağ İzleyici’yi aç');
+      const netLink = h('a', { class: 'cv-btn', href: '#/netmon', id: 'tm-net' }, 'Network Monitor’ü aç');
       const note = h('p', { class: 'cv-note sm-note', id: 'tm-note' }); const stage = h('div', { id: 'tm-stage' }); const detail = h('div', { class: 'sm-detail', id: 'tm-detail', hidden: true, 'aria-live': 'polite' });
-      root.append(h('div', { class: 'sm-top' }, h('div', {}, pageHeading('Görev Yöneticisi', 'Windows')), modeSel()), cards, note, h('div', { class: 'sm-tools' }, search, endBtn, reloadBtn, expBtn, netLink), tabBar, live, stage, detail);
+      root.append(h('div', { class: 'sm-top' }, h('div', {}, pageHeading('Task Manager', 'Windows')), modeSel()), cards, note, h('div', { class: 'sm-tools' }, search, endBtn, reloadBtn, expBtn, netLink), tabBar, live, stage, detail);
       function modeSel() { return h('div', { class: 'sm-mode' }, h('span', { class: 'sm-lbl' }, 'Mod'), modeSeg); }
       const lvOf = (p) => p.level || 'low';
       const nameCell = (p) => h('span', { class: 'sm-name' }, p.name || '(adsız)');
@@ -11747,7 +11714,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
     /* ================= Ag Izleyici ================= */
     (function netmon() {
-      const root = $('#app-netmon'); if (!H) { noHost(root, 'Ağ İzleyici'); return; }
+      const root = $('#app-netmon'); if (!H) { noHost(root, 'Network Monitor'); return; }
       const st = { tab: 'live', conns: [], sum: null, hist: [], dir: 'out', flagged: false, proto: 'all', q: '', paused: false, sel: null, sort: { key: 'flag', dir: -1 }, hsort: { key: 'last', dir: -1 }, psort: { key: 'ext', dir: -1 }, alerts: new Map(), busy: false };
       const TABS = [['live', 'Canlı bağlantılar'], ['procs', 'Süreç özeti'], ['hist', 'Geçmiş ve beacon'], ['alerts', 'Uyarılar']];
       const live = h('p', { class: 'cv-live', role: 'status', 'aria-live': 'polite' }); const chips = h('div', { class: 'sm-cards', id: 'nm-chips' }); const stage = h('div', { id: 'nm-stage' });
@@ -11755,7 +11722,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const dirSel = h('select', { id: 'nm-dir', 'aria-label': 'Yön', onchange: (e) => { st.dir = e.target.value; draw(); } }, h('option', { value: 'out' }, 'İnternete giden'), h('option', { value: 'all' }, 'Tümü'), h('option', { value: 'local' }, 'Yerel ağ'), h('option', { value: 'listen' }, 'Dinleyen')); const protoSel = h('select', { id: 'nm-proto', 'aria-label': 'Protokol', onchange: (e) => { st.proto = e.target.value; draw(); } }, h('option', { value: 'all' }, 'TCP + UDP'), h('option', { value: 'TCP' }, 'Yalnız TCP'), h('option', { value: 'UDP' }, 'Yalnız UDP'));
       const flagChk = h('input', { type: 'checkbox', id: 'nm-flag', onchange: (e) => { st.flagged = e.target.checked; draw(); } }); const search = h('input', { type: 'search', id: 'nm-q', placeholder: 'Süreç, adres, port ara', 'aria-label': 'Ara', autocomplete: 'off', spellcheck: 'false', oninput: (e) => { st.q = e.target.value.trim().toLowerCase(); draw(); } });
       const pauseBtn = h('button', { type: 'button', class: 'cv-btn', id: 'nm-pause', onclick: () => { st.paused = !st.paused; pauseBtn.textContent = st.paused ? 'Devam et' : 'Duraklat'; if (!st.paused) refresh(); } }, 'Duraklat'); const resetBtn = h('button', { type: 'button', class: 'cv-btn', id: 'nm-reset', onclick: async () => { await H.sysNetReset(); st.alerts.clear(); st.hist = []; refresh(); } }, 'Geçmişi sıfırla'); const expBtn = h('button', { type: 'button', class: 'cv-btn', id: 'nm-exp', onclick: exportIt }, 'CSV dışa aktar'); const killBtn = h('button', { type: 'button', class: 'cv-btn', id: 'nm-kill', disabled: true, onclick: () => st.sel && kill(st.sel.pid, () => { st.sel = null; refresh(); }) }, 'Süreci sonlandır'); const showBtn = h('button', { type: 'button', class: 'cv-btn', id: 'nm-show', disabled: true, onclick: () => st.sel && H.sysReveal(st.sel.pid) }, 'Klasörde göster');
-      root.append(h('div', {}, pageHeading('Ağ İzleyici', 'Windows')), chips, h('div', { class: 'sm-tools' }, dirSel, protoSel, h('label', { class: 'sm-chk', for: 'nm-flag' }, flagChk, 'Yalnız işaretliler'), search, pauseBtn, resetBtn, expBtn, killBtn, showBtn), tabBar, live, stage);
+      root.append(h('div', {}, pageHeading('Network Monitor', 'Windows')), chips, h('div', { class: 'sm-tools' }, dirSel, protoSel, h('label', { class: 'sm-chk', for: 'nm-flag' }, flagChk, 'Yalnız işaretliler'), search, pauseBtn, resetBtn, expBtn, killBtn, showBtn), tabBar, live, stage);
       const keyOf = (c) => c.pid + '|' + c.proto + '|' + c.local + ':' + c.lport + '|' + c.remote + ':' + c.rport;
       const flagEls = (c) => c.flags.map((f) => h('span', { class: 'sm-flag s' + f.sev, title: f.t }, f.t));
       const worst = (c) => c.flags.reduce((m, f) => Math.max(m, f.sev), 0);
@@ -11796,7 +11763,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   (function kovanMem() {
     const root = $('#app-ramanaliz'); if (!root) return;
     const H = window.statscanHost && window.statscanHost.memTools ? window.statscanHost : null;
-    if (!H) { root.append(h('div', {}, pageHeading('RAM Analizi', 'Windows'), h('p', { class: 'cv-lead' }, 'Bu araç bellek dökümünü Volatility 3 ile çözmek için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.'))); return; }
+    if (!H) { root.append(h('div', {}, pageHeading('Memory Analysis', 'Windows'), h('p', { class: 'cv-lead' }, 'Bu araç bellek dökümünü Volatility 3 ile çözmek için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.'))); return; }
     const B = (n) => { n = +n || 0; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(n >= 100 ? 0 : 1) : n.toFixed(0)) + ' ' + u[i]; };
     const LV = { high: 'Yüksek', mid: 'Orta', low: 'Düşük', info: 'Bilgi' };
     const ICN = { wait: '○', run: '▶', ok: '✓', fail: '✕', skip: '–' };
@@ -11838,7 +11805,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const retryB = h('button', { type: 'button', class: 'cv-btn', id: 'rm-retry', hidden: true, onclick: () => { symOn.checked = true; start(); } }, 'Sembol indirmeye izin vererek yeniden dene');
     const steps = h('ol', { class: 'cp-steps', id: 'rm-steps', hidden: true, 'aria-label': 'Analiz adımları' }); const logPre = h('pre', { class: 'cp-log' }); const logBox = h('details', { class: 'cv-sec warn', hidden: true }, h('summary', {}, 'Volatility çıktısı'), logPre);
     const res = h('section', { class: 'rm-res', id: 'rm-res', hidden: true, 'aria-label': 'Analiz sonucu' });
-    root.append(h('div', { class: 'sm-top' }, h('div', {}, pageHeading('RAM Analizi', 'Windows'))),
+    root.append(h('div', { class: 'sm-top' }, h('div', {}, pageHeading('Memory Analysis', 'Windows'))),
       h('section', { class: 'rm-box', 'aria-labelledby': 'rm-h1' }, h('h2', { id: 'rm-h1' }, '1 · Volatility 3'), toolsLine, h('div', { class: 'rm-row' }, rescanB, pickVolB), installBox, triedBox),
       h('section', { class: 'rm-box', 'aria-labelledby': 'rm-h2' }, h('h2', { id: 'rm-h2' }, '2 · Bellek dökümü'), dumpLine, h('div', { class: 'rm-row' }, pickDumpB), h('p', { class: 'rm-hint' }, 'Dosyayı bu uygulama değil, işletim sisteminin dosya penceresi seçer; arayüz dosya yolunu hiçbir yere gönderemez.')),
       h('section', { class: 'rm-box', 'aria-labelledby': 'rm-h3' }, h('h2', { id: 'rm-h3' }, '3 · Seçenekler'), layerBox, h('div', { class: 'rm-row' }, h('label', { for: 'rm-timeout' }, 'Zaman aşımı (dakika)'), tmo), h('p', { class: 'rm-hint', id: 'rm-tmo-help' }, 'Analiz dakikalar sürebilir. Süre dolarsa o ana kadar biten katmanlarla KISMİ rapor üretilir (1–120 dk; varsayılan 10).'), symBox),
@@ -13796,31 +13763,31 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const CATS = [['guvenlik', 'Güvenlik', 'shield', 'Dosya, arşiv ve betik inceleme araçları.'], ['windows', 'Windows', 'winlogo', 'Sistem izleme ve bellek analizi araçları.'], ['oyun', 'Oyun', 'gamepad', 'League of Legends asistanı Blitz.'], ['minecraft', 'Minecraft', 'cube', 'Doku paketi ve mod araçları.'], ['kodlama', 'Kodlama', 'code', 'Derleme ve kaynak kod araçları.'], ['belgeler', 'Belgeler', 'note', 'Görsel ve belge işleme araçları.'], ['internet', 'İnternet', 'radar', 'Bağlantı ve QR araçları.'], ['utility', 'Utility', 'hammer', 'Günlük kullanım araçları.']];
     const MODULES = [{ id: 'statscan', cat: 'guvenlik', name: 'StatScan', icon: 'shield', desc: 'JAR, EXE/DLL, betik ve arşivleri çalıştırmadan inceler; skor, kanıt ve rapor üretir. İsteğe bağlı Windows Sandbox analizi ve masaüstü araç köprüsü içerir.', beta: false, actions: [{ label: 'StatScan: Bilgi sekmesini aç', run: () => { go('statscan'); $('#tab-info').click(); } }, { label: 'StatScan: Tarama sekmesini aç', run: () => { go('statscan'); $('#tab-scan').click(); } }] },
       { id: 'malware-sandbox', cat: 'guvenlik', name: 'Malware Sandbox', icon: 'monitor', beta: true, desc: 'Windows EXE’lerini çevrimdışı Sandbox oturumunda incele ve gözlenen davranışları canlı izle.', actions: [] },
-      { id: 'imza', cat: 'guvenlik', name: 'İmza ve Sertifika Denetçisi', icon: 'key', beta: true, desc: 'Dijital imzayı açar: kim imzalamış, sertifika zinciri, süre, zaman damgası, imza matematiği ve sahte/taklit yayıncı adı. Dosya çalıştırılmaz, ağa bağlanılmaz; kök güveni ve iptal durumu doğrulanmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
-      { id: 'paketleyici', cat: 'guvenlik', name: 'Paketleyici / Obfuscation Dedektörü', icon: 'puzzle', beta: true, desc: 'Dosyanın UPX, VMProtect, Themida gibi bir paketleyici/koruyucuyla sarılıp sarılmadığını, .NET veya Java obfuscator izlerini bölüm adı, entropi, giriş noktası ve import kalıplarından çıkarır. Paketli olmak tek başına zararlı demek değildir. Dosya çalıştırılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
-      { id: 'ioc', cat: 'guvenlik', name: 'IOC Çıkarıcı', icon: 'note', beta: true, desc: 'Dosyadaki URL, IP, alan adı, Discord webhook, Telegram bot, e-posta, cüzdan, kayıt defteri ve yol göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır. Token’lar maskelenir. Hiçbir adrese bağlanılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
+      { id: 'imza', cat: 'guvenlik', name: 'Signature & Certificate Inspector', icon: 'key', beta: true, desc: 'Dijital imzayı açar: kim imzalamış, sertifika zinciri, süre, zaman damgası, imza matematiği ve sahte/taklit yayıncı adı. Dosya çalıştırılmaz, ağa bağlanılmaz; kök güveni ve iptal durumu doğrulanmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
+      { id: 'paketleyici', cat: 'guvenlik', name: 'Obfuscate Detector', icon: 'puzzle', beta: true, desc: 'Dosyanın UPX, VMProtect, Themida gibi bir paketleyici/koruyucuyla sarılıp sarılmadığını, .NET veya Java obfuscator izlerini bölüm adı, entropi, giriş noktası ve import kalıplarından çıkarır. Paketli olmak tek başına zararlı demek değildir. Dosya çalıştırılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
+      { id: 'ioc', cat: 'guvenlik', name: 'IOC Extractor', icon: 'note', beta: true, desc: 'Dosyadaki URL, IP, alan adı, Discord webhook, Telegram bot, e-posta, cüzdan, kayıt defteri ve yol göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır. Token’lar maskelenir. Hiçbir adrese bağlanılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'exedump', cat: 'guvenlik', name: 'EXE Dumper', icon: 'key', beta: true, desc: 'Paketleyici izlerini incele ve çalışan EXE’nin ana modülünü kaydet.', actions: [] },
-      { id: 'xorcozucu', cat: 'guvenlik', name: 'XOR Çözücü', icon: 'key', beta: true, desc: 'XOR ile gizlenen veriyi yerel olarak çöz ve tara.', actions: [] },
-      { id: 'texpack', cat: 'minecraft', name: 'Doku paketi dönüştürücü', icon: 'cube', beta: true, desc: 'Minecraft Java kaynak paketinin pack.mcmeta biçimini ve vanilla doku adlarını seçtiğin sürüme göre günceller. Yeniden çizilen dokuları çevirmez; rapor açıkça listeler.', actions: [] },
-      { id: 'modconv', cat: 'minecraft', name: 'Mod sürüm ayarlayıcı', icon: 'puzzle', beta: true, desc: 'Mod/eklenti bildirimindeki hedef Minecraft sürümünü günceller ve kırılma riskini raporlar. Derlenmiş kodu çevirmez; çalışacağını garanti etmez.', actions: [] },
-      { id: "mccompat", cat: "minecraft", name: "Mod ve Plugin Uyumluluk Denetçisi", icon: "puzzle", beta: true, desc: "Minecraft modlarını ve sunucu eklentilerini topluca kontrol eder. Eksik bağımlılıkları, çift yüklemeleri ve sürüm uyuşmazlıklarını gösterir.", actions: [] },
-      { id: "mccrash", cat: "minecraft", name: "Çökme Raporu Okuyucu", icon: "note", beta: true, desc: "Minecraft raporlarında eksik bağımlılıkları, Java uyuşmazlıklarını ve adı geçen modları gösterir.", actions: [] },
-      { id: 'mccreator', cat: 'minecraft', name: 'Mod ve Plugin Üreticisi', icon: 'puzzle', beta: true, desc: 'Tarifinden Minecraft modu veya eklentisi üret, sohbetle düzelt ve JAR olarak derle.', actions: [] },
-      { id: 'compiler', cat: 'kodlama', name: 'Derleyici', icon: 'hammer', beta: true, desc: 'Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran ve D kaynak dosyalarını otomatik algılar, bilgisayarındaki derleyiciyle derler ve çıktıyı İndirilenler klasörüne kaydeder. Derleyicileri kendin kurarsın; yalnızca masaüstü uygulamasında çalışır.', actions: [] },
+      { id: 'xorcozucu', cat: 'guvenlik', name: 'XOR Decoder', icon: 'key', beta: true, desc: 'XOR ile gizlenen veriyi yerel olarak çöz ve tara.', actions: [] },
+      { id: 'texpack', cat: 'minecraft', name: 'Texture Pack Converter', icon: 'cube', beta: true, desc: 'Minecraft Java kaynak paketinin pack.mcmeta biçimini ve vanilla doku adlarını seçtiğin sürüme göre günceller. Yeniden çizilen dokuları çevirmez; rapor açıkça listeler.', actions: [] },
+      { id: 'modconv', cat: 'minecraft', name: 'Mod Version Editor', icon: 'puzzle', beta: true, desc: 'Mod/eklenti bildirimindeki hedef Minecraft sürümünü günceller ve kırılma riskini raporlar. Derlenmiş kodu çevirmez; çalışacağını garanti etmez.', actions: [] },
+      { id: "mccompat", cat: "minecraft", name: "Mod & Plugin Compatibility Checker", icon: "puzzle", beta: true, desc: "Minecraft modlarını ve sunucu eklentilerini topluca kontrol eder. Eksik bağımlılıkları, çift yüklemeleri ve sürüm uyuşmazlıklarını gösterir.", actions: [] },
+      { id: "mccrash", cat: "minecraft", name: "Crash Report Reader", icon: "note", beta: true, desc: "Minecraft raporlarında eksik bağımlılıkları, Java uyuşmazlıklarını ve adı geçen modları gösterir.", actions: [] },
+      { id: 'mccreator', cat: 'minecraft', name: 'Mod & Plugin Creator', icon: 'puzzle', beta: true, desc: 'Hazır özelliklerden Minecraft modu veya eklentisi oluştur ve JAR olarak derle.', actions: [] },
+      { id: 'compiler', cat: 'kodlama', name: 'Compiler', icon: 'hammer', beta: true, desc: 'Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran ve D kaynak dosyalarını otomatik algılar, bilgisayarındaki derleyiciyle derler ve çıktıyı İndirilenler klasörüne kaydeder. Derleyicileri kendin kurarsın; yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'obfuscate', cat: 'kodlama', name: 'Obfuscate', icon: 'mask', beta: true, desc: 'Kaynak kodunu (Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran, D) yorumlardan/gereksiz boşluktan arındırır ve desteklenen dillerde yalnızca güvenli olduğu kanıtlanabilen yerel (fonksiyon içi) değişken adlarını anlamsız adlarla değiştirir. Dosyalar hiçbir yere gönderilmez; her şey bu cihazda, tarayıcıda çalışır. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
-      { id: 'taskmgr', cat: 'windows', name: 'Görev Yöneticisi', icon: 'monitor', beta: true, ver: '0.0.1', desc: 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.', actions: [{ label: 'Görev Yöneticisi: Extended modu', run: () => { LS.set('kovan.tm.mode', 'ext'); if (location.hash === '#/taskmgr') location.reload(); else location.hash = '#/taskmgr'; } }] },
-      { id: 'netmon', cat: 'windows', name: 'Ağ İzleyici', icon: 'radar', beta: true, ver: '0.0.1', desc: 'Hangi süreç nereye bağlanıyor? Her bağlantıyı sürece ve imzasına bağlar; şüpheli port, imzasız/geçici klasör süreçlerinin internete çıkışı ve düzenli aralıklı (beacon benzeri) trafiği işaretler. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
-      { id: 'ramanaliz', cat: 'windows', name: 'RAM Analizi', icon: 'chip', beta: true, ver: '0.0.1', desc: 'Windows bellek dökümünü (.raw .mem .dmp .vmem .lime) kendi Volatility 3 kurulumunla çözer; gizli süreç, enjekte kod, silinmiş modül, taklit sistem süreci ve şüpheli komut/bağlantıları sezgisel olarak işaretler ve 0-100 şüphe puanı verir. “Temiz” hükmü vermez. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
+      { id: 'taskmgr', cat: 'windows', name: 'Task Manager', icon: 'monitor', beta: true, ver: '0.0.1', desc: 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.', actions: [{ label: 'Task Manager: Extended modu', run: () => { LS.set('kovan.tm.mode', 'ext'); if (location.hash === '#/taskmgr') location.reload(); else location.hash = '#/taskmgr'; } }] },
+      { id: 'netmon', cat: 'windows', name: 'Network Monitor', icon: 'radar', beta: true, ver: '0.0.1', desc: 'Hangi süreç nereye bağlanıyor? Her bağlantıyı sürece ve imzasına bağlar; şüpheli port, imzasız/geçici klasör süreçlerinin internete çıkışı ve düzenli aralıklı (beacon benzeri) trafiği işaretler. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
+      { id: 'ramanaliz', cat: 'windows', name: 'Memory Analysis', icon: 'chip', beta: true, ver: '0.0.1', desc: 'Windows bellek dökümünü (.raw .mem .dmp .vmem .lime) kendi Volatility 3 kurulumunla çözer; gizli süreç, enjekte kod, silinmiş modül, taklit sistem süreci ve şüpheli komut/bağlantıları sezgisel olarak işaretler ve 0-100 şüphe puanı verir. “Temiz” hükmü vermez. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'lolcounter', cat: 'oyun', name: 'Blitz', icon: 'swords', beta: true, ver: '0.10.2', desc: 'League of Legends’ta rakibine karşı ne seçeceğini gösterir (Blitz tarzı). Şampiyon verisini arka planda çeker, tarayıcı açmaz; şampiyon havuzuna ve kendi maç kaydına göre kişiselleşir. League istemcisinden şampiyon seçimini yalnızca okur; oyuna dokunmaz. Öneriler tahmindir, istatistik değildir. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'notes', name: 'Notlarım', icon: 'note', owner: true, desc: 'Aklına gelen fikirleri yaz; otomatik kaydedilir, yalnızca bu bilgisayarda durur. Yalnızca sahip modunda görünür.', actions: [{ label: 'Yeni not', run: () => { go('notes'); setTimeout(() => KovanAccess.newNote && KovanAccess.newNote(), 60); } }] },
       { id: 'chess', name: 'Satranç Analizi', icon: 'swords', owner: true, desc: 'Tahtayı ekrandan takip eder ve Stockfish hamlesini okla gösterir.', actions: [] },
-      { id: 'qr', cat: 'internet', name: 'QR Kutusu', icon: 'qr', beta: true, desc: 'QR kodlarını çevrimdışı okur ve metin, bağlantı veya Wi-Fi için QR kod üretir.', actions: [] },
-      { id: 'mc-server', cat: 'minecraft', name: 'Sunucu Yöneticisi', icon: 'cube', beta: true, desc: 'Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.', actions: [] },
-      { id: 'file-holder', cat: 'windows', name: 'Açık Dosyayı Kim Tutuyor?', icon: 'key', beta: true, desc: 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.', actions: [] },
-      { id: 'screenshot-archive', cat: 'utility', name: 'Ekran Görüntüsü Arşivi', icon: 'monitor', beta: true, desc: 'Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.', actions: [] },
+      { id: 'qr', cat: 'internet', name: 'QR Toolbox', icon: 'qr', beta: true, desc: 'QR kodlarını çevrimdışı okur ve metin, bağlantı veya Wi-Fi için QR kod üretir.', actions: [] },
+      { id: 'mc-server', cat: 'minecraft', name: 'Server Manager', icon: 'cube', beta: true, desc: 'Minecraft Java sunucularını bu bilgisayarda kur ve çalıştır.', actions: [] },
+      { id: 'file-holder', cat: 'windows', name: 'File Lock Finder', icon: 'key', beta: true, desc: 'Bir dosya seç ve onu kullanan uygulamaları veya hizmetleri gör.', actions: [] },
+      { id: 'screenshot-archive', cat: 'utility', name: 'Screenshot Archive', icon: 'monitor', beta: true, desc: 'Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.', actions: [] },
       { id: 'translater', cat: 'utility', name: 'Translater', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki metni Türkçeye veya İngilizceye çevirir.', actions: [] },
-      { id: 'redact', cat: 'utility', name: 'Ekran Görüntüsü Sansürleyici', icon: 'mask', beta: true, desc: 'Özel alanları opak kutularla kapatıp yeni bir PNG oluşturur.', actions: [] },
-      { id: 'ocr', cat: 'belgeler', name: 'Ekran Görüntüsünden Metin', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.', actions: [] },
+      { id: 'redact', cat: 'utility', name: 'Screenshot Redactor', icon: 'mask', beta: true, desc: 'Özel alanları opak kutularla kapatıp yeni bir PNG oluşturur.', actions: [] },
+      { id: 'ocr', cat: 'belgeler', name: 'Screenshot OCR', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.', actions: [] },
       { id: 'admin', name: 'Yönetim', icon: 'key', owner: true, desc: 'Kurulum kimliği ve imzalı engelli listesi. Yalnızca sahip modunda görünür.', actions: [] }];
     const ids = ['home', ...CATS.map((c) => 'c-' + c[0]), ...MODULES.map((m) => m.id)]; const nav = $('#side-nav'); const ownerBox = $('#side-owner'); const grid = $('#toolgrid'); let current = null; const linkOf = {};
     const mk = (tag, attrs, html) => { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };

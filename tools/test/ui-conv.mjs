@@ -24,9 +24,11 @@ if (process.env.PW_EXECUTABLE) launchOptions.executablePath = process.env.PW_EXE
 else if (process.platform === 'linux') launchOptions.executablePath = '/opt/pw-browsers/chromium';
 const b = await chromium.launch(launchOptions);
 const ctx = await b.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-await pg.goto(pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../app/StatScan.html')).href); await pg.waitForTimeout(300);
-ok((await pg.textContent('#side-ver')) === 'beta 0.1.30', 'kenar çubuğu sürümü: beta 0.1.30');
-ok((await pg.textContent('#home-facts')).includes('beta 0.1.30'), 'Home: Kovan beta 0.1.30');
+const appHtml = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../app/StatScan.html');
+const version = fs.readFileSync(appHtml, 'utf8').match(/const KOVAN_VER = '([^']+)'/)[1];
+await pg.goto(pathToFileURL(appHtml).href); await pg.waitForTimeout(300);
+ok((await pg.textContent('#side-ver')) === version, 'kenar çubuğu sürümü: ' + version);
+ok((await pg.textContent('#home-facts')).includes('Kovan ' + version), 'Home: Kovan ' + version);
 await pg.selectOption('#home-pin-select', 'statscan');
 await pg.click('#home-pin-add');
 await pg.selectOption('#home-pin-select', 'lolcounter');
@@ -44,7 +46,7 @@ ok(await pins.locator('.toolcard[data-open=statscan]').count() === 0 &&
   await pg.locator('#home-pin-select option[value="statscan"]').count() === 1, 'ana sayfa: kaldırılan araç tekrar seçilebilir');
 // doku paketi
 await pg.evaluate(() => { location.hash = '#/texpack'; }); await pg.waitForTimeout(150); ok(await pg.evaluate(() => !document.querySelector("#app-texpack").hidden && document.querySelector("#app-home").hidden), "doku paketi sayfası açıldı");
-ok((await pg.title()) === 'Doku paketi dönüştürücü · Kovan', 'başlık');
+ok((await pg.title()) === 'Texture Pack Converter · Kovan', 'başlık');
 await pg.setInputFiles('#tp-file', dir + '/bad.zip'); await pg.waitForTimeout(300); ok(/ZIP|zip/.test(await pg.textContent('#app-texpack .cv-live')) && (await pg.isDisabled('#app-texpack .cv-primary')), 'ZIP olmayan dosya: açık hata, buton kapalı');
 await pg.setInputFiles('#tp-file', dir + '/nomc.zip'); await pg.waitForTimeout(300); ok(/pack\.mcmeta/.test(await pg.textContent('#app-texpack .cv-live')), 'pack.mcmeta yok: açık hata');
 await pg.setInputFiles('#tp-file', dir + '/pack.zip'); await pg.waitForTimeout(400); ok(await pg.inputValue('#tp-src') === '1.11' && /pack_format/.test(await pg.textContent('#app-texpack .cv-info')), 'kaynak sürüm 1.11 algılandı');
@@ -62,6 +64,6 @@ const [dm] = await Promise.all([pg.waitForEvent('download'), pg.click('#app-modc
 await pg.setViewportSize({ width: 380, height: 800 }); await pg.waitForTimeout(150); ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'dar ekranda yatay taşma yok');
 await pg.evaluate(() => { location.hash = '#/texpack'; }).catch(() => {});
 // palet
-await pg.setViewportSize({ width: 1200, height: 900 }); await pg.keyboard.press('Control+k'); await pg.keyboard.type('mod'); await pg.waitForTimeout(150); ok(/Mod sürüm ayarlayıcı/.test(await pg.textContent('#pal')), 'komut paletinde araç görünür');
+await pg.setViewportSize({ width: 1200, height: 900 }); await pg.keyboard.press('Control+k'); await pg.keyboard.type('mod'); await pg.waitForTimeout(150); ok(/Mod Version Editor/.test(await pg.textContent('#pal')), 'komut paletinde araç görünür');
 ok(errs.length === 0, 'konsol/sayfa hatası yok ' + errs.slice(0, 2).join('|'));
 await b.close(); fs.rmSync(dir, { recursive: true, force: true }); console.log(bad ? bad + ' HATA' : 'TAMAM'); process.exit(bad ? 1 : 0);

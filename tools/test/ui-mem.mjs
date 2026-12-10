@@ -32,13 +32,13 @@ const waitRes = (pg, ms) => pg.waitForSelector('#rm-res:not([hidden]) .rm-body',
 
 // ---------- 0) tarayıcı modu (host yok) ----------
 let pg = await page(null, false); await pg.goto(URL + '#/ramanaliz'); await pg.waitForTimeout(300);
-ok((await pg.title()) === 'RAM Analizi · Kovan', 'başlık: RAM Analizi · Kovan');
+ok((await pg.title()) === 'Memory Analysis · Kovan', 'başlık: Memory Analysis · Kovan');
 ok(/masaüstü uygulaması gerektirir/.test(await pg.textContent('#app-ramanaliz')) && await pg.evaluate(() => !document.querySelector('#app-ramanaliz #rm-start')), 'tarayıcı modu: nazik uyarı, araç denetimleri yok');
 ok(pg.errs.length === 0, 'tarayıcı modunda konsol hatası yok ' + JSON.stringify(pg.errs)); await pg.context().close();
 
 // ---------- 1) kenar çubuğu / Home kaydı ----------
 pg = await page(); await pg.goto(URL); await pg.waitForTimeout(300);
-ok(await pg.evaluate(() => { const c = document.querySelector('#app-c-windows .toolcard[data-open="ramanaliz"]'); return !!c && c.querySelector('h3').textContent === 'RAM Analizi'; }), 'Windows kategori sayfasında “RAM Analizi” kartı');
+ok(await pg.evaluate(() => { const c = document.querySelector('#app-c-windows .toolcard[data-open="ramanaliz"]'); return !!c && c.querySelector('h3').textContent === 'Memory Analysis'; }), 'Windows kategori sayfasında “Memory Analysis” kartı');
 ok(await pg.evaluate(() => { const c = document.querySelector('#app-c-windows .toolcard[data-open="ramanaliz"]'); return !!c && /Beta · v0\.0\.1/.test(c.textContent); }), 'araç kartı: Beta · v0.0.1');
 ok(await pg.evaluate(() => { const s = document.querySelector('#app-ramanaliz .kv-back'); return !!s && s.getAttribute('href') === '#/c-windows'; }), 'kategori: Windows altında (geri bağlantısı #/c-windows)');
 ok(await pg.evaluate(() => document.querySelectorAll('#app-c-windows .toolcard.empty').length) === 0, 'Windows kategorisinde sahte araç yok'); await pg.context().close();
