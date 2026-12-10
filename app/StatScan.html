@@ -14287,10 +14287,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           float fill = smoothstep(-.57,.66,r.y) * smoothstep(-.66,.4,r.z);
           float edge = pow(1.0 - max(0.0, n.z), 2.0);
           float satin = smoothstep(-.9, .9, model.y - model.x*.7);
-          vec3 copper = mix(vec3(.19,.066,.028), vec3(.65,.35,.17), .16 + .34*fill + .36*satin + .13*edge);
-          vec3 gold = vec3(1.0,.70,.38);
-          vec3 color = copper + gold * (.36*key + .54*rim) + vec3(1.0,.93,.80)*(.23*key*key);
-          color += metalTone * vec3(.16,.125,.088);
+          vec3 copper = mix(vec3(.02,.085,.09), vec3(.09,.47,.45), .16 + .34*fill + .36*satin + .13*edge);
+          vec3 gold = vec3(.42,1.0,.92);
+          vec3 color = copper + gold * (.36*key + .54*rim) + vec3(.82,1.0,.97)*(.23*key*key);
+          color += metalTone * vec3(.07,.15,.14);
           gl_FragColor = vec4(color, 1.0);
         }`;
       const program = gl.createProgram();
