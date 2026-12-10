@@ -1,19 +1,19 @@
 /* Kovan · sıcak yüzeyler, mürekkep, metal ve risk dereceleri */
 :root {
   color-scheme: dark;
-  --bg: #170f0c;
-  --surface: #201713;
-  --surface2: #2b201b;
-  --modal: #332720;
-  --line: #554035;
-  --ink: #f8eddf;
-  --muted: #c8b4a3;
-  --quiet: #ae9887;
-  --accent: #f6c38a;
-  --accent-hover: #ffd8a9;
-  --accent-active: #e2a667;
-  --accent-ink: #29190e;
-  --accent-soft: #38271c;
+  --bg: #0d0e11;
+  --surface: #15171b;
+  --surface2: #1d2025;
+  --modal: #23262c;
+  --line: #2b2f36;
+  --ink: #eeebe5;
+  --muted: #a9a7a1;
+  --quiet: #878680;
+  --accent: #f0b574;
+  --accent-hover: #ffcf98;
+  --accent-active: #d99d5c;
+  --accent-ink: #1f1409;
+  --accent-soft: #2a2319;
   --s0: #b8cd87;
   --s1: #e6d67b;
   --s2: #f3a66d;
@@ -28,7 +28,7 @@
   --bronze: #815032;
   --honey: #f9cf92;
   --umber: #402114;
-  --shadow: #100a07;
+  --shadow: #07080a;
   --paper: #fff3e4;
   --glow: color-mix(in srgb, var(--accent) 14%, transparent);
   --focus: var(--accent);
