@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- 2026-12-11 — Codex: StatScan tarama sonuçlarından ZIP, JAR ve SFX alt dosyaları tek tek kaydedilebilir. Arşiv girdisinin boyutu ve CRC değeri indirme öncesi denetlenir. Dal: codex/statscan-archive-download.
 - 2026-12-11 — Codex: Kullanıcı isteğiyle Satranç Analizi konum paneli geri alındı. Önceki uygulama davranışı Kovan 1.0.9 olarak yayınlandı.
 - 2026-12-11 — Codex: Araç adları İngilizceye çevrildi. Minecraft Mod & Plugin Creator yerel özellik şablonlarına geçti. Karşılama mesajı, ev komutları ve yönetici iyileştirmesi proje ayarlarından düzenlenip yeniden derlenebiliyor (Kovan 1.0.7).
 - 2026-12-11 — Codex: Minecraft kategorisine bulut destekli Mod ve Plugin Üreticisi eklendi (Kovan 1.0.6). Paper, Purpur, Fabric ve Forge için Minecraft 1.20.1/1.21.1 proje üretimi, sohbetle revizyon, yerel kayıt, ZIP ve JAR çıktısı. Dal: codex/kovan-minecraft-ureticisi.

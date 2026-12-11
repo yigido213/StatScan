@@ -174,7 +174,12 @@ async function peExtra(u8, p, info, F, children, st, depth, name, apis, text) {
       info.overlayKind = ok.label; info.overlayStart = start; info.overlayLen = ok.len;
       if (ok.kind === 'zip' || ok.kind === '7z' || ok.kind === 'rar' || ok.kind === 'cab') {
         F.push(mk('pe_sfx', 'low', 4, 'Kendi kendini açan arşiv (' + ok.label + ')', 'Çalıştırılabilir dosyanın sonunda ' + ok.label + ' var; açıldığında içindekileri çalıştırabilir. Kurulum paketleri meşru kullanır; zararlılar da yükünü bu yolla paketler.', 'Arşiv içeriği taranıyor (desteklenen biçimlerde); açıp elle de incele.', ['ofset 0x' + start.toString(16) + ', ' + ok.len + ' bayt'], 'arch', { basis: 'fact', loc: [loc(start, Math.min(ok.len, 256), ok.label)] }));
-        if (ok.kind === 'zip' && cfg.parse && depth < cfg.depth && ok.len < 400e6) children.push(await scanBuffer(u8.slice(start, start + ok.len), name + ' › SFX arşivi', st, depth + 1));
+        if (ok.kind === 'zip' && cfg.parse && depth < cfg.depth && ok.len < 400e6) {
+          const bytes = u8.subarray(start, start + ok.len);
+          const child = await scanBuffer(bytes, name + ' › SFX arşivi', st, depth + 1);
+          if (st.keepArchiveDownloads) rememberArchiveDownload(child, baseName(name) + '.zip', () => bytes);
+          children.push(child);
+        }
       } else if (ok.kind === 'nsis' || ok.kind === 'inno') F.push(mk('pe_installer', 'info', 0, ok.label, 'Dosya bir kurulum paketi (' + ok.kind.toUpperCase() + '). Paketin içi bu araçla açılmaz; yalnızca dış kabuk incelenir.', 'Gerekirse 7-Zip ile aç ve içindekileri ayrıca tara.', ['ofset 0x' + start.toString(16)], 'arch', { basis: 'fact' }));
     }
   }

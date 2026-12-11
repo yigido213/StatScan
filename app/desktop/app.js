@@ -180,6 +180,14 @@ function start(ctx) {
     win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
     win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) e.preventDefault(); });
     win.webContents.once('did-finish-load', () => { tmark('sayfa yuklendi'); }); win.webContents.once('did-finish-load', () => setTimeout(() => { try { if (ctx.repo) repoModule.markGood(app.getPath('userData'), ctx.repo.tree); U.markGood(app.getPath('userData')); U.cleanOld(app.getPath('userData'), ctx.source === 'update' ? ctx.version : ''); } catch (e) { /* yoksay */ } }, 4000));
+    const contents = win.webContents;
+    const downloadSession = contents.session;
+    const archiveSaveDialog = (_event, item, sender) => {
+      if (sender !== contents || !item.getURL().startsWith('blob:') || item.getMimeType() !== 'application/x-statscan-archive-download') return;
+      item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), path.basename(item.getFilename())) });
+    };
+    downloadSession.on('will-download', archiveSaveDialog);
+    contents.once('destroyed', () => downloadSession.removeListener('will-download', archiveSaveDialog));
     win.loadFile(HTML);
     win.on('closed', () => { chess?.stop(); clearMessages(); win = null; if (selectWindow && !selectWindow.isDestroyed()) selectWindow.close(); });
   }

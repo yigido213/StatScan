@@ -1794,6 +1794,26 @@ async function readEntry(u8, e, cap) {
   throw new Error('desteklenmeyen sikistirma ' + e.method);
 }
 
+const archiveDownloads = new WeakMap();
+
+function rememberArchiveDownload(result, filename, read) {
+  let name = baseName(filename).replace(/[<>:"|?*\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '_').trim().replace(/[. ]+$/, '');
+  if (!name || /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(name)) name = 'arsiv-' + name;
+  archiveDownloads.set(result, { name, read });
+}
+
+async function scanArchiveEntry(u8, entry, bytes, name, st, depth) {
+  const result = await scanBuffer(bytes, name, st, depth);
+  if (st.keepArchiveDownloads) {
+    rememberArchiveDownload(result, entry.name, async () => {
+      const data = await readEntry(u8, entry, entry.size);
+      if (data.length !== entry.size || mzCrc(data) !== entry.crc) throw new Error('Arşiv girdisinin bütünlüğü doğrulanamadı.');
+      return data;
+    });
+  }
+  return result;
+}
+
 /* ---------- Kural tablosu (metin/string) ---------- */
 const R = (id, re, w, sev, t, why, act, o) => Object.assign({ id, re, w, sev, t, why, act }, o || {});
 const STR_RULES = [
@@ -2734,19 +2754,19 @@ async function analyzeJar(u8, entries, st, depth, name) {
       if (!(e.size >= 4 && MEDIA_PROBE.has(ext))) skip(st, 'media');
       if (e.size >= 4 && MEDIA_PROBE.has(ext)) {
         const d = await rd(e);
-        if (d && d[0] === 0x4d && d[1] === 0x5a) { F.push(mk('pk_hidden_pe', 'crit', 35, 'Resim/ses uzantılı gizli çalıştırılabilir', 'Uzantısı ' + ext + ' olan dosyanın içeriği aslında bir Windows çalıştırılabilir dosyası (MZ).', 'Dosyayı çıkarıp ayrıca tara; kaynağı güvenilmiyorsa sil.', [e.name], 'arch')); if (depth < cfg.depth) children.push(await scanBuffer(d, e.name, st, depth + 1)); else limitHit(st, 'depth', 'İç içe tarama derinliği sınırı nedeniyle gizli PE taranmadı.'); }
+        if (d && d[0] === 0x4d && d[1] === 0x5a) { F.push(mk('pk_hidden_pe', 'crit', 35, 'Resim/ses uzantılı gizli çalıştırılabilir', 'Uzantısı ' + ext + ' olan dosyanın içeriği aslında bir Windows çalıştırılabilir dosyası (MZ).', 'Dosyayı çıkarıp ayrıca tara; kaynağı güvenilmiyorsa sil.', [e.name], 'arch')); if (depth < cfg.depth) children.push(await scanArchiveEntry(u8, e, d, e.name, st, depth + 1)); else limitHit(st, 'depth', 'İç içe tarama derinliği sınırı nedeniyle gizli PE taranmadı.'); }
         else if (d && cfg.xor && /^(dat|bin|nbt)$/.test(ext) && d.length > 8192) { const x = xorFindPE(d, 4e6); if (x) { F.push(mk('xor_pe', 'crit', 35, 'XOR ile gizlenmiş çalıştırılabilir', 'Girdinin içinde tek baytlık XOR anahtarıyla (0x' + x.key.toString(16) + ') gizlenmiş bir PE bulundu.', 'Çözülmüş içerik ayrıca taranır; kaynağı güvenilmiyorsa kullanma.', [e.name + ' @ ' + x.start], 'arch')); if (depth < cfg.depth) children.push(await scanBuffer(xorDecode(d, x.start, x.key), e.name + ' (XOR çözülmüş)', st, depth + 1)); } }
       }
     } else if (['jar', 'zip', 'dll', 'exe', 'so', 'dylib', 'xz', 'gz', 'sys'].includes(ext)) {
-      if (depth < cfg.depth) { const d = await rd(e); if (d) children.push(await scanBuffer(d, e.name, st, depth + 1)); } else limitHit(st, 'depth', 'İç içe arşiv derinliği sınırına ulaşıldı; daha derindeki dosyalar taranmadı (' + baseName(e.name) + ').');
+      if (depth < cfg.depth) { const d = await rd(e); if (d) children.push(await scanArchiveEntry(u8, e, d, e.name, st, depth + 1)); } else limitHit(st, 'depth', 'İç içe arşiv derinliği sınırına ulaşıldı; daha derindeki dosyalar taranmadı (' + baseName(e.name) + ').');
     } else if (EXE_EXT.has(ext)) {
       F.push(mk('pk_exe_inside', 'low', 4, 'Arşiv içinde çalıştırılabilir dosya', e.name + ' bir çalıştırılabilir/betik türünde.', 'Gerçekten gerekli mi kontrol et.', [e.name], 'arch'));
-      if (depth < cfg.depth) { const d = await rd(e); if (d) children.push(await scanBuffer(d, e.name, st, depth + 1)); }
+      if (depth < cfg.depth) { const d = await rd(e); if (d) children.push(await scanArchiveEntry(u8, e, d, e.name, st, depth + 1)); }
     } else if (!cfg.deepJar || e.size <= 8 || e.size >= cfg.entryCap) { skip(st, TEXT_EXT.has(ext) ? 'bigtext' : 'ext');
     } else if (cfg.deepJar && e.size > 8 && e.size < cfg.entryCap) {
       const d = await rd(e); if (!d) continue;
       if (d[0] === 0xca && d[1] === 0xfe && d[2] === 0xba && d[3] === 0xbe) F.push(mk('j_hidden_class', 'high', 14, '.class uzantısı olmayan Java class', 'Girdi bir Java class imzası taşıyor ama uzantısı farklı. Gizli yüklenen kod olabilir.', 'Girdiyi çıkarıp bir decompiler ile aç.', [e.name], 'dyn'));
-      else if (d[0] === 0x4d && d[1] === 0x5a) { F.push(mk('pk_hidden_pe', 'crit', 35, 'Zararsız uzantılı gizli çalıştırılabilir', e.name + ' uzantısı farklı ama içeriği PE.', 'Çıkarıp ayrıca tara.', [e.name], 'arch')); if (depth < cfg.depth) children.push(await scanBuffer(d, e.name, st, depth + 1)); }
+      else if (d[0] === 0x4d && d[1] === 0x5a) { F.push(mk('pk_hidden_pe', 'crit', 35, 'Zararsız uzantılı gizli çalıştırılabilir', e.name + ' uzantısı farklı ama içeriği PE.', 'Çıkarıp ayrıca tara.', [e.name], 'arch')); if (depth < cfg.depth) children.push(await scanArchiveEntry(u8, e, d, e.name, st, depth + 1)); }
       else if (d.length > 8192 && blobs < 30) { const en = entropy(d); if (en > 7.5) { blobs++; F.push(mk('j_blob', 'med', 8, 'Yüksek entropili bilinmeyen girdi', 'Tanınmayan uzantılı girdi şifreli/sıkıştırılmış veri gibi görünüyor (entropi ' + en.toFixed(2) + ').', 'Girdinin kod tarafından nasıl yüklendiğine bak.', [e.name], 'obf')); const x = xorFindPE(d, 4e6); if (x) { F.push(mk('xor_pe', 'crit', 35, 'XOR ile gizlenmiş çalıştırılabilir', 'Girdinin içinde tek baytlık XOR anahtarıyla (0x' + x.key.toString(16) + ') gizlenmiş bir PE bulundu.', 'Çözülmüş içerik ayrıca taranır.', [e.name + ' @ ' + x.start], 'arch')); if (depth < cfg.depth) children.push(await scanBuffer(xorDecode(d, x.start, x.key), e.name + ' (XOR çözülmüş)', st, depth + 1)); } } }
     }
   }
@@ -2922,19 +2942,19 @@ async function scanBuffer(u8, name, st, depth) {
         let idx = 0;
         for (const e of entries) {
           idx++; if (e.dir) continue; await pace(st, 'Arşiv girdileri', idx / entries.length); if (st.stop) { st.partial = true; break; }
-          if (/(^|\/)\.\.(\/|$)|^[\\/]/.test(e.name)) F.push(mk('zip_slip', 'high', 25, 'Yol atlama (zip‑slip) girdisi', 'Arşivde “../” veya mutlak yol içeren girdi var. Bu araç dosyaları diske açmaz.', 'Bu arşivi bir arşiv yöneticisiyle açma.', [e.name], 'arch'));
+          if (/(^|\/)\.\.(\/|$)|^[\\/]/.test(e.name)) F.push(mk('zip_slip', 'high', 25, 'Yol atlama (zip‑slip) girdisi', 'Arşivde “../” veya mutlak yol içeren girdi var. Tekli indirme, arşivdeki klasör yolunu kullanmaz.', 'Bu arşivi bir arşiv yöneticisiyle açma.', [e.name], 'arch'));
           if (e.enc) { skip(st, 'enc'); st.notes.add('Şifreli arşiv girdileri taranamadı.'); F.push(mk('zip_enc', 'info', 6, 'Parola korumalı girdiler', 'İçerik şifreli olduğu için taranamadı. Zararlılar tarama atlatmak için bunu sık kullanır.', 'Parolayı biliyorsan açıp içeriği ayrıca tara.', [e.name], 'arch')); continue; }
           const x = extOf(e.name);
           const officeObj = OFFICE_RE.test(ext) && /(^|\/)(?:vbaProject\.bin|embeddings\/[^/]+|activeX\/[^/]+\.bin|oleObject\d*\.bin)$/i.test(e.name);
           if (EXE_EXT.has(x) || x === 'zip' || x === 'jar' || x === 'rar' || x === 'exe' || TEXT_EXT.has(x) || officeObj) {
             if (depth >= cfg.depth) { if (EXE_EXT.has(x) || x === 'zip' || x === 'jar') limitHit(st, 'depth', 'İç içe arşiv derinliği sınırına ulaşıldı; daha derindeki dosyalar taranmadı (' + baseName(e.name) + ').'); continue; }
             let d = null; try { d = await readBudget(u8, e, st); } catch (er) {} if (!d) continue;
-            const kr = await scanBuffer(d, name + ' › ' + e.name, st, depth + 1); if (kr.score > 0 || EXE_EXT.has(x) || officeObj) kids.push(kr);
+            const kr = await scanArchiveEntry(u8, e, d, name + ' › ' + e.name, st, depth + 1); if (kr.score > 0 || EXE_EXT.has(x) || officeObj) kids.push(kr);
           } else if (!cfg.parse) { skip(st, 'ext');
           } else if (cfg.parse) {
             if (!(e.size >= 2 && e.size < 8e6)) skip(st, 'ext');
             let d0 = null; if (e.size >= 2 && e.size < 8e6) { try { d0 = await readBudget(u8, e, st); } catch (er) {} }
-            if (d0 && d0[0] === 0x4d && d0[1] === 0x5a) { F.push(mk('pk_hidden_pe', 'crit', 35, 'Zararsız uzantılı gizli çalıştırılabilir', e.name + ' uzantısı farklı ama içeriği PE.', 'Çıkarıp ayrıca tara.', [e.name], 'arch')); if (depth < cfg.depth) kids.push(await scanBuffer(d0, name + ' › ' + e.name, st, depth + 1)); }
+            if (d0 && d0[0] === 0x4d && d0[1] === 0x5a) { F.push(mk('pk_hidden_pe', 'crit', 35, 'Zararsız uzantılı gizli çalıştırılabilir', e.name + ' uzantısı farklı ama içeriği PE.', 'Çıkarıp ayrıca tara.', [e.name], 'arch')); if (depth < cfg.depth) kids.push(await scanArchiveEntry(u8, e, d0, name + ' › ' + e.name, st, depth + 1)); }
             else if (d0 && cfg.xor && d0.length > 8192 && /^(dat|bin|tmp|res|cfg|db|)$/.test(x)) { const xr = xorFindPE(d0, 4e6); if (xr) { F.push(mk('xor_pe', 'crit', 35, 'XOR ile gizlenmiş çalıştırılabilir', e.name + ' içinde tek baytlık XOR anahtarıyla (0x' + xr.key.toString(16) + ') gizlenmiş bir PE bulundu.', 'Çözülmüş içerik ayrıca taranır.', [e.name + ' @ ' + xr.start], 'arch')); if (depth < cfg.depth) kids.push(await scanBuffer(xorDecode(d0, xr.start, xr.key), name + ' › ' + e.name + ' (XOR çözülmüş)', st, depth + 1)); } }
           }
         }
@@ -2985,7 +3005,7 @@ async function scanBuffer(u8, name, st, depth) {
 async function scanFile(file, opts) {
   opts = opts || {}; const t0 = Date.now(); const mode = MODES[opts.mode] || MODES.normal; const limit = opts.timeLimitMs || mode.limitMs;
   const fname = file.name || 'dosya'; const size = file.size != null ? file.size : (file.data ? file.data.length : 0);
-  const st = { policy: opts.policy || null, cfg: mode, notes: new Set(), limits: [], partial: false, stop: false, classCount: 0, cache: new Map(), stats: { files: 0, classes: 0 }, bytes: 0, unreadable: 0, skips: new Map(), onProgress: opts.onProgress, cancelled: false, cur: fname, t0, lastP: 0, lastY: 0, entryCap: mode.entryCap,
+  const st = { policy: opts.policy || null, keepArchiveDownloads: opts.keepArchiveDownloads, cfg: mode, notes: new Set(), limits: [], partial: false, stop: false, classCount: 0, cache: new Map(), stats: { files: 0, classes: 0 }, bytes: 0, unreadable: 0, skips: new Map(), onProgress: opts.onProgress, cancelled: false, cur: fname, t0, lastP: 0, lastY: 0, entryCap: mode.entryCap,
     rules: opts.rulePack && opts.rulePack.rules && opts.rulePack.rules.length ? STR_RULES.concat(opts.rulePack.rules) : STR_RULES,
     tick() { if (Date.now() - t0 > limit) { if (!st.stop) limitHit(st, 'time', 'Süre sınırına ulaşıldı (' + Math.round(limit / 1000) + ' sn); tarama kısmi kaldı.'); st.stop = true; } if (opts.cancel && opts.cancel()) { if (!st.cancelled) { st.cancelled = true; limitHit(st, 'cancel', 'Tarama kullanıcı tarafından iptal edildi; sonuçlar kısmi.'); } st.stop = true; } } };
   let res;
@@ -3278,7 +3298,12 @@ async function peExtra(u8, p, info, F, children, st, depth, name, apis, text) {
       info.overlayKind = ok.label; info.overlayStart = start; info.overlayLen = ok.len;
       if (ok.kind === 'zip' || ok.kind === '7z' || ok.kind === 'rar' || ok.kind === 'cab') {
         F.push(mk('pe_sfx', 'low', 4, 'Kendi kendini açan arşiv (' + ok.label + ')', 'Çalıştırılabilir dosyanın sonunda ' + ok.label + ' var; açıldığında içindekileri çalıştırabilir. Kurulum paketleri meşru kullanır; zararlılar da yükünü bu yolla paketler.', 'Arşiv içeriği taranıyor (desteklenen biçimlerde); açıp elle de incele.', ['ofset 0x' + start.toString(16) + ', ' + ok.len + ' bayt'], 'arch', { basis: 'fact', loc: [loc(start, Math.min(ok.len, 256), ok.label)] }));
-        if (ok.kind === 'zip' && cfg.parse && depth < cfg.depth && ok.len < 400e6) children.push(await scanBuffer(u8.slice(start, start + ok.len), name + ' › SFX arşivi', st, depth + 1));
+        if (ok.kind === 'zip' && cfg.parse && depth < cfg.depth && ok.len < 400e6) {
+          const bytes = u8.subarray(start, start + ok.len);
+          const child = await scanBuffer(bytes, name + ' › SFX arşivi', st, depth + 1);
+          if (st.keepArchiveDownloads) rememberArchiveDownload(child, baseName(name) + '.zip', () => bytes);
+          children.push(child);
+        }
       } else if (ok.kind === 'nsis' || ok.kind === 'inno') F.push(mk('pe_installer', 'info', 0, ok.label, 'Dosya bir kurulum paketi (' + ok.kind.toUpperCase() + '). Paketin içi bu araçla açılmaz; yalnızca dış kabuk incelenir.', 'Gerekirse 7-Zip ile aç ve içindekileri ayrıca tara.', ['ofset 0x' + start.toString(16)], 'arch', { basis: 'fact' }));
     }
   }
@@ -7289,7 +7314,7 @@ function mmReportText(r, srcName) {
   return L.join('\n');
 }
 /*#endregion modconv*/
-const api = { qrRead, qrMake, qrPayload, mcReadCrashReport, mcCheckCompatibility, xorRecover, x86Decode, nativeAnalyze: natAnalyze, mzRead, mzWrite, mzData, mzCrc, MzError, javaScan, javaPlan, srcScan, srcPlan, srcLangOf, srcLangName, SRC_LANGS, srcObf, srcObfSupport, sigAudit, packAudit, sigBrandMatch, ramScan, ramReportText, mcConvertPack, mcDetectPack, mcReportText, MC_VERS, MC_TEX_PREFIX, mcVer, mmAnalyze, mmConvert, mmReportText, methodMatrix, familyGroups, fuzzyCompare, ctph, confusableName, pdbPaths, trustSnapshot, trustNameKey, iocTree: collectIocTree, iocExport, SRC, REFS, DETECT, SKIP_LABELS, loadRulePack, scanFile, scanBuffer, diffResults, compareModes, flatTree, verdict, parsePE, parseClass, readZip, STR_RULES, MODES, AXES, version: '5.0.0', md5, EXT, obf: (u8, name, o) => obfRun(u8, name, o), obfKind, OBF_TOOLS };
+const api = { qrRead, qrMake, qrPayload, mcReadCrashReport, mcCheckCompatibility, xorRecover, x86Decode, nativeAnalyze: natAnalyze, mzRead, mzWrite, mzData, mzCrc, MzError, javaScan, javaPlan, srcScan, srcPlan, srcLangOf, srcLangName, SRC_LANGS, srcObf, srcObfSupport, sigAudit, packAudit, sigBrandMatch, ramScan, ramReportText, mcConvertPack, mcDetectPack, mcReportText, MC_VERS, MC_TEX_PREFIX, mcVer, mmAnalyze, mmConvert, mmReportText, methodMatrix, familyGroups, fuzzyCompare, ctph, confusableName, pdbPaths, trustSnapshot, trustNameKey, iocTree: collectIocTree, iocExport, SRC, REFS, DETECT, SKIP_LABELS, loadRulePack, scanFile, scanBuffer, archiveDownload: (result) => archiveDownloads.get(result), diffResults, compareModes, flatTree, verdict, parsePE, parseClass, readZip, STR_RULES, MODES, AXES, version: '5.0.0', md5, EXT, obf: (u8, name, o) => obfRun(u8, name, o), obfKind, OBF_TOOLS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StatScan = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -7371,10 +7396,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     try { await navigator.clipboard.writeText(text); toast((label || 'Metin') + ' panoya kopyalandı'); }
     catch (e) { const ta = h('textarea', { class: 'out', readonly: '', 'aria-label': 'Kopyalanacak metin' }); ta.value = text; $('#exports').hidden = false; $('#exports').append(ta); ta.select(); toast('Pano erişimi engellendi; metni kutudan elle kopyala'); }
   }
-  function save(name, text, mime) {
+  const ARCHIVE_DOWNLOAD_MIME = 'application/x-statscan-archive-download';
+  function save(name, data, mime) {
     let url = null;
-    try { url = URL.createObjectURL(new Blob([text], { type: mime })); const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); toast('İndirme başlatıldı: ' + name); }
-    catch (e) { toast('Bu görünümde indirme kapalı; “kopyala” düğmesini kullan'); }
+    try { url = URL.createObjectURL(new Blob([data], { type: mime })); const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); toast('İndirme başlatıldı: ' + name); }
+    catch (e) { toast(mime === ARCHIVE_DOWNLOAD_MIME ? 'Dosya indirilemedi.' : 'Bu görünümde indirme kapalı; “kopyala” düğmesini kullan'); }
     finally { if (url) setTimeout(() => URL.revokeObjectURL(url), 4000); }
   }
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -14768,14 +14794,43 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     catch (e) { toast('Karşılaştırma yapılamadı: ' + (e && e.message || e)); }
     finally { $('#prog').hidden = true; busy = false; btn.disabled = false; }
   }
+  function archiveDownloadButton(k) {
+    const entry = StatScan.archiveDownload(k);
+    if (!entry) return null;
+    const button = h('button', { type: 'button', onclick: async () => {
+      button.disabled = true;
+      try {
+        const bytes = await entry.read();
+        save(entry.name, bytes, ARCHIVE_DOWNLOAD_MIME);
+      } catch (error) {
+        toast('Dosya indirilemedi. ' + error.message);
+      } finally {
+        button.disabled = false;
+      }
+    } }, 'İndirilenler’e kaydet');
+    return button;
+  }
   function kidEl(k) {
     return h('details', { class: 'kid' },
       h('summary', { class: 'nochev' }, h('span', { class: 'pill b' + band(k.score) }, k.score), h('span', { class: 'kn' }, k.name), h('span', { class: 'fw' }, k.type + ' · ' + fmt(k.size) + (k.deduped ? ' · tekrar' : ''))),
-      h('div', { class: 'in' }, factsOf(k), (k.info && k.info.classView ? makeViewer(k).el : null), findingsBlock(k).nodes, iocBlock(k.info), k.children && k.children.length ? kidsBlock(k.children, true) : null));
+      h('div', { class: 'in' }, factsOf(k), archiveDownloadButton(k), (k.info && k.info.classView ? makeViewer(k).el : null), findingsBlock(k).nodes, iocBlock(k.info), k.children && k.children.length ? kidsBlock(k.children, true) : null));
   }
   function kidsBlock(list, inner) {
-    const sorted = list.slice().sort((a, b) => b.score - a.score); const shown = sorted.slice(0, 14);
-    const body = h('div', { class: 'kidlist', style: inner ? 'padding:8px 0 0' : '' }, shown.map(kidEl), sorted.length > shown.length ? h('p', { class: 'fine' }, '+ ' + (sorted.length - shown.length) + ' alt dosya daha (JSON raporunda hepsi var).') : null);
+    const sorted = list.slice().sort((a, b) => b.score - a.score);
+    const body = h('div', { class: 'kidlist', style: inner ? 'padding:8px 0 0' : '' });
+    let shown = 0;
+    const more = h('button', { type: 'button', onclick: showMore });
+    function showMore() {
+      const page = sorted.slice(shown, shown + 14);
+      more.remove();
+      body.append(...page.map(kidEl));
+      shown += page.length;
+      if (shown < sorted.length) {
+        more.textContent = 'Daha fazla alt dosya göster (' + (sorted.length - shown) + ')';
+        body.append(more);
+      }
+    }
+    showMore();
     return inner ? body : h('details', { class: 'kids', open: sorted[0] && sorted[0].score >= 10 ? '' : null }, h('summary', null, 'İçerik · ' + list.length + ' alt dosya', h('span', { class: 'fw' }, 'en yüksek ' + sorted[0].score)), body);
   }
   function statusNotes(r) {
@@ -14927,7 +14982,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     for (let i = 0; i < files.length; i++) {
       const f = files[i]; $('#progext').textContent = (f.name.match(/\.([a-z0-9]{1,6})$/i) || ['', '·'])[1].toUpperCase(); $('#progfile').textContent = (files.length > 1 ? '(' + (i + 1) + '/' + files.length + ') ' : '') + f.name; $('#proglabel').textContent = 'Okunuyor · ' + fmt(f.size); $('#live').textContent = 'Taranıyor: ' + f.name; paintProgress(null, 0, 1);
       await new Promise((r) => setTimeout(r, batch ? 0 : 30));
-      let r; try { await policyReady; r = await StatScan.scanFile(f, { mode: m, timeLimitMs: lim || undefined, rulePack, policy: curPolicy(), cancel: () => cancelled, onProgress: (p) => onProgress(p, i, files.length) }); }
+      let r; try { await policyReady; r = await StatScan.scanFile(f, { mode: m, timeLimitMs: lim || undefined, rulePack, policy: curPolicy(), keepArchiveDownloads: true, cancel: () => cancelled, onProgress: (p) => onProgress(p, i, files.length) }); }
       catch (e) { const M = StatScan.MODES[m]; r = { name: f.name, type: 'Hata', size: f.size, entropy: 0, score: 0, ownScore: 0, verdict: 'Taranamadı', mode: m, modeLabel: M.label, partial: true, limits: [{ kind: 'error', msg: 'Dosya okunamadı veya taranamadı.' }], findings: [{ id: 'err', sev: 'info', w: 0, title: 'Dosya taranamadı', why: String(e && e.message || e), act: 'Dosyayı yeniden seç veya daha küçük parçalarla dene.', ev: [] }], info: {}, children: [], profile: [] }; }
       if (batch && files.length > 100 && r.info && r.info.classView) { delete r.info.classView; delete r.info.classViewCapped; batchNote.noViewer = true; }
       if (r && r.name) fileOf.set(r, f);
