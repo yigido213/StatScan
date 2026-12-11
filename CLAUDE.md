@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- 2026-12-11 — Codex: StatScan 5.0 için Arşiv Ağacı sekmesi eklendi. ZIP/JAR ve ZIP/SFX içindeki klasörler gezilebilir, girdiler aranabilir ve tek başına taranıp kaydedilebilir. Dal: codex/statscan-archive-tree.
 - 2026-12-11 — Codex: StatScan tarama sonuçlarından ZIP, JAR ve SFX alt dosyaları tek tek kaydedilebilir. Arşiv girdisinin boyutu ve CRC değeri indirme öncesi denetlenir. Dal: codex/statscan-archive-download.
 - 2026-12-11 — Codex: Kullanıcı isteğiyle Satranç Analizi konum paneli geri alındı. Önceki uygulama davranışı Kovan 1.0.9 olarak yayınlandı.
 - 2026-12-11 — Codex: Araç adları İngilizceye çevrildi. Minecraft Mod & Plugin Creator yerel özellik şablonlarına geçti. Karşılama mesajı, ev komutları ve yönetici iyileştirmesi proje ayarlarından düzenlenip yeniden derlenebiliyor (Kovan 1.0.7).
