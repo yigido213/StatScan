@@ -13,7 +13,10 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(new URL('../../app/StatScan.html#/statscan', import.meta.url).href);
 
-  const inner = zipStore([['docs/readme.txt', 'nested content']]);
+  const inner = zipStore([
+    ['docs/readme.txt', 'nested content'],
+    ['docs/a/b/c/d/e/f/tall.txt', 'deep branch']
+  ]);
   const fixture = zipStore([
     ['portable.txt', 'portable content'],
     ['launcher.jar', inner],
@@ -95,9 +98,46 @@ try {
   await page.setViewportSize({ width: 530, height: 760 });
   await root.click();
   await left.waitFor();
-  const overflow = await view.locator('.archive-map').evaluate(el =>
+  const canvas = view.locator('.archive-map');
+  const overflow = await canvas.evaluate(el =>
     el.scrollWidth > el.clientWidth && el.getBoundingClientRect().right <= innerWidth);
   assert.equal(overflow, true);
+  for (const folder of ['a', 'b', 'c', 'd', 'e', 'f']) await node(folder).click();
+  await node('tall.txt').waitFor();
+  await canvas.evaluate(el => el.scrollTo(0, 0));
+  const box = await canvas.boundingBox();
+  const x = box.x + box.width - 30;
+  const y = box.y + 160;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 130, y - 100, { steps: 4 });
+  assert.equal(await canvas.getAttribute('data-panning'), '');
+  const scroll = await canvas.evaluate(el => [el.scrollLeft, el.scrollTop]);
+  assert.ok(scroll[0] >= 120 && scroll[1] >= 90);
+  await page.mouse.up();
+  assert.equal(await canvas.getAttribute('data-panning'), null);
+
+  await canvas.evaluate(el => {
+    el.scrollIntoView({ block: 'center' });
+    el.scrollTop = 0;
+    const card = el.querySelector('.archive-roots .archive-name').getBoundingClientRect();
+    el.scrollLeft += card.left + card.width / 2 - el.getBoundingClientRect().left - el.clientWidth / 2;
+  });
+  const rootBox = await root.boundingBox();
+  assert.equal(await root.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  }), true);
+  await page.mouse.move(rootBox.x + rootBox.width / 2, rootBox.y + rootBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rootBox.x + rootBox.width / 2 - 26, rootBox.y + rootBox.height / 2, { steps: 4 });
+  await page.mouse.up();
+  assert.equal(await root.getAttribute('aria-expanded'), 'true');
+  await root.click();
+  await left.waitFor({ state: 'hidden' });
+  await root.click();
+  await left.waitFor();
+
   await listView.click();
   await page.reload();
   await scanFixture();
@@ -106,7 +146,7 @@ try {
   await node('Arşiv dalını aç outer.zip').click();
   await left.waitFor();
   assert.deepEqual(errors, []);
-  console.log('Archive views: graph geometry, list layout, state across views, persistence, search and download passed');
+  console.log('Archive views: graph geometry, list layout, state across views, persistence, two-axis drag, search and download passed');
 } finally {
   await browser.close();
 }

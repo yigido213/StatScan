@@ -206,6 +206,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   border: 1px solid var(--line); border-radius: 12px;
   background: radial-gradient(circle, color-mix(in srgb, var(--line) 50%, transparent) 1px, transparent 1px) 0 0 / 22px 22px var(--bg);
 }
+.archive-layout[data-view="graph"] .archive-map { cursor: grab; user-select: none; }
+.archive-layout[data-view="graph"] .archive-map[data-panning],
+.archive-layout[data-view="graph"] .archive-map[data-panning] button { cursor: grabbing; }
 .archive-graph { display: grid; justify-items: center; width: max-content; min-width: 100%; padding: 26px 14px; }
 .archive-graph ul { display: flex; align-items: flex-start; justify-content: center; list-style: none; margin: 0; padding: 0; }
 .archive-graph li.archive-node { position: relative; display: grid; justify-items: center; flex: 0 0 auto; padding-inline: 8px; }
@@ -15137,6 +15140,53 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     let selected = null;
     let activeButton = null;
     let searching = 0;
+    let pan = null;
+    let suppressPanClick = false;
+
+    function endPan(event) {
+      if (!pan || (event && event.pointerId !== pan.id)) return;
+      const { id, dragging } = pan;
+      pan = null;
+      suppressPanClick = dragging;
+      map.removeAttribute('data-panning');
+      if (map.hasPointerCapture(id)) map.releasePointerCapture(id);
+    }
+
+    map.addEventListener('pointerdown', event => {
+      if (presentation !== 'graph' || event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
+      suppressPanClick = false;
+      const rect = map.getBoundingClientRect();
+      const x = event.clientX - rect.left - map.clientLeft;
+      const y = event.clientY - rect.top - map.clientTop;
+      // Leave the native scrollbars and the border outside the drag area.
+      if (x < 0 || y < 0 || x >= map.clientWidth || y >= map.clientHeight) return;
+      pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: map.scrollLeft, top: map.scrollTop, dragging: false };
+    });
+    window.addEventListener('pointermove', event => {
+      if (!pan || event.pointerId !== pan.id) return;
+      if (!(event.buttons & 1)) { endPan(event); return; }
+      const dx = event.clientX - pan.x;
+      const dy = event.clientY - pan.y;
+      if (!pan.dragging) {
+        if (dx * dx + dy * dy < 25) return;
+        pan.dragging = true;
+        map.setPointerCapture(pan.id);
+        map.setAttribute('data-panning', '');
+      }
+      event.preventDefault();
+      map.scrollLeft = pan.left - dx;
+      map.scrollTop = pan.top - dy;
+    });
+    window.addEventListener('pointerup', endPan);
+    window.addEventListener('pointercancel', endPan);
+    window.addEventListener('blur', () => endPan());
+    map.addEventListener('lostpointercapture', endPan);
+    map.addEventListener('click', event => {
+      if (!suppressPanClick || presentation !== 'graph' || event.detail === 0) return;
+      suppressPanClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
 
     function node(name, path, result, entry, depth, parent = null) {
       return { name, path, result, entry, depth, parent, children: null, expanded: false };
@@ -15144,6 +15194,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
 
     function changeView(id) {
       if (id === presentation) return;
+      endPan();
       presentation = id;
       store.set(VIEW_KEY, id);
       content.className = 'archive-' + id;
@@ -15381,6 +15432,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
 
     function refresh() {
       if (view.hidden) {
+        endPan();
         if (roots.length && !results.includes(roots[0].original)) {
           roots = [];
           selected = activeButton = null;
