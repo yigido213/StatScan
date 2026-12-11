@@ -192,21 +192,62 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .infowrap h2 { margin: 0; font: 600 26px var(--f-body); }
 .infowrap h3 { margin: 0 0 8px; font: 600 17px var(--f-body); }
 .infowrap p, .infowrap li { max-width: 78ch; }
-.archive-browser { max-width: 1320px; margin-inline: auto; display: grid; gap: 12px; }
-.archive-browser input { width: min(100%, 440px); }
-.archive-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr); gap: 12px; align-items: start; }
-.archive-layout > .panel { padding: 14px; min-width: 0; }
-.archive-layout ul { list-style: none; margin: 0; padding: 0; }
-.archive-layout ul ul { margin-inline-start: 13px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
-.archive-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
-.archive-row .archive-toggle { flex: 0 0 26px; padding: 3px 0; }
-.archive-row .archive-name { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; padding: 5px 8px; }
-.archive-row .archive-name[aria-pressed="true"] { border-color: var(--accent); background: var(--surface2); }
-.archive-row > .pill { flex-shrink: 0; }
-.archive-file-details { overflow-wrap: anywhere; }
+#view-archive .archive-browser { max-width: 1320px; margin-inline: auto; display: grid; gap: 12px; }
+.archive-browser input { width: min(100%, 380px); min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.archive-layout { display: grid; gap: 12px; min-width: 0; }
+.archive-map {
+  --archive-edge: color-mix(in srgb, var(--accent) 74%, var(--line));
+  --archive-level-gap: 25px;
+  overflow: auto; max-height: min(66vh, 720px); min-height: 224px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--line) 50%, transparent) 1px, transparent 1px) 0 0 / 22px 22px var(--bg);
+}
+.archive-graph { display: grid; justify-items: center; width: max-content; min-width: 100%; padding: 26px 14px; }
+.archive-graph ul { display: flex; align-items: flex-start; justify-content: center; list-style: none; margin: 0; padding: 0; }
+.archive-graph li.archive-node { position: relative; display: grid; justify-items: center; flex: 0 0 auto; padding-inline: 8px; }
+.archive-card-slot { position: relative; padding-top: var(--archive-level-gap); }
+.archive-roots > .archive-node > .archive-card-slot { padding-top: 0; }
+.archive-subtree { position: relative; padding-top: var(--archive-level-gap); }
+.archive-subtree:has(.archive-node)::before,
+.archive-branches > .archive-node > .archive-card-slot::before {
+  content: ''; position: absolute; left: 50%; top: 0; height: var(--archive-level-gap);
+  border-inline-start: 2px dotted var(--archive-edge);
+}
+.archive-branches > .archive-node::before, .archive-branches > .archive-node::after {
+  content: ''; position: absolute; top: 0; width: 50%; border-top: 2px dotted var(--archive-edge);
+}
+.archive-branches > .archive-node::before { right: 50%; }
+.archive-branches > .archive-node::after { left: 50%; }
+.archive-branches > .archive-node:first-child::before, .archive-branches > .archive-node:last-child::after { display: none; }
+.archive-branches > .archive-node > .archive-card-slot::after {
+  content: ''; position: absolute; top: calc(var(--archive-level-gap) - 5px); left: calc(50% + 1px);
+  width: 0; height: 0; border-inline: 4px solid transparent; border-top: 6px solid var(--archive-edge);
+  transform: translateX(-50%); pointer-events: none;
+}
+.archive-graph .archive-name {
+  display: flex; align-items: center; justify-content: center; position: relative; gap: 7px;
+  width: 160px; min-height: 48px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 3px 12px #0002;
+  font: 600 13px/1.25 var(--f-body); text-align: center;
+}
+.archive-graph .archive-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.archive-graph .archive-name[aria-expanded] { background: var(--surface2); }
+.archive-roots > .archive-node > .archive-card-slot > .archive-name {
+  width: 234px; min-height: 63px; border-color: var(--archive-edge); font-size: 16px;
+}
+.archive-graph .archive-name:hover, .archive-graph .archive-name[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.archive-graph .archive-indicator { flex: 0 0 auto; color: var(--accent); font-size: 15px; line-height: 1; }
+.archive-graph .archive-name > .pill { flex: 0 0 auto; padding: 1px 4px; font-size: 10px; }
+.archive-pager { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font: 12px var(--f-mono); }
+.archive-pager button { min-width: 34px; padding: 3px 7px; }
+.archive-graph > .archive-pager { margin-top: 14px; }
+.archive-file-details { min-width: 0; padding: 14px; overflow-wrap: anywhere; }
 .archive-file-details h3 { margin: 0 0 6px; }
 .archive-file-details > p { margin: 6px 0 12px; }
-@media (max-width: 730px) { .archive-layout { grid-template-columns: 1fr; } }
+@media (max-width: 620px) {
+  .archive-graph .archive-name { width: 131px; }
+  .archive-roots > .archive-node > .archive-card-slot > .archive-name { width: 188px; }
+}
 .hbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .hlist { display: grid; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
 .hlist > p { margin: 0; }
@@ -7826,7 +7867,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   const KL = (function () {
     const EN = {
       'Arşiv Ağacı': 'Archive Tree', 'Arşivde dosya ara': 'Search archive files',
-      'Arşiv Yolunu Aç': 'Open archive branch', 'Arşiv Yolunu Kapat': 'Close archive branch',
+      'Önceki arşiv dalları': 'Previous archive branches', 'Sonraki arşiv dalları': 'Next archive branches',
       'Arşiv Ağacı için önce bir dosya tara.': 'Scan a file to view its archive tree.',
       'Yüklenmiş arşiv dallarında eşleşme yok.': 'No matches in the loaded archive branches.',
       'Listelenecek arşiv girdisi yok.': 'No archive entries to show.',
@@ -7834,7 +7875,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Şifreli girdi': 'Encrypted entry', 'Bu girdi açılamıyor.': 'This entry cannot be opened.',
       'Dosyayı tara': 'Scan file', 'İndirilenler’e kaydet': 'Save to Downloads',
       'Arşiv girdisi taranıyor…': 'Scanning archive entry…',
-      'Arşiv açılıyor…': 'Opening archive…', 'Daha fazla dosya göster': 'Show more files',
+      'Arşiv açılıyor…': 'Opening archive…',
       'Hazır özelliklerden Minecraft modu veya eklentisi oluştur ve JAR olarak derle.': 'Create a Minecraft mod or plugin from presets and build a JAR.',
       'Bu araç Kovan masaüstü uygulamasında çalışır.': 'This tool runs in the Kovan desktop app.',
       'Yeni proje': 'New project',
@@ -15055,21 +15096,24 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
   /* ---------- tarama akisi ---------- */
   let cancelled = false, busy = false, listing = false; const results = []; let batchNote = null, batchOn = false, rulePack = null;
   const archiveBrowser = (() => {
-    const PAGE_SIZE = 80;
+    const PAGE_SIZE = 6;
     const view = $('#view-archive');
     const search = h('input', { type: 'search', 'aria-label': 'Arşivde dosya ara', placeholder: 'Arşivde dosya ara' });
-    const list = h('ul', { 'aria-label': 'Arşiv Ağacı' });
+    const list = h('ul', { class: 'archive-roots', 'aria-label': 'Arşiv Ağacı' });
+    const pages = h('div', { class: 'archive-pager', hidden: true });
+    const map = h('div', { class: 'archive-map', tabindex: '0', 'aria-label': 'Arşiv Ağacı' }, h('div', { class: 'archive-graph' }, list, pages));
     const details = h('section', { class: 'panel archive-file-details', 'aria-live': 'polite' });
     const empty = h('p', { class: 'empty' }, 'Arşiv Ağacı için önce bir dosya tara.');
-    const layout = h('div', { class: 'archive-layout' }, h('div', { class: 'panel' }, list), details);
+    const layout = h('div', { class: 'archive-layout' }, map, details);
     view.append(h('div', { class: 'archive-browser' }, empty, search, layout));
+    const rootPage = { page: 0 };
     let roots = [];
     let selected = null;
     let activeButton = null;
     let searching = 0;
 
     function node(name, path, result, entry, depth) {
-      return { name, path, result, entry, depth, children: null, expanded: false };
+      return { name, path, result, entry, depth, children: null, expanded: false, page: 0 };
     }
 
     function folders(parent, entries) {
@@ -15152,100 +15196,119 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
       ].filter(Boolean));
     }
 
-    function nameButton(item, label) {
-      const button = h('button', { type: 'button', class: 'archive-name', title: item.path, 'aria-pressed': item === selected ? 'true' : 'false',
-        onclick: () => {
+    function renderNodes(target, pager, items, state, filter) {
+      const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+      state.page = Math.min(state.page, pageCount - 1);
+      const start = state.page * PAGE_SIZE;
+      target.replaceChildren(...items.slice(start, start + PAGE_SIZE).map(item => graphNode(item, filter)));
+      pager.hidden = pageCount === 1;
+      if (pager.hidden) { pager.replaceChildren(); return; }
+
+      const changePage = (step) => {
+        const next = state.page + step;
+        if (next < 0 || next >= pageCount) return;
+        state.page = next;
+        renderNodes(target, pager, items, state, filter);
+        const nextButton = pager.querySelector(step < 0 ? '.archive-prev:not(:disabled)' : '.archive-next:not(:disabled)');
+        (nextButton || pager.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
+      };
+      pager.replaceChildren(
+        h('button', { type: 'button', class: 'archive-prev', disabled: state.page === 0, 'aria-label': 'Önceki arşiv dalları', onclick: () => changePage(-1) }, '‹'),
+        h('span', { 'aria-live': 'polite' }, (state.page + 1) + ' / ' + pageCount),
+        h('button', { type: 'button', class: 'archive-next', disabled: state.page === pageCount - 1, 'aria-label': 'Sonraki arşiv dalları', onclick: () => changePage(1) }, '›')
+      );
+    }
+
+    function graphNode(item, filter) {
+      const filteredChildren = filter?.get(item);
+      const expandable = !!(item.children?.length || (item.entry?.nested && item.entry.read) || StatScan.hasArchiveTree(item.result));
+      const indicator = expandable ? h('span', { class: 'archive-indicator', 'aria-hidden': 'true' }) : null;
+      const badge = item.result && !item.result.staticSkipped
+        ? h('span', { class: 'pill b' + band(item.result.score), 'aria-hidden': 'true' }, item.result.score) : null;
+      const children = h('ul', { class: 'archive-branches' });
+      const pager = h('div', { class: 'archive-pager', hidden: true });
+      const subtree = h('div', { class: 'archive-subtree', hidden: true }, children, pager);
+      const page = filter ? { page: 0 } : item;
+      let open = expandable && (filter ? !!filteredChildren?.length : item.expanded);
+      let ready = false;
+      let opening = false;
+
+      function updateBranch() {
+        button.setAttribute('aria-expanded', String(open));
+        indicator.textContent = open ? '−' : '+';
+        subtree.hidden = !open;
+      }
+
+      async function showChildren() {
+        if (ready || opening) return;
+        index(item);
+        if (item.children === null) {
+          opening = true;
+          children.replaceChildren(h('li', { class: 'fine', role: 'status' }, 'Arşiv açılıyor…'));
+          try {
+            item.children = folders(item, await StatScan.openArchiveTree(item.entry, item.depth));
+          } catch (error) {
+            children.replaceChildren(h('li', { class: 'fine', role: 'status' }, error.message));
+            return;
+          } finally { opening = false; }
+        }
+        if (!item.children.length) {
+          children.replaceChildren(h('li', { class: 'fine' }, 'Listelenecek arşiv girdisi yok.'));
+        } else {
+          renderNodes(children, pager, filteredChildren?.length ? filteredChildren : item.children, page, filter);
+        }
+        ready = true;
+      }
+
+      const button = h('button', {
+        type: 'button', class: 'archive-name', title: item.path, 'aria-pressed': String(item === selected),
+        onclick: async () => {
           activeButton?.setAttribute('aria-pressed', 'false');
           selected = item;
           activeButton = button;
           button.setAttribute('aria-pressed', 'true');
           renderDetails();
+          if (!expandable) return;
+          const before = button.getBoundingClientRect().left;
+          open = !open;
+          if (!filter) item.expanded = open;
+          updateBranch();
+          if (open) await showChildren();
+          if (!button.isConnected) return;
+          map.scrollLeft += button.getBoundingClientRect().left - before;
+          const firstCard = open && children.querySelector(':scope > .archive-node > .archive-card-slot');
+          if (firstCard) {
+            const belowViewport = firstCard.getBoundingClientRect().bottom - map.getBoundingClientRect().bottom;
+            if (belowViewport > 0) map.scrollTop += belowViewport + 12;
+          }
         }
-      }, label);
+      }, h('span', { class: 'archive-label' }, item.name), badge, indicator);
       if (item === selected) activeButton = button;
-      return button;
-    }
-
-    function rows(target, items, flat = false) {
-      let shown = 0;
-      const more = h('li');
-      more.append(h('button', { type: 'button', onclick: next }, 'Daha fazla dosya göster'));
-      function next() {
-        more.remove();
-        target.append(...items.slice(shown, shown + PAGE_SIZE).map(item => row(item, flat)));
-        shown += PAGE_SIZE;
-        if (shown < items.length) target.append(more);
+      if (expandable) {
+        updateBranch();
+        if (open) void showChildren();
       }
-      next();
-    }
-
-    function row(item, flat) {
-      const childList = h('ul', { hidden: true });
-      const indicator = h('span', { 'aria-hidden': 'true' }, '');
-      let open = !flat && item.expanded;
-      const toggle = h('button', { type: 'button', class: 'archive-toggle', 'aria-expanded': 'false', onclick: async () => {
-        open = !open;
-        if (!flat) item.expanded = open;
-        await expand();
-      } }, indicator);
-      function updateToggle() {
-        const title = open ? 'Arşiv Yolunu Kapat' : 'Arşiv Yolunu Aç';
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.setAttribute('aria-label', KT(title) + ' ' + item.name);
-        indicator.textContent = open ? '▾' : '▸';
-      }
-      async function expand() {
-        updateToggle();
-        childList.hidden = !open;
-        if (!open || ready) return;
-        ready = true;
-        index(item);
-        if (item.children === null) {
-          toggle.disabled = true;
-          childList.replaceChildren(h('li', { class: 'fine' }, 'Arşiv açılıyor…'));
-          try {
-            item.children = folders(item, await StatScan.openArchiveTree(item.entry, item.depth));
-          } catch (error) {
-            childList.replaceChildren(h('li', { class: 'fine' }, error.message));
-            ready = false;
-            return;
-          } finally { toggle.disabled = false; }
-        }
-        childList.replaceChildren();
-        if (item.children.length) rows(childList, item.children);
-        else childList.append(h('li', { class: 'fine' }, 'Listelenecek arşiv girdisi yok.'));
-      }
-      let ready = false;
-      const known = item.children?.length || (item.entry?.nested && item.entry.read) || StatScan.hasArchiveTree(item.result);
-      const label = nameButton(item, flat ? item.path : item.name);
-      const badge = item.result && !item.result.staticSkipped ? h('span', { class: 'pill b' + band(item.result.score) }, item.result.score) : null;
-      const li = h('li', null, h('div', { class: 'archive-row' }, known ? toggle : null, label, badge), childList);
-      if (known) {
-        updateToggle();
-        if (open) void expand();
-      }
-      return li;
+      return h('li', { class: 'archive-node' }, h('div', { class: 'archive-card-slot' }, button), subtree);
     }
 
     function paint() {
       activeButton = null;
-      list.replaceChildren();
       const query = search.value.trim().toLocaleLowerCase();
-      if (!query) { rows(list, roots); return; }
-      const matches = [];
-      function walk(items) {
-        for (const item of items) {
-          if ((item.entry?.path || item.name).toLocaleLowerCase().includes(query)) matches.push(item);
-          if (item.children) walk(item.children);
-        }
+      if (!query) { renderNodes(list, pages, roots, rootPage); return; }
+      const filter = new Map();
+      function matches(item) {
+        const branches = (item.children || []).filter(matches);
+        if (!branches.length && !(item.entry?.path || item.name).toLocaleLowerCase().includes(query)) return false;
+        filter.set(item, branches);
+        return true;
       }
       for (const root of roots) {
         index(root);
         for (const child of root.children || []) if (child.entry?.path === 'SFX arşivi') index(child);
       }
-      walk(roots);
-      if (matches.length) rows(list, matches, true);
-      else list.append(h('li', { class: 'fine' }, 'Yüklenmiş arşiv dallarında eşleşme yok.'));
+      const shown = roots.filter(matches);
+      renderNodes(list, pages, shown, { page: 0 }, filter);
+      if (!shown.length) list.append(h('li', { class: 'fine' }, 'Yüklenmiş arşiv dallarında eşleşme yok.'));
     }
 
     function refresh() {
@@ -15266,12 +15329,13 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
         if (previous.has(result)) return previous.get(result);
         const root = node(result.name, result.name, result, null, 0);
         root.original = result;
-        root.expanded = results.length === 1;
         return root;
       });
       if (!roots.some(root => previous.has(root.original))) {
-        selected = roots.length === 1 ? roots[0] : null;
+        selected = null;
+        rootPage.page = 0;
         search.value = '';
+        map.scrollTop = map.scrollLeft = 0;
       }
       empty.hidden = !!roots.length;
       search.hidden = layout.hidden = !roots.length;
