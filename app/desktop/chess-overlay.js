@@ -3,11 +3,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { spawn } = require('node:child_process');
-const { createInterface } = require('node:readline');
+const { createEngine } = require('./chess-local-engine.js');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const { locateBoards, boardOrientation } = require('./chess-board.js');
-const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage } = require('./chess-insights.js');
+const { captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const { chooseAutoMove, moveDelayRange, sampleMoveDelay } = require('./chess-autoplay.js');
 const BOARD_POLL_MS = 500;
@@ -17,10 +16,7 @@ const PROMOTION_HOLD_MS = 12000;
 const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
 
 const MAX_ENGINE_SKILL = 20;
-const ENGINE = 'stockfish-19-lite-single';
 const assets = [
-  [ENGINE + '.js', 'https://unpkg.com/stockfish@19.0.1/bin/', 'ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a'],
-  [ENGINE + '.wasm', 'https://unpkg.com/stockfish@19.0.1/bin/', 'ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de'],
   ['chess.js', 'https://unpkg.com/chess.js@1.4.0/dist/cjs/', 'ccf63ba6a6023ccebc8c110361361b8e14f85d40b556eff387baa8ede4fdd21f']
 ];
 
@@ -37,71 +33,6 @@ async function prepare(directory) {
     if (digest(data) !== hash) throw new Error('Satranç bileşeni doğrulanamadı.');
     await fs.writeFile(file, data);
   }));
-}
-
-function createEngine(directory, onMove, onFailure) {
-  const processHandle = spawn(process.execPath, [path.join(directory, ENGINE + '.js')], {
-    windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'ignore']
-  });
-  let closed = false;
-  let inFlight;
-  let requested;
-  const lines = createInterface({ input: processHandle.stdout });
-  function close() {
-    closed = true;
-    clearTimeout(inFlight?.timeout);
-    lines.close();
-    processHandle.kill();
-  }
-  function failed() {
-    if (closed) return;
-    close();
-    onFailure();
-  }
-  function analyze() {
-    if (closed || inFlight || !requested) return;
-    const job = requested;
-    inFlight = { job, lines: new Map(), scores: new Map(), principal: new Map(), timeout: setTimeout(failed, 3900) };
-    processHandle.stdin.write('setoption name Skill Level value ' + job.skill + '\n'
-      + 'setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms
-      + (job.searchMoves.length ? ' searchmoves ' + job.searchMoves.join(' ') : '') + '\n');
-  }
-  processHandle.on('error', failed);
-  processHandle.on('exit', failed);
-  processHandle.stdin.on('error', failed);
-  lines.on('line', (line) => {
-    if (!inFlight) return;
-    const variation = readVariation(line);
-    if (variation) {
-      inFlight.lines.set(variation.rank, variation.move);
-      if (variation.score) inFlight.scores.set(variation.move, variation);
-      if (variation.rank === 1 && variation.score && variation.depth >= 7) {
-        inFlight.principal.set(variation.depth, variation.move);
-      }
-    }
-    const result = /^bestmove ([a-h][1-8][a-h][1-8][qrbn]?|\(none\))/.exec(line);
-    if (!result) return;
-    const { job, lines: variants, scores, principal } = inFlight;
-    clearTimeout(inFlight.timeout);
-    inFlight = null;
-    if (requested === job) {
-      requested = null;
-      if (result[1] !== '(none)') {
-        const moves = [...new Set([result[1], ...[...variants].sort((a, b) => a[0] - b[0]).map(([, move]) => move)])];
-        const recent = [...principal.entries()].sort((a, b) => a[0] - b[0]).slice(-8).map(([, move]) => move);
-        const switches = recent.filter((move, i) => i > 0 && recent[i - 1] !== move).length;
-        const [first, second] = [variants.get(1), variants.get(2)].map(move => scores.get(move));
-        const topGap = first?.score.type === 'cp' && second?.score.type === 'cp' && first.depth === second.depth
-          ? Math.abs(first.score.value - second.score.value) : null;
-        onMove(result[1], job.fen, moves.slice(0, job.count), scores, { switches, topGap });
-      }
-    }
-    analyze();
-  });
-  return { close, set(fen, count = 1, ms = 2000, skill = MAX_ENGINE_SKILL, searchMoves = []) {
-    requested = fen ? { fen, count, ms, skill, searchMoves } : null;
-    analyze();
-  } };
 }
 
 function arrowPoints(move, flipped) {
@@ -715,14 +646,14 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       const move = options.auto ? chooseAutoMove(best, moves, options.strength) : best;
       draw(current, move, fen, scores?.get(move), search);
     }, () => {
-      if (session === current && current.overlay === overlay) stop('Stockfish zaman sınırı içinde yanıt vermedi.');
+      if (session === current && current.overlay === overlay) stop('Kovan satranç motoru zaman sınırı içinde yanıt vermedi.');
     });
     current.lastReadAt = Date.now();
   }
   async function start() {
     if (!canUse() || session) return false;
     const current = session = { fen: null };
-    status = 'Stockfish hazırlanıyor…';
+    status = 'Kovan satranç motoru hazırlanıyor…';
     try {
       await prepare(directory);
       if (session !== current) return false;

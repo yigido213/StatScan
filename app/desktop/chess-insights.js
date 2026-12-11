@@ -60,7 +60,7 @@ function explainMove(game, played, mate, reply) {
   if (STARTING_MINOR_SQUARES[played.piece]?.includes(played.from)) {
     return played.san + ' ' + PIECE_NAME[played.piece] + ' başlangıç karesinden geliştirir.';
   }
-  return reply ? 'Motorun örnek devamı ' + played.san + ' ' + reply.san + '.' : 'Stockfish önerisi ' + played.san + '.';
+  return reply ? 'Motorun örnek devamı ' + played.san + ' ' + reply.san + '.' : 'Motorun önerisi ' + played.san + '.';
 }
 
 function immediateThreat(Chess, fen) {
