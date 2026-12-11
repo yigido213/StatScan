@@ -7,10 +7,11 @@ const uciMove = move => move.from + move.to + (move.promotion || '');
 
 function readVariation(line) {
   const head = /^info depth (\d+) .*\bmultipv (\d+)\b/.exec(line);
-  const pv = /\bpv ([a-h][1-8][a-h][1-8][qrbn]?)(?: ([a-h][1-8][a-h][1-8][qrbn]?))?/.exec(line);
+  const pv = /\bpv ([a-h][1-8][a-h][1-8][qrbn]?(?: [a-h][1-8][a-h][1-8][qrbn]?){0,7})/.exec(line);
   if (!head || !pv) return null;
   const exact = /\bscore (cp|mate) (-?\d+)(?!\d)(?! (?:upperbound|lowerbound)\b)/.exec(line);
-  return { depth: Number(head[1]), rank: Number(head[2]), move: pv[1], reply: pv[2],
+  const moves = pv[1].split(' ');
+  return { depth: Number(head[1]), rank: Number(head[2]), move: moves[0], reply: moves[1], pv: moves,
     score: exact ? { type: exact[1], value: Number(exact[2]) } : null };
 }
 
@@ -63,9 +64,9 @@ function explainMove(game, played, mate, reply) {
   return reply ? 'Motorun örnek devamı ' + played.san + ' ' + reply.san + '.' : 'Stockfish önerisi ' + played.san + '.';
 }
 
-function immediateThreat(Chess, fen) {
+function threatDetails(Chess, fen) {
   const game = new Chess(fen);
-  if (game.isCheck()) return 'Şahın tehdit altında. Bu hamlede şahı kurtarman gerekiyor.';
+  if (game.isCheck()) return { type: 'check' };
   // Inspect what the opponent could play if the current position were left unchanged.
   const fields = fen.split(' ');
   fields[1] = fields[1] === 'w' ? 'b' : 'w';
@@ -73,12 +74,19 @@ function immediateThreat(Chess, fen) {
   const opponent = new Chess(fields.join(' '));
   const moves = opponent.moves({ verbose: true });
   const mate = moves.find(move => move.san.endsWith('#'));
-  if (mate) return 'Savunmazsan ' + mate.san + ' ile mat tehdidi var.';
+  if (mate) return { type: 'mate', move: mate.san };
   const hanging = moves.filter(move => move.captured === 'q' || move.captured === 'r')
     .sort((a, b) => PIECE_VALUE[b.captured] - PIECE_VALUE[a.captured])
     .find(move => !new Chess(move.after).moves({ verbose: true }).some(reply => reply.captured && reply.to === move.to));
-  return hanging ? 'Savunmazsan ' + hanging.san + ' ile ' + hanging.to + ' karesindeki ' +
-    PIECE_NAME[hanging.captured] + ' alabilir.' : '';
+  return hanging ? { type: 'capture', move: hanging.san, square: hanging.to, piece: hanging.captured } : null;
+}
+
+function immediateThreat(Chess, fen) {
+  const threat = threatDetails(Chess, fen);
+  if (!threat) return '';
+  if (threat.type === 'check') return 'Şahın tehdit altında. Bu hamlede şahı kurtarman gerekiyor.';
+  if (threat.type === 'mate') return 'Savunmazsan ' + threat.move + ' ile mat tehdidi var.';
+  return 'Savunmazsan ' + threat.move + ' ile ' + threat.square + ' karesindeki ' + PIECE_NAME[threat.piece] + ' alabilir.';
 }
 
 function describeReply(game, move) {
@@ -125,4 +133,5 @@ p{margin-top:5px;font-size:.87rem;line-height:1.25}
 <section id="threat-card" hidden><h2>Rakibin Tehdidi</h2><p id="threat"></p></section>`;
 }
 
-module.exports = { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage };
+module.exports = { PIECE_VALUE, readVariation, captureCandidates, findTrap, explainMove, immediateThreat,
+  threatDetails, describeReply, insightBounds, insightPage };

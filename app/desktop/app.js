@@ -476,15 +476,15 @@ function start(ctx) {
       const { desktopCapturer, screen, globalShortcut } = require('electron');
       const { accessModule } = require('./host.js');
       chess = require('./chess-overlay.js').createChessOverlay({
-        BrowserWindow, desktopCapturer, screen, globalShortcut, directory: userFile('kovan-chess'),
+          BrowserWindow, desktopCapturer, screen, globalShortcut, directory: userFile('kovan-chess'), explain: host.explainChess,
         canUse: () => !!host.access && !host.access.isBlocked() && accessModule.OWNER_IDS.includes(host.access.id())
       });
-      for (const method of ['state', 'start', 'stop', 'setOptions']) {
+        for (const method of ['state', 'start', 'stop', 'setOptions', 'analyze']) {
         ipcMain.handle('chess:' + method, (event, options) => {
           const frame = event.senderFrame;
           if (event.sender !== win?.webContents || !frame || frame.parent ||
               frame.url.split('#')[0] !== pageURL || !chess.state().allowed) return { allowed: false };
-          return method === 'setOptions' ? chess.setOptions(options) : chess[method]();
+          return method === 'stop' ? chess.stop() : chess[method](options);
         });
       }
     }

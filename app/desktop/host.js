@@ -3900,6 +3900,41 @@ function createHost(deps) {
     catch (_) { return { error: 'local' }; }
   };
   let assistBusy = false;
+  async function explainChess(facts, language) {
+    if (assistBusy) return { error: 'assistant-busy' };
+    assistBusy = true;
+    const signal = AbortSignal.timeout(180000);
+    let local;
+    try {
+      local = await assistant.ready();
+      const messages = [
+        { role: 'system', content: 'Explain the supplied chess analysis for a learner in ' +
+          (language === 'tr' ? 'Turkish' : 'English') +
+          '. Use 2 to 4 short sentences in plain text. Refer to the side to move, a concrete tactical or positional fact and a Stockfish candidate. ' +
+          'Use only moves in the supplied legal lines. Engine scores are from the side-to-move perspective, cp means hundredths of a pawn. ' +
+          'State uncertainty when the data does not establish a claim. Do not invent moves, threats, opening names or a winner.' },
+        { role: 'user', content: JSON.stringify(facts) }
+      ];
+      const response = await requestAssistantChat(local, messages, {
+        stream: false, think: false, tokens: 384, context: 4096, signal, temperature: 0.15
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return { error: !local && response.status === 404 ? 'assistant-unavailable' : 'assistant' };
+      }
+      const data = await response.json();
+      const answer = local ? data.choices?.[0] : data;
+      const text = answer?.message?.content?.trim();
+      if ((local ? answer?.finish_reason : answer?.done_reason) === 'length' || !text || text.length > 2400) {
+        return { error: 'assistant' };
+      }
+      return { text };
+    } catch (error) {
+      return { error: !local && error.cause?.code === 'ECONNREFUSED' ? 'assistant-unavailable' : 'assistant' };
+    } finally {
+      assistBusy = false;
+    }
+  }
   const translateScreenshot = async (event, text, target) => {
     if (!assistantFrame(event) || typeof text !== 'string' || !text.trim() || text.includes('\0') ||
         (target !== 'tr' && target !== 'en')) return { error: 'request' };
@@ -4201,7 +4236,7 @@ function createHost(deps) {
     access = ACCESSMOD.createAccessHost(Object.assign({ downloadsDir: deps.downloadsDir, showItemInFolder: deps.showItemInFolder }, deps.access)); Object.assign(handlers, access.handlers);
     for (const [k, fn] of Object.entries(handlers)) { if (/^(access|owner|notes|settings):|^app:/.test(k)) continue; handlers[k] = async (...a) => (access.isBlocked() ? { error: 'blocked', message: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.' } : fn(...a)); }
   }
-  return { handlers, obf, access, closeMcServer: () => mc?.shutdown(), closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
+  return { handlers, obf, access, explainChess, closeMcServer: () => mc?.shutdown(), closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
 }
 
 module.exports = { createHost, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD };
