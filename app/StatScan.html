@@ -738,15 +738,6 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
 .mccreate-presets { display: flex; flex-wrap: wrap; gap: 8px 18px; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 7px; }
 .mccreate-presets legend { padding-inline: 5px; color: var(--muted); }
 .mccreate-output pre { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
-.chess-analysis { display: grid; gap: 9px; min-width: 0; }
-.chess-analysis :is(h3, h4, p) { margin: 0; }
-.chess-analysis input { width: 100%; min-width: 0; padding: 7px 9px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; }
-.chess-analysis-result { display: grid; gap: 8px; min-width: 0; }
-.chess-analysis-result:empty { display: none; }
-.chess-analysis-result :is(ol, ul) { margin: 0; padding-inline-start: 1.5em; }
-.chess-analysis-result li { overflow-wrap: anywhere; }
-.chess-analysis-result li span { margin-inline-start: 10px; color: var(--muted); }
-.chess-explanation { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-live { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--muted); }
 .cv-res { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; background: var(--surface); display: grid; gap: 12px; }
 .cv-res h2 { margin: 0; font-size: 18px; } .cv-sum { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
@@ -7713,48 +7704,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
      KAPSAM DISI: StatScan'in analiz ekranlari ve olusturulan raporlar (.md) / motorun uyari ayrintilari — Turkce kalir. */
   const KL = (function () {
     const EN = {
-      'Konum inceleme': 'Position analysis',
-      'FEN konumu': 'FEN position',
-      'Başlangıç konumu': 'Starting position',
-      'Son okunan konumu al': 'Use last detected position',
-      'Analiz yöntemi': 'Analysis method',
-      'Stockfish · hızlı': 'Stockfish · quick',
-      'Stockfish · derin': 'Stockfish · deep',
-      'Taktik taraması': 'Tactical scan',
-      'Konumsal değerlendirme': 'Positional evaluation',
-      'Konumu incele': 'Analyze position',
-      'Konum değerlendiriliyor…': 'Analyzing position…',
-      'Kovan Asistanı konumu açıklıyor…': 'Kovan Assistant is explaining the position…',
-      'Geçerli bir satranç FEN’i gir.': 'Enter a valid chess FEN.',
-      'Satranç bileşenleri hazırlanamadı.': 'Could not prepare the chess components.',
-      'Stockfish yanıt vermedi.': 'Stockfish did not respond.',
-      'Konum analizi tamamlanamadı.': 'Could not complete position analysis.',
-      'Başka bir konum inceleniyor.': 'Another position is being analyzed.',
-      'Kovan Asistanı şu anda başka bir işlem yapıyor.': 'Kovan Assistant is busy with another task.',
-      'Kovan Asistanı için yerel model bulunamadı.': 'The local model for Kovan Assistant was not found.',
-      'Kovan Asistanı bu konumu açıklayamadı.': 'Kovan Assistant could not explain this position.',
-      'Hamle sırası: {0}': 'Side to move: {0}',
-      'Beyaz': 'White',
-      'Siyah': 'Black',
-      'Konum şah mat.': 'The position is checkmate.',
-      'Konum pat.': 'The position is stalemate.',
-      'Konum berabere.': 'The position is drawn.',
-      'Stockfish çizgileri': 'Stockfish lines',
-      'Puanlar hamle sırasındaki tarafın açısından.': 'Scores are from the side-to-move perspective.',
-      'Derinlik {0}': 'Depth {0}',
-      'Mat {0}': 'Mate {0}',
-      'Yasal hamleler': 'Legal moves',
-      'Tek hamlede mat': 'Mate in one',
-      'Şah çeken hamleler': 'Checking moves',
-      'Alış hamleleri ({0})': 'Captures ({0})',
-      'Hamle sırasındaki taraf şah altında.': 'The side to move is in check.',
-      'Rakibin mat tehdidi: {0}': 'Opponent mate threat: {0}',
-      'Rakibin taş alma tehdidi: {0} ({1})': 'Opponent capture threat: {0} ({1})',
-      'Malzeme puanı': 'Material points',
-      'Kontrol edilen merkez kareleri': 'Controlled center squares',
-      'Çift piyon sayısı': 'Doubled pawns',
-      'İzole piyon sayısı': 'Isolated pawns',
-      'Fil sayısı': 'Bishops',
       'Hazır özelliklerden Minecraft modu veya eklentisi oluştur ve JAR olarak derle.': 'Create a Minecraft mod or plugin from presets and build a JAR.',
       'Bu araç Kovan masaüstü uygulamasında çalışır.': 'This tool runs in the Kovan desktop app.',
       'Yeni proje': 'New project',
@@ -9089,7 +9038,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.0.8';
+  const KOVAN_VER = '1.0.9';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -9464,29 +9413,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const predictionTitle = h('p', { class: 'cv-file' });
     const predictions = h('ol', {});
     const preview = h('section', { class: 'cv-res', hidden: true }, h('b', {}, 'Rakip tahminleri'), predictionTitle, predictions);
-    const initialFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-    const fen = h('input', { id: 'chess-fen', maxlength: '120', spellcheck: 'false', autocomplete: 'off', placeholder: initialFen });
-    const methods = [
-      ['quick', 'Stockfish · hızlı'], ['deep', 'Stockfish · derin'], ['tactics', 'Taktik taraması'],
-      ['position', 'Konumsal değerlendirme'], ['assistant', 'Kovan Asistanı']
-    ];
-    const method = h('select', { id: 'chess-analysis-method' },
-      methods.map(([value, label]) => h('option', { value }, KT(label))));
-    const positionButton = (label, attrs) => h('button', { class: 'cv-btn', type: 'button', ...attrs }, KT(label));
-    const initial = positionButton('Başlangıç konumu');
-    const last = positionButton('Son okunan konumu al', { disabled: true });
-    const inspect = positionButton('Konumu incele', { disabled: true, 'data-tone': 'positive' });
-    const analysisStatus = h('p', { class: 'cv-live', role: 'status' });
-    const analysisResult = h('div', { class: 'chess-analysis-result' });
-    const analysisPanel = h('section', { class: 'cv-res chess-analysis', hidden: !host?.chessAnalyze },
-      h('h3', {}, KT('Konum inceleme')),
-      h('label', { class: 'cv-f' }, h('span', {}, KT('FEN konumu')), fen),
-      h('div', { class: 'cv-actions' }, initial, last),
-      h('div', { class: 'cv-actions' }, h('label', { for: 'chess-analysis-method' }, KT('Analiz yöntemi')), method, inspect),
-      analysisStatus, analysisResult);
     root.append(h('h2', {}, 'Satranç Analizi'),
       h('p', { class: 'cv-file' }, 'Analizi başlatıp oyun penceresini öne al. Tahtanın tamamı ve kenar koordinatları görünür kalmalı.'),
-      h('div', { class: 'cv-actions' }, start, stop, detectedSide), status, analysisPanel,
+      h('div', { class: 'cv-actions' }, start, stop, detectedSide), status,
       h('section', { class: 'cv-res' }, h('b', {}, 'Ayarlar'),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-predict' }, 'Rakip tahmini'), predict,
           h('label', {}, auto, ' Otomatik oyna'), h('label', { for: 'chess-move-delay' }, 'Hamle öncesi bekleme'), moveDelay),
@@ -9494,105 +9423,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         h('div', { class: 'cv-actions' }, h('label', {}, botRematch, ' Bot maçı bitince rövanş başlat')),
         h('p', { class: 'cv-file' }, 'Bot maçlarında tahtayı önde tut. F9 takibi durdurur. Terfi taşını menüden sen seçersin.')),
       preview);
-    let checking = false, analysisBusy = false, lastFen = '', ownerAllowed = false;
-    function syncAnalysis() {
-      fen.disabled = method.disabled = initial.disabled = analysisBusy || !ownerAllowed;
-      last.disabled = analysisBusy || !ownerAllowed || !lastFen;
-      inspect.disabled = analysisBusy || !ownerAllowed || !fen.value.trim();
-    }
-    function invalidateAnalysis() {
-      analysisStatus.textContent = '';
-      analysisResult.replaceChildren();
-      syncAnalysis();
-    }
-    const analysisErrors = {
-      fen: 'Geçerli bir satranç FEN’i gir.',
-      setup: 'Satranç bileşenleri hazırlanamadı.',
-      engine: 'Stockfish yanıt vermedi.',
-      busy: 'Başka bir konum inceleniyor.',
-      'assistant-busy': 'Kovan Asistanı şu anda başka bir işlem yapıyor.',
-      'assistant-unavailable': 'Kovan Asistanı için yerel model bulunamadı.',
-      assistant: 'Kovan Asistanı bu konumu açıklayamadı.'
-    };
-    const analysisError = code => KT(Object.hasOwn(analysisErrors, code) ? analysisErrors[code] : 'Konum analizi tamamlanamadı.');
-    const signed = value => (value > 0 ? '+' : '') + value;
-    const sideName = color => KT(color === 'w' ? 'Beyaz' : 'Siyah');
-    function renderPosition(result) {
-      analysisResult.append(h('p', {}, KT('Hamle sırası: {0}', sideName(result.turn))));
-      if (result.terminal) {
-        const terminal = { mate: 'Konum şah mat.', stalemate: 'Konum pat.', draw: 'Konum berabere.' };
-        analysisResult.append(h('p', {}, KT(terminal[result.terminal])));
-      }
-      if (result.lines?.length) {
-        const scores = result.lines.map(line => {
-          const value = line.score?.value;
-          const score = line.score?.type === 'mate' ? KT('Mat {0}', signed(value))
-            : line.score ? (value > 0 ? '+' : '') +
-              (value / 100).toLocaleString(KL.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
-          const depth = line.depth ? ' · ' + KT('Derinlik {0}', line.depth) : '';
-          return h('li', {}, h('code', {}, line.moves.join(' ')), h('span', {}, score + depth));
-        });
-        analysisResult.append(h('h4', {}, KT('Stockfish çizgileri')),
-          h('p', { class: 'cv-file' }, KT('Puanlar hamle sırasındaki tarafın açısından.')), h('ol', {}, scores));
-      }
-      if (result.tactics) {
-        const t = result.tactics;
-        const show = moves => moves.length ? moves.join(', ') : '—';
-        analysisResult.append(h('h4', {}, KT('Taktik taraması')), h('ul', {},
-          h('li', {}, KT('Yasal hamleler') + ' · ' + t.legalMoves),
-          h('li', {}, KT('Tek hamlede mat') + ' · ' + show(t.mates)),
-          h('li', {}, KT('Şah çeken hamleler') + ' · ' + show(t.checks)),
-          h('li', {}, KT('Alış hamleleri ({0})', t.captureCount) + ' · ' + show(t.captures))));
-        const threat = t.threat;
-        if (threat) {
-          const label = threat.type === 'check' ? KT('Hamle sırasındaki taraf şah altında.')
-            : threat.type === 'mate' ? KT('Rakibin mat tehdidi: {0}', threat.move)
-              : KT('Rakibin taş alma tehdidi: {0} ({1})', threat.move, threat.square);
-          analysisResult.append(h('p', {}, label));
-        }
-      }
-      if (result.position) {
-        const metrics = [['material', 'Malzeme puanı'], ['center', 'Kontrol edilen merkez kareleri'],
-          ['doubled', 'Çift piyon sayısı'], ['isolated', 'İzole piyon sayısı'], ['bishops', 'Fil sayısı']];
-        const metric = value => Array.isArray(value) ? value.join(', ') || '—' : String(value);
-        analysisResult.append(h('h4', {}, KT('Konumsal değerlendirme')), h('div', { class: 'cmpwrap' },
-          h('table', { class: 'mtable' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, sideName('w')), h('th', {}, sideName('b')))),
-            h('tbody', {}, metrics.map(([key, label]) => h('tr', {}, h('th', { scope: 'row' }, KT(label)),
-              h('td', {}, metric(result.position.w[key])), h('td', {}, metric(result.position.b[key]))))))));
-      }
-      if (result.explanation || result.assistantError) analysisResult.append(h('h4', {}, KT('Kovan Asistanı')),
-        h('p', { class: 'chess-explanation' }, result.explanation || analysisError(result.assistantError)));
-    }
-    fen.oninput = method.onchange = invalidateAnalysis;
-    initial.onclick = () => { fen.value = initialFen; invalidateAnalysis(); };
-    last.onclick = () => { fen.value = lastFen; invalidateAnalysis(); };
-    inspect.onclick = async () => {
-      if (inspect.disabled) return;
-      analysisBusy = true;
-      syncAnalysis();
-      analysisResult.replaceChildren();
-      analysisStatus.textContent = KT(method.value === 'assistant' ? 'Kovan Asistanı konumu açıklıyor…' : 'Konum değerlendiriliyor…');
-      try {
-        const response = await host.chessAnalyze({ fen: fen.value.trim().replace(/[ \t]+/g, ' '), method: method.value, language: KL.lang });
-        analysisStatus.textContent = response.error || !response.fen ? analysisError(response.error) : '';
-        if (response.fen) renderPosition(response);
-      } catch (_) {
-        analysisStatus.textContent = analysisError();
-      } finally {
-        analysisBusy = false;
-        syncAnalysis();
-      }
-    };
-    fen.onkeydown = event => { if (event.key === 'Enter') inspect.click(); };
-    syncAnalysis();
+    let checking = false;
     async function refresh() {
       if (root.hidden || checking || !host?.chessState) return;
       checking = true;
       try {
         const state = await host.chessState();
-        ownerAllowed = state.allowed === true;
-        lastFen = ownerAllowed ? state.lastFen || '' : '';
-        syncAnalysis();
         status.textContent = !state.allowed ? 'Bu araç bu kurulumda kullanılamıyor.'
           : state.autoWaitSeconds > 0 ? state.status + ' · Otomatik hamleye ' + state.autoWaitSeconds + ' sn' : state.status;
         start.disabled = !state.allowed || state.active;

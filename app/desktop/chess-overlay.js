@@ -10,7 +10,6 @@ const { locateBoards, boardOrientation } = require('./chess-board.js');
 const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const { chooseAutoMove, moveDelayRange, sampleMoveDelay } = require('./chess-autoplay.js');
-const { createPositionAnalysis } = require('./chess-analysis.js');
 const BOARD_POLL_MS = 500;
 const BOARD_RETRY_MS = 1000;
 const ARROW_HOLD_MS = 3000;
@@ -25,7 +24,7 @@ const assets = [
   ['chess.js', 'https://unpkg.com/chess.js@1.4.0/dist/cjs/', 'ccf63ba6a6023ccebc8c110361361b8e14f85d40b556eff387baa8ede4fdd21f']
 ];
 
-async function prepareAssets(directory) {
+async function prepare(directory) {
   const digest = (data) => createHash('sha256').update(data).digest('hex');
   await fs.mkdir(directory, { recursive: true });
   await Promise.all(assets.map(async ([name, base, hash]) => {
@@ -38,12 +37,6 @@ async function prepareAssets(directory) {
     if (digest(data) !== hash) throw new Error('Satranç bileşeni doğrulanamadı.');
     await fs.writeFile(file, data);
   }));
-}
-
-const preparing = new Map();
-function prepare(directory) {
-  if (!preparing.has(directory)) preparing.set(directory, prepareAssets(directory).finally(() => preparing.delete(directory)));
-  return preparing.get(directory);
 }
 
 function createEngine(directory, onMove, onFailure) {
@@ -200,11 +193,9 @@ function predictionArrows(moves, flipped) {
 }
 
 function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse,
-  explain, engineFactory = createEngine, mouseFactory = createChessMouse }) {
+  engineFactory = createEngine, mouseFactory = createChessMouse }) {
   let session;
-  let lastFen = '';
   let status = 'Kapalı';
-  const analyze = createPositionAnalysis({ directory, canUse, prepare, engineFactory, explain });
   let options = { predict: 0, auto: false, strength: 100, moveDelaySeconds: -1, botRematch: false };
   function analyzeMove(current) {
     const count = options.auto && options.strength < 100 ? 3 : 1;
@@ -581,7 +572,6 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       }
       if (position) {
         confirmed = true;
-        lastFen = position.fen;
         current.unread = 0;
         current.unreadSince = null;
       }
@@ -706,7 +696,6 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     openBoard(current);
     const position = candidate.position();
     current.position = position;
-    lastFen = position.fen;
     current.fen = position.turn === current.side ? position.fen : null;
     bindAutoTarget(current);
     if (current.fen) analyzeMove(current);
@@ -732,7 +721,6 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   }
   async function start() {
     if (!canUse() || session) return false;
-    lastFen = '';
     const current = session = { fen: null };
     status = 'Stockfish hazırlanıyor…';
     try {
@@ -750,11 +738,11 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       return false;
     }
   }
-  return { start, stop, setOptions, analyze, state: () => ({ allowed: canUse(), active: Boolean(session), options, lastFen,
+  return { start, stop, setOptions, state: () => ({ allowed: canUse(), active: Boolean(session), options,
     status, autoWaitSeconds: Math.ceil((autoWaitRemaining(session) ?? 0) / 1000),
     side: session?.overlay ? session.side : null,
     predictions: session?.predictions || [], predictionAfter: session?.predictionAfter || '',
     predictionError: session?.predictionError || false }) };
 }
 
-module.exports = { createChessOverlay, arrowPage, arrowUpdate, predictionArrows, createEngine, prepare };
+module.exports = { createChessOverlay, arrowPage, arrowUpdate, predictionArrows, createEngine };

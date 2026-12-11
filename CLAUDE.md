@@ -33,7 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
-- 2026-12-11 — Codex: Satranç Analizi konum paneline hızlı ve derin Stockfish, taktik taraması, konumsal değerlendirme ve yerel Kovan Asistanı eklendi. Gerçek Stockfish ve asistan modeliyle, ayrıca dar ekran arayüzünde kontrol edildi.
+- 2026-12-11 — Codex: Kullanıcı isteğiyle Satranç Analizi konum paneli geri alındı. Önceki uygulama davranışı Kovan 1.0.9 olarak yayınlandı.
 - 2026-12-11 — Codex: Araç adları İngilizceye çevrildi. Minecraft Mod & Plugin Creator yerel özellik şablonlarına geçti. Karşılama mesajı, ev komutları ve yönetici iyileştirmesi proje ayarlarından düzenlenip yeniden derlenebiliyor (Kovan 1.0.7).
 - 2026-12-11 — Codex: Minecraft kategorisine bulut destekli Mod ve Plugin Üreticisi eklendi (Kovan 1.0.6). Paper, Purpur, Fabric ve Forge için Minecraft 1.20.1/1.21.1 proje üretimi, sohbetle revizyon, yerel kayıt, ZIP ve JAR çıktısı. Dal: codex/kovan-minecraft-ureticisi.
 - 2026-12-10 — Codex: Görev Yöneticisi GPU ve VRAM kartları, Windows GPU süreç listesi ve mevcut onaylı sonlandırma menüsü tamamlandı. Host testleri ve sahte GPU verisiyle Windows Edge kontrolü geçti. Dal: codex/xor-cozucu.
