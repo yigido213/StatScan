@@ -193,6 +193,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .infowrap h3 { margin: 0 0 8px; font: 600 17px var(--f-body); }
 .infowrap p, .infowrap li { max-width: 78ch; }
 #view-archive .archive-browser { max-width: 1320px; margin-inline: auto; display: grid; gap: 12px; }
+.archive-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.archive-view-choice { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 9px; padding: 3px; background: var(--surface); }
+.archive-view-choice button { padding: 4px 12px; border: 1px solid transparent; border-radius: 6px; color: var(--muted); background: transparent; }
+.archive-view-choice button[aria-pressed="true"] { color: var(--accent); background: var(--surface2); border-color: var(--line); }
 .archive-browser input { width: min(100%, 380px); min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
 .archive-layout { display: grid; gap: 12px; min-width: 0; }
 .archive-map {
@@ -241,6 +245,18 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .archive-pager { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font: 12px var(--f-mono); }
 .archive-pager button { min-width: 34px; padding: 3px 7px; }
 .archive-graph > .archive-pager { margin-top: 14px; }
+.archive-layout[data-view="list"] { grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr); align-items: start; }
+.archive-layout[data-view="list"] .archive-map { min-height: 0; background: var(--surface); padding: 14px; }
+.archive-list ul { list-style: none; margin: 0; padding: 0; }
+.archive-list .archive-subtree { padding-top: 0; }
+.archive-list .archive-subtree::before { content: none; }
+.archive-list ul ul { margin-inline-start: 13px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.archive-list .archive-card-slot { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+.archive-list .archive-toggle { flex: 0 0 26px; padding: 3px 0; }
+.archive-list .archive-name { flex: 1; min-width: 0; padding: 5px 8px; overflow-wrap: anywhere; text-align: start; }
+.archive-list .archive-name[aria-pressed="true"] { border-color: var(--accent); background: var(--surface2); }
+.archive-list .archive-card-slot > .pill { flex: 0 0 auto; }
+@media (max-width: 730px) { .archive-layout[data-view="list"] { grid-template-columns: 1fr; } }
 .archive-file-details { min-width: 0; padding: 14px; overflow-wrap: anywhere; }
 .archive-file-details h3 { margin: 0 0 6px; }
 .archive-file-details > p { margin: 6px 0 12px; }
@@ -7867,6 +7883,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   const KL = (function () {
     const EN = {
       'Arşiv Ağacı': 'Archive Tree', 'Arşivde dosya ara': 'Search archive files',
+      'Arşiv görünümü': 'Archive view', 'Grafik': 'Graph', 'Liste': 'List',
+      'Arşiv dalını aç': 'Expand archive branch', 'Arşiv dalını kapat': 'Collapse archive branch',
       'Önceki arşiv dalları': 'Previous archive branches', 'Sonraki arşiv dalları': 'Next archive branches',
       'Arşiv Ağacı için önce bir dosya tara.': 'Scan a file to view its archive tree.',
       'Yüklenmiş arşiv dallarında eşleşme yok.': 'No matches in the loaded archive branches.',
@@ -15096,24 +15114,53 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
   /* ---------- tarama akisi ---------- */
   let cancelled = false, busy = false, listing = false; const results = []; let batchNote = null, batchOn = false, rulePack = null;
   const archiveBrowser = (() => {
-    const PAGE_SIZE = 6;
+    const VIEW_KEY = 'statscan-archive-view';
+    const PAGE_SIZE = { graph: 6, list: 80 };
+    let presentation = store.get(VIEW_KEY) === 'list' ? 'list' : 'graph';
     const view = $('#view-archive');
     const search = h('input', { type: 'search', 'aria-label': 'Arşivde dosya ara', placeholder: 'Arşivde dosya ara' });
     const list = h('ul', { class: 'archive-roots', 'aria-label': 'Arşiv Ağacı' });
     const pages = h('div', { class: 'archive-pager', hidden: true });
-    const map = h('div', { class: 'archive-map', tabindex: '0', 'aria-label': 'Arşiv Ağacı' }, h('div', { class: 'archive-graph' }, list, pages));
+    const content = h('div', { class: 'archive-' + presentation }, list, pages);
+    const map = h('div', { class: 'archive-map', tabindex: '0', 'aria-label': 'Arşiv Ağacı' }, content);
     const details = h('section', { class: 'panel archive-file-details', 'aria-live': 'polite' });
     const empty = h('p', { class: 'empty' }, 'Arşiv Ağacı için önce bir dosya tara.');
-    const layout = h('div', { class: 'archive-layout' }, map, details);
-    view.append(h('div', { class: 'archive-browser' }, empty, search, layout));
-    const rootPage = { page: 0 };
+    const layout = h('div', { class: 'archive-layout', 'data-view': presentation }, map, details);
+    const modes = [['graph', 'Grafik'], ['list', 'Liste']].map(([id, label]) => [id, h('button', {
+      type: 'button', 'aria-pressed': String(id === presentation), onclick: () => changeView(id)
+    }, label)]);
+    const toolbar = h('div', { class: 'archive-tools' }, search,
+      h('div', { class: 'archive-view-choice', role: 'group', 'aria-label': 'Arşiv görünümü' }, modes.map(([, button]) => button)));
+    view.append(h('div', { class: 'archive-browser' }, empty, toolbar, layout));
+    const rootPage = {};
     let roots = [];
     let selected = null;
     let activeButton = null;
     let searching = 0;
 
-    function node(name, path, result, entry, depth) {
-      return { name, path, result, entry, depth, children: null, expanded: false, page: 0 };
+    function node(name, path, result, entry, depth, parent = null) {
+      return { name, path, result, entry, depth, parent, children: null, expanded: false };
+    }
+
+    function changeView(id) {
+      if (id === presentation) return;
+      presentation = id;
+      store.set(VIEW_KEY, id);
+      content.className = 'archive-' + id;
+      layout.dataset.view = id;
+      for (const [name, button] of modes) button.setAttribute('aria-pressed', String(name === id));
+      for (let item = selected; item; item = item.parent) {
+        const siblings = item.parent?.children || roots;
+        const position = siblings.indexOf(item);
+        if (position >= 0) (item.parent || rootPage)[id] = Math.floor(position / PAGE_SIZE[id]);
+      }
+      paint();
+      if (activeButton) {
+        const row = activeButton.getBoundingClientRect();
+        const viewport = map.getBoundingClientRect();
+        if (row.left < viewport.left || row.right > viewport.right) map.scrollLeft += row.left - viewport.left - 12;
+        if (row.top < viewport.top || row.bottom > viewport.bottom) map.scrollTop += row.top - viewport.top - 12;
+      }
     }
 
     function folders(parent, entries) {
@@ -15123,20 +15170,22 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
         const parts = entry.path.split(/[\\/]/).filter(Boolean);
         const names = parts.length > 64 || !parts.length ? [entry.path] : parts;
         let branch = tree;
+        let owner = parent;
         let relative = '';
         const count = names.length - (entry.folder ? 0 : 1);
         for (let i = 0; i < count; i++) {
           relative += '/' + names[i];
           let folder = dirs.get(relative);
           if (!folder) {
-            folder = node(names[i], parent.path + ' › ' + relative.slice(1), null, null, parent.depth);
+            folder = node(names[i], parent.path + ' › ' + relative.slice(1), null, null, parent.depth, owner);
             folder.children = [];
             dirs.set(relative, folder);
             branch.push(folder);
           }
           branch = folder.children;
+          owner = folder;
         }
-        if (!entry.folder) branch.push(node(names.at(-1), parent.path + ' › ' + entry.path, entry.result, entry, parent.depth + 1));
+        if (!entry.folder) branch.push(node(names.at(-1), parent.path + ' › ' + entry.path, entry.result, entry, parent.depth + 1, owner));
       }
       return tree;
     }
@@ -15145,7 +15194,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
       if (item.children !== null) return;
       const { items, sfx } = StatScan.archiveTreeOf(item.result);
       if (items) item.children = folders(item, items);
-      else if (sfx) item.children = [node(sfx.path, item.path + ' › ' + sfx.path, sfx.result, sfx, item.depth + 1)];
+      else if (sfx) item.children = [node(sfx.path, item.path + ' › ' + sfx.path, sfx.result, sfx, item.depth + 1, item)];
       else if (!item.entry?.nested || !item.entry.read) item.children = [];
     }
 
@@ -15197,98 +15246,117 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     }
 
     function renderNodes(target, pager, items, state, filter) {
-      const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-      state.page = Math.min(state.page, pageCount - 1);
-      const start = state.page * PAGE_SIZE;
-      target.replaceChildren(...items.slice(start, start + PAGE_SIZE).map(item => graphNode(item, filter)));
+      const mode = presentation;
+      const size = PAGE_SIZE[mode];
+      const pageCount = Math.max(1, Math.ceil(items.length / size));
+      const page = Math.min(state[mode] || 0, pageCount - 1);
+      state[mode] = page;
+      const start = page * size;
+      target.replaceChildren(...items.slice(start, start + size).map(item => treeNode(item, filter)));
       pager.hidden = pageCount === 1;
       if (pager.hidden) { pager.replaceChildren(); return; }
 
       const changePage = (step) => {
-        const next = state.page + step;
+        const next = page + step;
         if (next < 0 || next >= pageCount) return;
-        state.page = next;
+        state[mode] = next;
         renderNodes(target, pager, items, state, filter);
         const nextButton = pager.querySelector(step < 0 ? '.archive-prev:not(:disabled)' : '.archive-next:not(:disabled)');
         (nextButton || pager.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
       };
       pager.replaceChildren(
-        h('button', { type: 'button', class: 'archive-prev', disabled: state.page === 0, 'aria-label': 'Önceki arşiv dalları', onclick: () => changePage(-1) }, '‹'),
-        h('span', { 'aria-live': 'polite' }, (state.page + 1) + ' / ' + pageCount),
-        h('button', { type: 'button', class: 'archive-next', disabled: state.page === pageCount - 1, 'aria-label': 'Sonraki arşiv dalları', onclick: () => changePage(1) }, '›')
+        h('button', { type: 'button', class: 'archive-prev', disabled: page === 0, 'aria-label': 'Önceki arşiv dalları', onclick: () => changePage(-1) }, '‹'),
+        h('span', { 'aria-live': 'polite' }, (page + 1) + ' / ' + pageCount),
+        h('button', { type: 'button', class: 'archive-next', disabled: page === pageCount - 1, 'aria-label': 'Sonraki arşiv dalları', onclick: () => changePage(1) }, '›')
       );
     }
 
-    function graphNode(item, filter) {
+    function treeNode(item, filter) {
+      const mode = presentation;
+      const graph = mode === 'graph';
       const filteredChildren = filter?.get(item);
       const expandable = !!(item.children?.length || (item.entry?.nested && item.entry.read) || StatScan.hasArchiveTree(item.result));
-      const indicator = expandable ? h('span', { class: 'archive-indicator', 'aria-hidden': 'true' }) : null;
+      const indicator = expandable && graph ? h('span', { class: 'archive-indicator', 'aria-hidden': 'true' }) : null;
       const badge = item.result && !item.result.staticSkipped
         ? h('span', { class: 'pill b' + band(item.result.score), 'aria-hidden': 'true' }, item.result.score) : null;
       const children = h('ul', { class: 'archive-branches' });
       const pager = h('div', { class: 'archive-pager', hidden: true });
       const subtree = h('div', { class: 'archive-subtree', hidden: true }, children, pager);
-      const page = filter ? { page: 0 } : item;
+      const page = filter ? {} : item;
       let open = expandable && (filter ? !!filteredChildren?.length : item.expanded);
       let ready = false;
-      let opening = false;
 
       function updateBranch() {
-        button.setAttribute('aria-expanded', String(open));
-        indicator.textContent = open ? '−' : '+';
+        (toggle || button).setAttribute('aria-expanded', String(open));
+        if (toggle) {
+          const label = open ? 'Arşiv dalını kapat' : 'Arşiv dalını aç';
+          toggle.setAttribute('aria-label', KT(label) + ' ' + item.name);
+          toggle.textContent = open ? '▾' : '▸';
+        } else {
+          indicator.textContent = open ? '−' : '+';
+        }
         subtree.hidden = !open;
       }
 
       async function showChildren() {
-        if (ready || opening) return;
+        if (ready) return;
+        ready = true;
         index(item);
         if (item.children === null) {
-          opening = true;
           children.replaceChildren(h('li', { class: 'fine', role: 'status' }, 'Arşiv açılıyor…'));
-          try {
-            item.children = folders(item, await StatScan.openArchiveTree(item.entry, item.depth));
-          } catch (error) {
+          item.loading ||= StatScan.openArchiveTree(item.entry, item.depth)
+            .then(entries => { item.children = folders(item, entries); })
+            .finally(() => { item.loading = null; });
+          try { await item.loading; }
+          catch (error) {
             children.replaceChildren(h('li', { class: 'fine', role: 'status' }, error.message));
+            ready = false;
             return;
-          } finally { opening = false; }
+          }
+          if (!slot.isConnected) return;
         }
+        if (mode !== presentation) return;
         if (!item.children.length) {
           children.replaceChildren(h('li', { class: 'fine' }, 'Listelenecek arşiv girdisi yok.'));
         } else {
           renderNodes(children, pager, filteredChildren?.length ? filteredChildren : item.children, page, filter);
         }
-        ready = true;
       }
 
+      async function changeBranch() {
+        const before = button.getBoundingClientRect().left;
+        open = !open;
+        if (!filter) item.expanded = open;
+        updateBranch();
+        if (open) await showChildren();
+        if (!graph || !button.isConnected) return;
+        map.scrollLeft += button.getBoundingClientRect().left - before;
+        const firstCard = open && children.querySelector(':scope > .archive-node > .archive-card-slot');
+        if (firstCard) {
+          const belowViewport = firstCard.getBoundingClientRect().bottom - map.getBoundingClientRect().bottom;
+          if (belowViewport > 0) map.scrollTop += belowViewport + 12;
+        }
+      }
+
+      const toggle = !graph && expandable ? h('button', { type: 'button', class: 'archive-toggle', onclick: changeBranch }) : null;
       const button = h('button', {
         type: 'button', class: 'archive-name', title: item.path, 'aria-pressed': String(item === selected),
-        onclick: async () => {
+        onclick: () => {
           activeButton?.setAttribute('aria-pressed', 'false');
           selected = item;
           activeButton = button;
           button.setAttribute('aria-pressed', 'true');
           renderDetails();
-          if (!expandable) return;
-          const before = button.getBoundingClientRect().left;
-          open = !open;
-          if (!filter) item.expanded = open;
-          updateBranch();
-          if (open) await showChildren();
-          if (!button.isConnected) return;
-          map.scrollLeft += button.getBoundingClientRect().left - before;
-          const firstCard = open && children.querySelector(':scope > .archive-node > .archive-card-slot');
-          if (firstCard) {
-            const belowViewport = firstCard.getBoundingClientRect().bottom - map.getBoundingClientRect().bottom;
-            if (belowViewport > 0) map.scrollTop += belowViewport + 12;
-          }
+          if (graph && expandable) void changeBranch();
         }
-      }, h('span', { class: 'archive-label' }, item.name), badge, indicator);
+      }, h('span', { class: 'archive-label' }, item.name), graph ? badge : null, indicator);
+      const slot = h('div', { class: 'archive-card-slot' }, toggle, button, graph ? null : badge);
       if (item === selected) activeButton = button;
       if (expandable) {
         updateBranch();
         if (open) void showChildren();
       }
-      return h('li', { class: 'archive-node' }, h('div', { class: 'archive-card-slot' }, button), subtree);
+      return h('li', { class: 'archive-node' }, slot, subtree);
     }
 
     function paint() {
@@ -15307,7 +15375,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
         for (const child of root.children || []) if (child.entry?.path === 'SFX arşivi') index(child);
       }
       const shown = roots.filter(matches);
-      renderNodes(list, pages, shown, { page: 0 }, filter);
+      renderNodes(list, pages, shown, {}, filter);
       if (!shown.length) list.append(h('li', { class: 'fine' }, 'Yüklenmiş arşiv dallarında eşleşme yok.'));
     }
 
@@ -15319,7 +15387,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
           list.replaceChildren();
           details.replaceChildren();
           empty.hidden = false;
-          search.hidden = layout.hidden = true;
+          toolbar.hidden = layout.hidden = true;
         }
         return;
       }
@@ -15333,17 +15401,17 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
       });
       if (!roots.some(root => previous.has(root.original))) {
         selected = null;
-        rootPage.page = 0;
+        rootPage.graph = rootPage.list = 0;
         search.value = '';
         map.scrollTop = map.scrollLeft = 0;
       }
       empty.hidden = !!roots.length;
-      search.hidden = layout.hidden = !roots.length;
+      toolbar.hidden = layout.hidden = !roots.length;
       renderDetails();
       paint();
     }
 
-    search.hidden = layout.hidden = true;
+    toolbar.hidden = layout.hidden = true;
     search.addEventListener('input', () => {
       clearTimeout(searching);
       searching = setTimeout(paint, 110);

@@ -19,8 +19,11 @@ try {
     ['launcher.jar', inner],
     ...Array.from({ length: 6 }, (_, i) => ['folder-' + (i + 1) + '/file.txt', 'fixture'])
   ]);
-  await page.locator('#file').setInputFiles({ name: 'outer.zip', mimeType: 'application/zip', buffer: Buffer.from(fixture) });
-  await page.getByRole('tab', { name: 'Arşiv Ağacı' }).click();
+  async function scanFixture() {
+    await page.locator('#file').setInputFiles({ name: 'outer.zip', mimeType: 'application/zip', buffer: Buffer.from(fixture) });
+    await page.getByRole('tab', { name: 'Arşiv Ağacı' }).click();
+  }
+  await scanFixture();
 
   const view = page.locator('#view-archive');
   const node = name => view.getByRole('button', { name, exact: true });
@@ -67,6 +70,26 @@ try {
 
   await search.fill('');
   await left.waitFor();
+  const listView = node('Liste');
+  const graphView = node('Grafik');
+  await listView.click();
+  assert.equal(await listView.getAttribute('aria-pressed'), 'true');
+  assert.equal(await node('readme.txt').getAttribute('aria-pressed'), 'true');
+  assert.equal(await view.locator('.archive-file-details h3').textContent(), 'readme.txt');
+  const [listLeft, listRight] = await Promise.all([left.boundingBox(), right.boundingBox()]);
+  assert.ok(listRight.y > listLeft.y + listLeft.height);
+  assert.ok(Math.abs(listLeft.x - listRight.x) < 35);
+  const listClose = node('Arşiv dalını kapat launcher.jar');
+  await listClose.click();
+  await node('readme.txt').waitFor({ state: 'hidden' });
+  await node('Arşiv dalını aç launcher.jar').click();
+  await node('readme.txt').waitFor();
+  await node('folder-5').click();
+  await graphView.click();
+  assert.equal(await graphView.getAttribute('aria-pressed'), 'true');
+  assert.equal(await node('folder-5').getAttribute('aria-pressed'), 'true');
+  await view.getByRole('button', { name: 'Önceki arşiv dalları' }).click();
+  await left.waitFor();
   await root.click();
   await left.waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 530, height: 760 });
@@ -75,8 +98,15 @@ try {
   const overflow = await view.locator('.archive-map').evaluate(el =>
     el.scrollWidth > el.clientWidth && el.getBoundingClientRect().right <= innerWidth);
   assert.equal(overflow, true);
+  await listView.click();
+  await page.reload();
+  await scanFixture();
+  await root.waitFor();
+  assert.equal(await listView.getAttribute('aria-pressed'), 'true');
+  await node('Arşiv dalını aç outer.zip').click();
+  await left.waitFor();
   assert.deepEqual(errors, []);
-  console.log('Archive graph: collapsed root, click-to-branch, dotted edges, paging, search, download and narrow viewport passed');
+  console.log('Archive views: graph geometry, list layout, state across views, persistence, search and download passed');
 } finally {
   await browser.close();
 }
