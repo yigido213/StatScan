@@ -739,8 +739,14 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.engine = current.makeEngine(directory, (best, fen, moves, scores, search) => {
       const move = options.auto ? chooseAutoMove(best, moves, options.strength) : best;
       draw(current, move, fen, scores?.get(move), search);
-    }, () => {
-      if (session === current && current.overlay === overlay) stop(ENGINE_NAMES[current.mode] + ' zaman sınırı içinde yanıt vermedi.');
+    }, (reason) => {
+      if (session !== current || current.overlay !== overlay) return;
+      const detail = {
+        startup: 'başlatılamadı.',
+        process: 'beklenmedik şekilde kapandı.',
+        search: 'bu konumu değerlendiremedi.',
+      }[reason] ?? 'zaman sınırı içinde yanıt vermedi.';
+      stop(ENGINE_NAMES[current.mode] + ' ' + detail);
     });
     current.lastReadAt = Date.now();
   }

@@ -1,6 +1,7 @@
 'use strict';
 
-const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const { fork } = require('node:child_process');
+const path = require('node:path');
 
 const VALUE = { p: 100, n: 320, b: 335, r: 510, q: 950, k: 0 };
 const MATE = 30000;
@@ -143,39 +144,58 @@ function analyze(Chess, { fen, count, ms, skill, searchMoves }) {
 }
 
 function createEngine(directory, onMove, onFailure, mode = 'local') {
-  const worker = new Worker(__filename, {
-    workerData: { rules: require('node:path').join(directory, 'chess.js'), mode },
+  const engine = fork(__filename, [path.join(directory, 'chess.js'), mode], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    execArgv: [],
+    windowsHide: true,
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
   let requested;
   let active;
   let deadline;
   let closed = false;
+  let ready = false;
+  const startup = setTimeout(() => fail('startup'), 10000);
 
   function close() {
     if (closed) return;
     closed = true;
+    clearTimeout(startup);
     clearTimeout(deadline);
-    void worker.terminate();
+    engine.kill();
   }
-  function fail() {
+  function fail(reason) {
     if (closed) return;
     close();
-    onFailure();
+    onFailure(reason);
   }
   function schedule() {
-    if (closed || active || !requested) return;
+    if (closed || !ready || active || !requested) return;
     active = requested;
-    deadline = setTimeout(fail, 3900);
-    worker.postMessage(active);
+    deadline = setTimeout(() => fail('timeout'), active.ms + 3000);
+    engine.send(active, error => { if (error) fail('process'); });
   }
-  worker.on('error', fail);
-  worker.on('exit', fail);
-  worker.on('message', result => {
+  engine.on('error', () => fail('process'));
+  engine.on('exit', () => fail(ready ? 'process' : 'startup'));
+  engine.on('message', message => {
+    if (closed) return;
+    if (message.ready) {
+      ready = true;
+      clearTimeout(startup);
+      schedule();
+      return;
+    }
+    if (!active) return;
     clearTimeout(deadline);
     const job = active;
     active = null;
-    if (!closed && requested === job) {
+    if (requested === job) {
       requested = null;
+      if (message.error) {
+        fail('search');
+        return;
+      }
+      const result = message.result;
       if (result?.moves.length) onMove(result.moves[0], job.fen, result.moves, new Map(result.scores), result.search);
     }
     schedule();
@@ -186,10 +206,19 @@ function createEngine(directory, onMove, onFailure, mode = 'local') {
   } };
 }
 
-if (!isMainThread && workerData) {
-  const { Chess } = require(workerData.rules);
-  const search = workerData.mode === 'expert' ? require('./chess-expert-engine.js').analyzeExpert : analyze;
-  parentPort.on('message', job => parentPort.postMessage(search(Chess, job)));
+if (require.main === module && process.send) {
+  const [, , rules, mode] = process.argv;
+  const { Chess } = require(rules);
+  const search = mode === 'expert' ? require('./chess-expert-engine.js').analyzeExpert : analyze;
+  process.on('message', job => {
+    try {
+      process.send({ result: search(Chess, job) });
+    } catch {
+      process.send({ error: true });
+    }
+  });
+  process.on('disconnect', () => process.exit());
+  process.send({ ready: true });
 }
 
 module.exports = { createEngine };
