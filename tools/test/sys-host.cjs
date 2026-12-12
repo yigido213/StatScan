@@ -83,6 +83,8 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
     ok(g.gpu.vramUsed === 6590 * 1048576 && g.gpu.vramTotal === 8188 * 1048576, 'sys:gpu: VRAM MB → bayt');
     ok(g.procs.length === 0 && g.ready === false, 'sys:gpu: süreç listesi ilk çağrıda arka planda hazırlanır (önbellek boş)');
     await new Promise((r) => setTimeout(r, 30)); tt += 10000;
+    const overview = await hg.handlers['sys:overview']();
+    ok(overview.gpu === g.gpu.util && overview.memory >= 0 && overview.memory <= 100 && !overview.procs, 'sys:overview: süreçleri taşımadan GPU ve RAM');
     const g2 = await hg.handlers['sys:gpu']();
     const a = g2.procs.find((x) => x.pid === 4242); ok(g2.ready && a && a.gpu === 40 && a.vram === 1073741824, 'sys:gpu: PID 4242 en meşgul motor yüzdesi (max 40, Copy 15) ve VRAM ayrıştırıldı (' + (a && a.gpu) + '%)');
     ok(g2.procs[0].pid === 4242 && g2.procs.some((x) => x.pid === 77 && x.gpu === 3 && x.vram === 0), 'sys:gpu: GPU kullanımına göre sıralı; yalnızca motor kullanan süreç de listelenir');
@@ -92,6 +94,6 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
 
   // --- host kaydi ---
   const { createHost } = require(path.join(__dirname, '../../app/desktop/host.js')); const hh = createHost({ service: { closeAll() {} }, sys: { platform: 'linux' } });
-  ok(['sys:procs', 'sys:sigs', 'sys:detail', 'sys:list', 'sys:net', 'sys:nethist', 'sys:netreset', 'sys:reveal', 'sys:kill', 'sys:gpu'].every((k) => typeof hh.handlers[k] === 'function'), 'createHost: 10 sys kanalı kayıtlı');
+  ok(['sys:procs', 'sys:sigs', 'sys:detail', 'sys:list', 'sys:net', 'sys:nethist', 'sys:netreset', 'sys:reveal', 'sys:kill', 'sys:gpu', 'sys:overview'].every((k) => typeof hh.handlers[k] === 'function'), 'createHost: 11 sys kanalı kayıtlı');
   console.log(bad ? '\n' + bad + ' HATA' : '\nTÜMÜ GEÇTİ'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('İSTİSNA', e); process.exit(2); });

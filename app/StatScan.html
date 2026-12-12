@@ -1275,7 +1275,7 @@ html:not([data-fx="off"]) .home h2::after { animation-name: kline; }
 
 /* arac kartlari: sirayla yaylanarak gelir, fareyi izleyen isik, egilme, parlama */
 html:not([data-fx="off"]) .toolgrid > * { animation: kcard var(--dur-slow) var(--ease) backwards; }
-html:not([data-fx="off"]) .toolgrid > :nth-child(1) { animation-delay: .35s; } html:not([data-fx="off"]) .toolgrid > :nth-child(2) { animation-delay: .45s; } html:not([data-fx="off"]) .toolgrid > :nth-child(3) { animation-delay: .55s; } html:not([data-fx="off"]) .toolgrid > :nth-child(4) { animation-delay: .65s; } html:not([data-fx="off"]) .toolgrid > :nth-child(5) { animation-delay: .75s; } html:not([data-fx="off"]) .toolgrid > :nth-child(n+6) { animation-delay: .85s; }
+html:not([data-fx="off"]) .toolgrid > :nth-child(2) { animation-delay: 25ms; } html:not([data-fx="off"]) .toolgrid > :nth-child(3) { animation-delay: 50ms; } html:not([data-fx="off"]) .toolgrid > :nth-child(n+4) { animation-delay: 75ms; }
 html:not([data-fx="off"]) .toolcard { --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; overflow: hidden; isolation: isolate; }
 html:not([data-fx="off"]) .toolcard:not(.empty):hover { transform: none; transition: transform .12s linear, border-color .2s, box-shadow .25s; }
 html:not([data-fx="off"]) .toolcard:not(.empty):active { transform: translateY(-1px) scale(.975); transition-duration: .1s; }
@@ -1620,6 +1620,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
     <div class="hero-copy">
       <div class="vy-label"><span>Veyra</span><a id="orbit-return" href="#/orbit">Yörünge</a></div>
       <h1 class="editorial" id="home-title" data-focus tabindex="-1"><span class="greeting">Hoş geldin,</span> <em class="tw" id="tw"><span class="ghost" aria-hidden="true"></span><span class="typed"></span></em></h1>
+  <p id="vy-question">Bugün hangi araçla başlayalım?</p>
   <div class="tools-row" id="tools-row"><button type="button" id="home-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Komut ara <kbd>Ctrl K</kbd></button><span id="name-slot"><button type="button" id="name-edit">Adı değiştir</button></span></div>
     </div>
     <span class="amber-object hero-mark" aria-hidden="true">
@@ -1628,14 +1629,22 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
     </span>
   </header>
   <section class="home-pins" aria-labelledby="home-pins-title">
-    <h2 id="home-pins-title">Sabitlenenler</h2>
-    <form class="tools-row" id="home-pin-form">
+    <div class="vy-head"><h2 id="home-pins-title">Sabitlenenler</h2>
+      <button id="pin-edit" type="button" aria-expanded="false" aria-controls="home-pin-form">+ Sabitle</button>
+      <a href="#/all" id="show-all">Tümü <span aria-hidden="true">→</span></a>
+    </div>
+    <form class="tools-row" id="home-pin-form" hidden>
       <select id="home-pin-select" aria-label="Sabitlenecek araç"></select>
       <button type="submit" id="home-pin-add">Sabitle</button>
     </form>
     <div class="toolgrid" id="home-pin-list"></div>
   </section>
-  <h2>Araçlar</h2>
+  <section id="overview"><div class="vy-head"><h2>Sistem durumu</h2><span id="monitor-status"></span></div>
+    <div id="metrics"></div>
+  </section>
+</section>
+<section id="app-all" class="home" hidden aria-labelledby="catalog-title">
+  <h1 id="catalog-title" data-focus tabindex="-1">Tüm araçlar</h1>
   <div id="toolgrid"></div>
   <h2>Çalışma alanı</h2>
   <ul class="facts" id="home-facts"></ul>
@@ -9266,7 +9275,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.2';
+  const KOVAN_VER = '1.1.3';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -14034,9 +14043,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'redact', cat: 'utility', name: 'Screenshot Redactor', icon: 'mask', beta: true, desc: 'Özel alanları opak kutularla kapatıp yeni bir PNG oluşturur.', actions: [] },
       { id: 'ocr', cat: 'belgeler', name: 'Screenshot OCR', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.', actions: [] },
       { id: 'admin', name: 'Yönetim', icon: 'key', owner: true, desc: 'Kurulum kimliği ve imzalı engelli listesi. Yalnızca sahip modunda görünür.', actions: [] }];
-    const ids = ['home', ...CATS.map((c) => 'c-' + c[0]), ...MODULES.map((m) => m.id)]; const nav = $('#side-nav'); const ownerBox = $('#side-owner'); const grid = $('#toolgrid'); let current = null; const linkOf = {};
+    const ids = ['home', 'all', ...CATS.map((c) => 'c-' + c[0]), ...MODULES.map((m) => m.id)]; const nav = $('#side-nav'); const ownerBox = $('#side-owner'); const grid = $('#toolgrid'); let current = null; const linkOf = {};
     const mk = (tag, attrs, html) => { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };
     const homeLink = mk('a', { class: 'nav-item', href: '#/home', 'data-route': 'home', title: 'Home' }, svg('home') + '<span>Ana sayfa</span>'); linkOf.home = homeLink; nav.append(homeLink);
+    const allTitle = KL.lang === 'en' ? 'All tools' : 'Tüm araçlar';
+    $('#catalog-title').textContent = allTitle;
+    const allLink = mk('a', { class:'nav-item', href:'#/all', 'data-route':'all', title:allTitle }, svg('plus') + '<span></span>');
+    allLink.lastChild.textContent = allTitle;
+    linkOf.all = allLink;
+    nav.append(allLink);
     const catOf = (m) => (CATS.some((c) => c[0] === m.cat) ? m.cat : null); const catGrid = {}; let prevSec = $('#app-home');
     /* kenar cubugunda yalniz Home + kategoriler; araclar kategori sayfasinda kart olarak listelenir */
     for (const [cid, cname, cicon, cdesc] of CATS) {
@@ -14164,7 +14179,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const pinAdd = $('#home-pin-add');
     const pinList = $('#home-pin-list');
     const pinKey = 'kovan.home.pins';
-    let pinned = [];
+    let pinned = ['statscan','lolcounter','taskmgr','mccompat'];
+    const editPins = $('#pin-edit');
+    const enHome = KL.lang === 'en';
+    if (enHome) {
+      $('#vy-question').textContent = 'Which tool would you like to start with?';
+      editPins.textContent = '+ Pin';
+      $('#show-all').firstChild.textContent = 'All ';
+      $('#overview h2').textContent = 'System status';
+    }
+    editPins.onclick = () => {
+      const form = $('#home-pin-form');
+      form.hidden = !form.hidden;
+      editPins.setAttribute('aria-expanded',String(!form.hidden));
+      if (!form.hidden) pinSelect.focus();
+    };
     try {
       const saved = JSON.parse(LS.get(pinKey));
       if (Array.isArray(saved)) pinned = [...new Set(saved.filter((id) => pinTools.some((tool) => tool.id === id)))];
@@ -14186,6 +14215,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const tool = pinTools.find((candidate) => candidate.id === id);
         const chip = mk('div', { class: 'home-pin' });
         const card = makeToolCard(tool);
+        const category = CATS.find(c => c[0] === tool.cat);
+        const sub = mk('span',{class:'pin-sub'});
+        const labels = { statscan:['StatScan','Dosya güvenliği'], lolcounter:['Blitz','Maç analizi'], taskmgr:['Görev Yöneticisi','Sistem izleme'], mccompat:['Mod uyumluluğu','Minecraft'] };
+        const labelPair = !enHome && labels[id];
+        if (labelPair) card.querySelector('h3').textContent = labelPair[0];
+        sub.textContent = labelPair ? labelPair[1] : KT(category[1]);
+        card.append(sub);
         const label = KT('{0} sabitlemesini kaldır', KT(tool.name));
         const remove = mk('button', { type: 'button', class: 'home-pin-remove', 'aria-label': label, title: label });
         remove.textContent = '×';
@@ -14193,7 +14229,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           pinned = pinned.filter((value) => value !== id);
           LS.set(pinKey, JSON.stringify(pinned));
           renderPins();
-          pinSelect.focus();
+          ($('#home-pin-form').hidden ? editPins : pinSelect).focus();
         });
         chip.append(card, remove);
         return chip;
@@ -14213,6 +14249,42 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     for (const [k, v] of [['Sürüm', 'Kovan ' + KOVAN_VER], ['StatScan', StatScan.version || ''], ['Çalışma biçimi', desktop ? 'Masaüstü uygulaması' : 'Tarayıcı sayfası']]) { const li = mk('li', {}, '<b></b><span></span>'); li.firstChild.textContent = k; li.lastChild.textContent = v; facts.append(li); }
     $('#side-ver').textContent = KOVAN_VER;
     $('#side-theme').addEventListener('click', () => $('#theme').click());
+    // One lightweight request per sample, no process enumeration or disk reads.
+    const overview = $('#overview'), statusText = $('#monitor-status');
+    const meters = (enHome ? ['CPU','Memory','GPU'] : ['İşlemci','Bellek','Ekran kartı']).map(label => {
+      const tile = mk('div',{class:'metric'},'<span></span><b>—</b><svg viewBox="0 0 116 40" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2"/></svg>');
+      tile.firstChild.textContent = label;
+      $('#metrics').append(tile);
+      return { value:tile.querySelector('b'), graph:tile.querySelector('polyline'), values:[] };
+    });
+    const monitor = window.statscanHost?.sysOverview;
+    if (!monitor) statusText.textContent = enHome ? 'Desktop only' : 'Masaüstü uygulamasında';
+    let sampleTimer, visiblePanel = false, sampling = false;
+    async function sample() {
+      clearTimeout(sampleTimer);
+      if (!monitor || sampling || !visiblePanel || document.hidden || current !== 'home') return;
+      sampling = true;
+      try {
+        const data = await monitor();
+        [data.cpu,data.memory,data.gpu].forEach((v,i) => {
+          const m = meters[i];
+          if (!Number.isFinite(v)) { m.value.textContent = '—'; m.graph.removeAttribute('points'); m.values.length = 0; return; }
+          m.value.textContent = enHome ? Math.round(v)+'%' : '%'+Math.round(v);
+          m.values.push(Math.max(0,Math.min(100,v)));
+          if (m.values.length > 30) m.values.shift();
+          m.graph.setAttribute('points', m.values.map((v,j) => (116-(m.values.length-1-j)*4)+','+(39-v*.38)).join(' '));
+        });
+        statusText.textContent = enHome ? 'Live' : 'Canlı';
+      } catch { statusText.textContent = enHome ? 'Unavailable' : 'Veri alınamadı'; }
+      finally {
+        sampling = false;
+        if (visiblePanel && !document.hidden && current === 'home') sampleTimer = setTimeout(sample, 3000);
+      }
+    }
+    if (monitor) {
+      new IntersectionObserver(([entry]) => { visiblePanel = entry.isIntersecting; sample(); }).observe(overview);
+      document.addEventListener('visibilitychange',sample);
+    }
     let ownerOn = false; const ownerIds = MODULES.filter((m) => m.owner).map((m) => m.id);
     function parse() { const h = location.hash; if (!h || h === '#/orbit') return 'orbit'; if (h === '#bilgi') return 'statscan'; const m = /^#\/([a-z0-9-]+)/.exec(h); if (m) return ids.includes(m[1]) && (ownerOn || !ownerIds.includes(m[1])) ? m[1] : 'home'; return null; }
     KovanAccess.onChange((s) => { const on = !!s.owner; if (on === ownerOn) return; ownerOn = on; for (const m of MODULES) if (m.owner) for (const n of m.nodes || []) n.hidden = !on || m.id === 'chess'; ownerBox.hidden = !on; if (!on && ownerIds.includes(current)) render('home'); else if (on) window.dispatchEvent(new Event('hashchange'));
@@ -14230,13 +14302,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         window.scrollTo(0, 0);
         return;
       }
-      if (wasOrbit) {
+      if (wasOrbit || id === 'all' || id === 'home') {
         window.scrollTo(0, 0);
         const page = $('#app-' + id);
         if (page) { page.tabIndex = -1; page.focus({ preventScroll:true }); }
       }
       const pl = parentOf(id); if (pl && linkOf[pl]) linkOf[pl].setAttribute('aria-current', 'page');
-      document.title = (id === 'home' ? 'Home' : id.startsWith('c-') ? KT(CATS.find((c) => 'c-' + c[0] === id)[1]) : KT(MODULES.find((m) => m.id === id).name)) + ' · ' + APP; if (id === 'home') startTyping();
+      document.title = (id === 'home' ? 'Home' : id === 'all' ? allTitle : id.startsWith('c-') ? KT(CATS.find((c) => 'c-' + c[0] === id)[1]) : KT(MODULES.find((m) => m.id === id).name)) + ' · ' + APP; if (id === 'home') startTyping();
     }
     function go(id) { if (id === current) return; if (location.hash !== '#/' + id) location.hash = '#/' + id; else render(id); }
     window.addEventListener('hashchange', () => { const r = parse(); if (r) render(r); });
@@ -15719,7 +15791,11 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     bar.setAttribute('aria-valuenow', Math.floor(value));
     $('#progpct').textContent = Math.floor(value) + '%';
   }
+  let lastPaint = 0;
   function onProgress(p, idx, total) {
+    const now = performance.now();
+    if (p.frac !== 1 && now-lastPaint < 32 && $('#proglabel').textContent === p.label) return;
+    lastPaint = now;
     $('#progfile').textContent = (total > 1 ? '(' + (idx + 1) + '/' + total + ') ' : '') + (p.file || '');
     $('#proglabel').textContent = p.label || 'Taranıyor';
     paintProgress(p.frac, idx, total);
@@ -15734,16 +15810,23 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     batchNote = batch ? (note || { folder: false, found: files.length, selected: files.length, skipped: new Map(), over: 0, promoted: 0 }) : null;
     if (batchNote) batchNote.selected = files.length;
     bui.shown = 100; bui.open.clear(); $('#prog').hidden = false; const lim = +$('#limit').value; const m = mode; const t00 = Date.now();
+    let lastYield = 0;
     results.length = 0; archiveBrowser.refresh(); $('#results').replaceChildren(); $('#exports').hidden = true; $('#exports').replaceChildren();
     for (let i = 0; i < files.length; i++) {
       const f = files[i]; $('#progext').textContent = (f.name.match(/\.([a-z0-9]{1,6})$/i) || ['', '·'])[1].toUpperCase(); $('#progfile').textContent = (files.length > 1 ? '(' + (i + 1) + '/' + files.length + ') ' : '') + f.name; $('#proglabel').textContent = 'Okunuyor · ' + fmt(f.size); $('#live').textContent = 'Taranıyor: ' + f.name; paintProgress(null, 0, 1);
-      await new Promise((r) => setTimeout(r, batch ? 0 : 30));
+      // Yield for input and painting without a fixed delay on every file.
+      if (!i || performance.now() - lastYield >= 12) {
+        if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+        else await new Promise(resolve => setTimeout(resolve, 0));
+        lastYield = performance.now();
+      }
       let r; try { await policyReady; r = await StatScan.scanFile(f, { mode: m, timeLimitMs: lim || undefined, rulePack, policy: curPolicy(), keepArchiveDownloads: true, cancel: () => cancelled, onProgress: (p) => onProgress(p, i, files.length) }); }
       catch (e) { const M = StatScan.MODES[m]; r = { name: f.name, type: 'Hata', size: f.size, entropy: 0, score: 0, ownScore: 0, verdict: 'Taranamadı', mode: m, modeLabel: M.label, partial: true, limits: [{ kind: 'error', msg: 'Dosya okunamadı veya taranamadı.' }], findings: [{ id: 'err', sev: 'info', w: 0, title: 'Dosya taranamadı', why: String(e && e.message || e), act: 'Dosyayı yeniden seç veya daha küçük parçalarla dene.', ev: [] }], info: {}, children: [], profile: [] }; }
       if (batch && files.length > 100 && r.info && r.info.classView) { delete r.info.classView; delete r.info.classViewCapped; batchNote.noViewer = true; }
       if (r && r.name) fileOf.set(r, f);
       try { if (r && r.name) HIST.add(HIST.entryOf(r, 'manual', { alert: r.verdict === 'Taranamadı' || (+r.score || 0) >= 30 })); } catch (e) { /* geçmiş yazılamadıysa tarama sürer */ }
-      if (batch) { results.push(r); scheduleRender(); } else { results.unshift(r); if (files.length > 1) render(); }
+      if (batch) results.push(r); else results.unshift(r);
+      if (i+1 < files.length) scheduleRender();
       $('#live').textContent = f.name + ' tarandı: ' + r.score + ' / 100, ' + r.verdict + (r.partial ? ' (kısmi)' : ''); if (cancelled) { if (batchNote) batchNote.cancelledLeft = files.length - i - 1; break; }
     }
     if (renderT) { clearTimeout(renderT); renderT = 0; }

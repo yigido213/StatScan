@@ -4,6 +4,8 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 
 ## Yörünge ve Veyra
 
+- #/home sabitlenen araçları ve sistem özetini gösterir. Tümü bağlantısı #/all kataloğunu açar. Panel görünürken sys:overview üç saniyede bir işlemci, RAM ve desteklenen GPU kullanımını getirir. StatScan run döngüsü dosya başına sabit bekleme yerine zaman bütçesiyle arayüze döner.
+
 - app/StatScan.html içinde boş adres veya #/orbit, Yörünge’yi açar. orbitScene, CATS bağlantıları ve dalış animasyonu aynı kabuktadır. #/home doğrudan Veyra’ya gider. kovanHeroMark, WebGL düğümünü çizer. Görünüm app/theme/workspace.css dosyasındadır.
 - riskLabel sonuç simgesini mevcut risk bandından seçer. Tarama animasyonu #prog görünürlüğünü izler. Kontroller tools/test/ui-fx.mjs, ui-shell.mjs ve ui-settings.mjs içindedir.
 

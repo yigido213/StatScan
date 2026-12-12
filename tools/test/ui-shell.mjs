@@ -14,7 +14,7 @@ await pg.goto(URL + '#/home');
 ok((await pg.title()) === 'Home · Kovan', 'başlık: Home · Kovan');
 ok(await pg.evaluate(() => !document.querySelector('#app-home').hidden && document.querySelector('#app-statscan').hidden), 'açılışta Home görünür, StatScan gizli');
 ok(await pg.evaluate(() => document.querySelector('#side-nav a[aria-current="page"]').dataset.route) === 'home', 'kenar çubuğunda Home seçili');
-const navTxt = await pg.evaluate(() => [...document.querySelectorAll('#side-nav .nav-item:not([hidden])')].map((a) => a.textContent.trim())); ok(JSON.stringify(navTxt) === JSON.stringify(['Ana sayfa', 'Güvenlik', 'Windows', 'Oyun', 'Minecraft', 'Kodlama', 'Belgeler', 'İnternet', 'Utility']), 'kenar çubuğu yalnız Home + 8 kategori (' + navTxt.join(', ') + ')');
+const navTxt = await pg.evaluate(() => [...document.querySelectorAll('#side-nav .nav-item:not([hidden])')].map((a) => a.textContent.trim())); ok(JSON.stringify(navTxt) === JSON.stringify(['Ana sayfa', 'Tüm araçlar', 'Güvenlik', 'Windows', 'Oyun', 'Minecraft', 'Kodlama', 'Belgeler', 'İnternet', 'Utility']), 'kenar çubuğu Home + Tüm araçlar + 8 kategori (' + navTxt.join(', ') + ')');
 const seen = []; for (let i = 0; i < 14; i++) { seen.push((await typed(pg)).length); await pg.clock.runFor(60); }
 ok(seen[0] < FULL.length && seen.some((n) => n > 0 && n < FULL.length), 'metin harf harf beliriyor (' + seen.slice(0, 8).join(',') + '…)'); ok(seen.every((n, i) => i === 0 || n >= seen[i - 1]), 'uzunluk yalnızca artıyor (geri gitmiyor)');
 await pg.clock.resume();
@@ -42,26 +42,25 @@ ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); con
   ok(await wp.evaluate(() => {
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
     const home = rect('#app-home'), stage = rect('.kstage'), hero = rect('.work-hero'), updater = rect('.upd-bar');
-    const categories = [...document.querySelectorAll('.home-tool-group')].map((group) => group.getBoundingClientRect());
-    const securityCards = [...document.querySelectorAll('#toolgrid [aria-labelledby="home-group-guvenlik"] .toolcard')];
-    const stacked = categories.length === 8 && categories.every((rect, index) =>
-      Math.abs(rect.left - hero.left) <= 1 && Math.abs(rect.right - hero.right) <= 1 &&
-      (index === 0 || rect.top >= categories[index - 1].bottom));
-    const toolsInOneRow = securityCards.length === 7 &&
-      new Set(securityCards.map((card) => Math.round(card.getBoundingClientRect().top))).size === 1;
     return home.width === stage.width && hero.left - stage.left <= 40 && stage.right - hero.right <= 40 &&
-      hero.height < 210 && hero.top >= updater.bottom && stacked && toolsInOneRow;
-  }), 'geniş Home: kategoriler alt alta, kategori kartları yan yana, güncelleyici başlığa değmez');
+      hero.height < 290 && hero.top >= updater.bottom && document.querySelector('#app-all').hidden &&
+      document.querySelectorAll('#metrics .metric').length === 3;
+  }), 'Veyra özeti ve sistem kartları görünür, katalog başlangıçta gizli');
+  await wp.click('#show-all');
+  await wp.waitForSelector('#app-all');
+  ok(await wp.locator('#toolgrid button.toolcard:visible').count() === 25 &&
+    await wp.locator('#toolgrid .home-tool-group:visible').count() === 8, 'Tümü sekiz kategoride 25 aracı açtı');
+  await wp.click('#side-nav [data-route=home]');
+  await wp.click('#pin-edit');
   ok(await wp.evaluate(() => {
     const form = document.querySelector('#home-pin-form').getBoundingClientRect();
     const pins = [...document.querySelectorAll('.home-pin')];
-    return pins.length === 2 && pins.every((pin) => {
+    return pins.length === 2 && pins.every(pin => {
       const box = pin.getBoundingClientRect();
-      const badge = pin.querySelector('.chip').getBoundingClientRect();
       const remove = pin.querySelector('.home-pin-remove').getBoundingClientRect();
-      return box.height <= 72 && box.width < 340 && box.left > form.right && badge.right < remove.left;
+      return box.top >= form.bottom && remove.right <= box.right && remove.bottom <= pin.querySelector('h3').getBoundingClientRect().top;
     });
-  }), 'geniş Home: pin seçici ve kartlar yan yana, sürüm etiketi kaldırma düğmesine değmez');
+  }), 'geniş Home: kayıtlı kartlar ve kaldırma düğmeleri ayrık');
   await wp.setViewportSize({ width: 390, height: 780 });
   ok(await wp.evaluate(() => {
     const form = document.querySelector('#home-pin-form').getBoundingClientRect();

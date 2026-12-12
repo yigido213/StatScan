@@ -33,7 +33,7 @@ await pg.waitForTimeout(120);
 ok(!(await pg.evaluate(() => document.documentElement.hasAttribute('data-fx'))), 'varsayılan: data-fx yok (animasyonlar açık)');
 await shot(pg, '01-acilis-120ms'); await pg.waitForTimeout(500); await shot(pg, '02-acilis-620ms');
 ok((await an(pg, '#app-home')).includes('vy-open'), 'Home görünümü vy-open ile giriyor (' + await an(pg, '#app-home') + ')');
-ok(/kcard/.test(await an(pg, '#toolgrid .home-tool-group .toolcard')), 'araç kartları kcard ile giriyor');
+ok(/kcard/.test(await an(pg, '#home-pin-list .home-pin')), 'araç kartları kcard ile giriyor');
 ok(/drift-up/.test(await an(pg, '.embers i')), 'kehribar kıvılcımları süzülüyor');
 ok(/amber-pulse/.test(await an(pg, '.amber-object', '::before')), 'kehribar ışığı hareket ediyor');
 ok(/khex/.test(await an(pg, '.side-brand svg path')), 'logo altıgenleri çiziliyor (khex)');
@@ -55,9 +55,9 @@ ok(JSON.stringify(rightPose) !== JSON.stringify(restPose) && JSON.stringify(left
 await pg.mouse.move(1, 1);
 await pg.waitForTimeout(950);
 ok(await pg.evaluate(() => !window.heroMarkPose || Math.abs(window.heroMarkPose[3]-1)<.01), 'imleç çıkınca amblem başlangıç boyutuna döner');
-const card = pg.locator('#toolgrid .toolcard:not(.empty)').first();
+const card = pg.locator('#home-pin-list .toolcard:not(.empty)').first();
 const bb = await card.boundingBox();
-await pg.mouse.move(bb.x + bb.width * .85, bb.y + bb.height * .2);
+await pg.mouse.move(bb.x + bb.width * .75, bb.y + bb.height * .55);
 await pg.waitForTimeout(250);
 ok(await card.evaluate((e) => parseFloat(e.style.getPropertyValue('--mx')) > 60), 'ışık imleci izler');
 ok(await card.evaluate((e) => getComputedStyle(e).transform.startsWith('matrix3d')), 'hover sırasında kart 3B eğilir');
@@ -112,15 +112,15 @@ ok(await pg.evaluate(() => !!document.querySelector('#st-fx') && document.queryS
 ok(/kpop/.test(await an(pg, '#settings')), 'ayar penceresi animasyonla açılıyor');
 await pg.click('#st-fx'); await pg.waitForTimeout(100);
 ok(await pg.evaluate(() => document.documentElement.getAttribute('data-fx') === 'off' && localStorage.getItem('kovan.fx') === '0'), 'anahtar kapatılınca data-fx="off" ve tercih kaydedildi');
-ok((await an(pg, '.side-brand svg path')) === 'none' && (await an(pg, '#toolgrid .home-tool-group .toolcard')) === 'none', 'kapalıyken animasyon adları none');
+ok((await an(pg, '.side-brand svg path')) === 'none' && (await an(pg, '#home-pin-list .home-pin')) === 'none', 'kapalıyken animasyon adları none');
 await pg.click('#st-fx'); await pg.waitForTimeout(80); ok(await pg.evaluate(() => !document.documentElement.hasAttribute('data-fx') && localStorage.getItem('kovan.fx') === null), 'tekrar açılınca geri döndü');
 ok(pg.errs.length === 0, 'konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
 
 // 2) kalici kapali tercih
 pg = await page({}, null, () => { try { localStorage.setItem('kovan.fx', '0'); } catch (e) { /* yoksay */ } }); await pg.goto(URL + '#/home'); await pg.waitForTimeout(200);
 ok(await pg.evaluate(() => document.documentElement.getAttribute('data-fx') === 'off'), 'kayıtlı tercih (kovan.fx=0) açılışta uygulandı');
-for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['#app-home', '::after'], ['.side-brand svg path'], ['.side-nav > .nav-item'], ['#toolgrid .home-tool-group .toolcard'], ['.facts > li']]) ok((await an(pg, sel, ps)) === 'none', 'animasyonlar kapalı: ' + sel + (ps || '') + ' → none');
-ok(await pg.evaluate(() => [...document.querySelectorAll('#toolgrid .home-tool-group .toolcard, .facts > li, #app-home .lead')].every((e) => getComputedStyle(e).opacity === '1' && getComputedStyle(e).transform === 'none')), 'kapalıyken kartlar, bilgi kutuları ve metin tam görünür, kaymış değil');
+for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['#app-home', '::after'], ['.side-brand svg path'], ['.side-nav > .nav-item'], ['#home-pin-list .home-pin'], ['.facts > li']]) ok((await an(pg, sel, ps)) === 'none', 'animasyonlar kapalı: ' + sel + (ps || '') + ' → none');
+ok(await pg.evaluate(() => [...document.querySelectorAll('#home-pin-list .home-pin, #metrics .metric')].every((e) => getComputedStyle(e).opacity === '1' && getComputedStyle(e).transform === 'none')), 'kapalıyken kartlar, bilgi kutuları ve metin tam görünür, kaymış değil');
 await pg.click('#home-search'); ok(!(await pg.evaluate(() => document.querySelector('#pal').classList.contains('kopen'))), 'kapalıyken palet efekti yok');
 const sb2 = await pg.locator('#home-search').boundingBox(); await pg.keyboard.press('Escape');
 await pg.mouse.move(sb2.x + 20, sb2.y + 10); await pg.mouse.down(); await pg.waitForTimeout(60); ok(await pg.evaluate(() => document.querySelectorAll('.kfx-rip').length) === 0, 'kapalıyken dalga yok'); await pg.mouse.up();
@@ -130,7 +130,7 @@ pg = await page({ reducedMotion: 'reduce' }, null, observeMark); await pg.goto(U
 await pg.click('#orbit-dive');
 await pg.waitForSelector('#app-home', { timeout: 1200 });
 await pg.waitForTimeout(200);
-for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['.side-brand svg path'], ['#toolgrid .home-tool-group .toolcard'], ['#tw .typed']]) ok((await an(pg, sel, ps)) === 'none', 'hareketi azalt: ' + sel + (ps || '') + ' → none');
+for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['.side-brand svg path'], ['#home-pin-list .home-pin'], ['#tw .typed']]) ok((await an(pg, sel, ps)) === 'none', 'hareketi azalt: ' + sel + (ps || '') + ' → none');
 ok(await pg.evaluate(() => getComputedStyle(document.querySelector('#tw .typed')).webkitTextFillColor !== 'rgba(0, 0, 0, 0)'), 'hareketi azalt: başlık metni saydam değil (görünür)');
 await pg.locator('.hero-mark[data-renderer]').waitFor();
 const reducedPose = await markPose(pg);

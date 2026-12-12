@@ -731,8 +731,16 @@ const SYSMOD = (() => {
       const by = new Map(); for (const c of connCache.list) { if (!by.has(c.pid)) by.set(c.pid, []); by.get(c.pid).push(c); } const byPid = new Map(list.map((p) => [p.pid, p]));
       for (const p of list) { const sig = p.path ? sigCache.get(p.path) || null : null; const par = byPid.get(p.ppid); const cs = by.get(p.pid) || []; const sc = scoreProc(p, sig, cs, { parentName: par ? String(par.name).toLowerCase() : '' }); p.score = sc.score; p.level = sc.level; p.why = sc.why.map((w) => w.text); p.sig = sig ? sig.status : ''; p.signer = sig ? sig.signer : ''; p.nconn = cs.filter((c) => c.state === 'Established').length; }
     }
-    function sysStats() {
-      const cpus = os.cpus() || []; let idle = 0, tot = 0; for (const c of cpus) { for (const k of Object.keys(c.times)) tot += c.times[k]; idle += c.times.idle; } let cpu = 0; if (prevCpu && tot > prevCpu.tot) cpu = Math.max(0, Math.min(100, (1 - (idle - prevCpu.idle) / (tot - prevCpu.tot)) * 100)); prevCpu = { idle, tot };
+    let overviewCpu = null;
+    function sysStats(overview = false) {
+      const cpus = os.cpus() || []; let idle = 0, tot = 0; for (const c of cpus) { for (const k of Object.keys(c.times)) tot += c.times[k]; idle += c.times.idle; } const previous = overview ? overviewCpu : prevCpu;
+      let cpu = overview ? null : 0;
+      if (previous && tot > previous.tot) cpu = Math.max(0, Math.min(100, (1 - (idle - previous.idle) / (tot - previous.tot)) * 100));
+      if (overview) {
+        overviewCpu = { idle, tot };
+        return { cpu, memory: 100 * (1 - os.freemem() / os.totalmem()) };
+      }
+      prevCpu = { idle, tot };
       let disk = null; try { const root = isWin() ? (process.env.SystemDrive || 'C:') + '\\' : '/'; const s = fs.statfsSync(root); disk = { root, total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch (e) { disk = null; }
       return { cpu, cores: NCPU, model: (cpus[0] && cpus[0].model) || '', memTotal: os.totalmem(), memFree: os.freemem(), uptime: os.uptime(), disk, host: os.hostname(), platform: plat() };
     }
@@ -757,9 +765,10 @@ const SYSMOD = (() => {
       const pids = new Set([...eng.keys(), ...mem.keys()]);
       return [...pids].map((pid) => { const em = eng.get(pid); const gpu = em && em.size ? Math.min(100, Math.max(...em.values())) : 0; return { pid, gpu, vram: mem.get(pid) || 0 }; }).filter((x) => x.gpu > 0 || x.vram > 0).sort((a, b) => b.gpu - a.gpu || b.vram - a.vram).slice(0, 300);
     }
-    async function gpuGet() {
+    async function gpuGet(totalsOnly = false) {
       const t = now();
       if (t - gpuTot.t > 2000 && !gpuTotBusy) { gpuTotBusy = true; gpuTot.t = t; try { gpuTot.data = await gpuTotals(); } catch (e) { gpuTot.data = null; } finally { gpuTotBusy = false; } }
+      if (totalsOnly) return gpuTot.data?.util ?? null;
       if (t - gpuPr.t > 8000 && !gpuPrBusy) { gpuPrBusy = true; gpuPr.t = t; gpuProcesses().then((l) => { gpuPr.list = l; gpuPr.ok = true; }).catch(() => { gpuPr.list = []; }).finally(() => { gpuPrBusy = false; }); }
       const names = new Map((procCache.list || []).map((p) => [p.pid, p]));
       const procs = gpuPr.list.map((x) => { const p = names.get(x.pid); return { pid: x.pid, name: p ? p.name : 'PID ' + x.pid, path: p ? p.path : '', gpu: x.gpu, vram: x.vram }; });
@@ -843,6 +852,7 @@ const SYSMOD = (() => {
         'sys:nethist': async () => { try { return { hist: history(), since: netStart }; } catch (e) { return errObj(e); } },
         'sys:netreset': async () => { hist.clear(); netStart = now(); return { ok: true, since: netStart }; },
         'sys:reveal': async (_e, pid) => { try { const n = asPid(pid); const p = (procCache.list || []).find((x) => x.pid === n); if (!p || !p.path) return { error: 'nopath', message: 'Bu sürecin dosya yolu okunamadı.' }; if (deps.showItemInFolder) deps.showItemInFolder(p.path); return { ok: true }; } catch (e) { return errObj(e); } },
+        'sys:overview': async () => ({ ...sysStats(true), gpu: await gpuGet(true) }),
         'sys:gpu': async () => { try { return await gpuGet(); } catch (e) { return errObj(e); } },
         'sys:kill': async (_e, pid) => {
           try {
