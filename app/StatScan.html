@@ -9275,7 +9275,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.3';
+  const KOVAN_VER = '1.1.4';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -14252,7 +14252,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     // One lightweight request per sample, no process enumeration or disk reads.
     const overview = $('#overview'), statusText = $('#monitor-status');
     const meters = (enHome ? ['CPU','Memory','GPU'] : ['İşlemci','Bellek','Ekran kartı']).map(label => {
-      const tile = mk('div',{class:'metric'},'<span></span><b>—</b><svg viewBox="0 0 116 40" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2"/></svg>');
+      const tile = mk('div',{class:'metric'},'<span></span><b>—</b><svg viewBox="0 0 116 40" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>');
       tile.firstChild.textContent = label;
       $('#metrics').append(tile);
       return { value:tile.querySelector('b'), graph:tile.querySelector('polyline'), values:[] };
@@ -14268,17 +14268,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const data = await monitor();
         [data.cpu,data.memory,data.gpu].forEach((v,i) => {
           const m = meters[i];
-          if (!Number.isFinite(v)) { m.value.textContent = '—'; m.graph.removeAttribute('points'); m.values.length = 0; return; }
+          if (!Number.isFinite(v)) { m.value.textContent = '—'; m.graph.removeAttribute('points'); m.graph.parentNode.removeAttribute('title'); m.values.length = 0; return; }
           m.value.textContent = enHome ? Math.round(v)+'%' : '%'+Math.round(v);
           m.values.push(Math.max(0,Math.min(100,v)));
           if (m.values.length > 30) m.values.shift();
-          m.graph.setAttribute('points', m.values.map((v,j) => (116-(m.values.length-1-j)*4)+','+(39-v*.38)).join(' '));
+          // Fit the available samples to the entire chart, including the first reading.
+          const readings = m.values.length === 1 ? [v, v] : m.values;
+          const low = Math.min(...readings), high = Math.max(...readings);
+          const range = Math.max(8, high - low);
+          const base = Math.max(0, Math.min(100-range, (low+high-range)/2));
+          const points = readings.map((value,j) => {
+            const x = 116*j/(readings.length-1);
+            const y = 35 - 30*(value-base)/range;
+            return x.toFixed(2)+','+y.toFixed(2);
+          });
+          m.graph.setAttribute('points', points.join(' '));
+          m.graph.parentNode.setAttribute('title', Math.floor(low)+'% – '+Math.ceil(high)+'%');
         });
         statusText.textContent = enHome ? 'Live' : 'Canlı';
       } catch { statusText.textContent = enHome ? 'Unavailable' : 'Veri alınamadı'; }
       finally {
         sampling = false;
-        if (visiblePanel && !document.hidden && current === 'home') sampleTimer = setTimeout(sample, 3000);
+        if (visiblePanel && !document.hidden && current === 'home') sampleTimer = setTimeout(sample, 1000);
       }
     }
     if (monitor) {

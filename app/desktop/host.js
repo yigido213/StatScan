@@ -852,7 +852,14 @@ const SYSMOD = (() => {
         'sys:nethist': async () => { try { return { hist: history(), since: netStart }; } catch (e) { return errObj(e); } },
         'sys:netreset': async () => { hist.clear(); netStart = now(); return { ok: true, since: netStart }; },
         'sys:reveal': async (_e, pid) => { try { const n = asPid(pid); const p = (procCache.list || []).find((x) => x.pid === n); if (!p || !p.path) return { error: 'nopath', message: 'Bu sürecin dosya yolu okunamadı.' }; if (deps.showItemInFolder) deps.showItemInFolder(p.path); return { ok: true }; } catch (e) { return errObj(e); } },
-        'sys:overview': async () => ({ ...sysStats(true), gpu: await gpuGet(true) }),
+        'sys:overview': async () => {
+          const gpu = gpuGet(true);
+          if (!overviewCpu) {
+            sysStats(true);
+            await new Promise(resolve => setTimeout(resolve, 150));
+          }
+          return { ...sysStats(true), gpu: await gpu };
+        },
         'sys:gpu': async () => { try { return await gpuGet(); } catch (e) { return errObj(e); } },
         'sys:kill': async (_e, pid) => {
           try {

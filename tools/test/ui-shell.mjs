@@ -30,6 +30,8 @@ ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); con
 {
   const wp = await page({ reducedMotion: 'reduce' }, { width: 1851, height: 982 });
   await wp.addInitScript(() => {
+    let count = 0;
+    window.statscanHost = { sysOverview: async () => ({cpu: 20 + count++, memory:68, gpu:42}) };
     if (!localStorage.getItem('kovan.home.pins')) localStorage.setItem('kovan.home.pins', JSON.stringify(['lolcounter', 'statscan']));
   });
   await wp.goto(URL + '#/home');
@@ -46,6 +48,13 @@ ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); con
       hero.height < 290 && hero.top >= updater.bottom && document.querySelector('#app-all').hidden &&
       document.querySelectorAll('#metrics .metric').length === 3;
   }), 'Veyra özeti ve sistem kartları görünür, katalog başlangıçta gizli');
+  await wp.waitForSelector('#metrics polyline[points]');
+  const fullWidth = () => wp.evaluate(() => [...document.querySelectorAll('#metrics polyline')].every(line =>
+    line.points.length >= 2 && line.points[0].x === 0 && line.points[line.points.length-1].x === 116 &&
+    Math.abs(line.getBoundingClientRect().width-line.ownerSVGElement.getBoundingClientRect().width) < 1));
+  ok(await fullWidth(), 'İlk ölçümde üç grafik de tüm çizim alanını kaplar');
+  await wp.waitForFunction(() => document.querySelector('#metrics polyline').points.length >= 3);
+  ok(await fullWidth(), 'Yeni ölçümler grafiğin tamamına yayılır');
   await wp.click('#show-all');
   await wp.waitForSelector('#app-all');
   ok(await wp.locator('#toolgrid button.toolcard:visible').count() === 25 &&
