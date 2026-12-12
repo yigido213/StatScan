@@ -248,7 +248,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   engineFactory, mouseFactory = createChessMouse }) {
   let session;
   let status = 'Kapalı';
-  let options = { engine: 'stockfish', predict: 0, auto: false, strength: 100, moveDelaySeconds: -1, botRematch: false };
+  let options = { engine: 'stockfish', predict: 0, auto: false, strength: 100, moveDelaySeconds: -1,
+    botRematch: false, showInsights: true };
   function analyzeMove(current) {
     const adjustable = current.mode === 'stockfish' || current.mode === 'local';
     const count = adjustable && options.auto && options.strength < 100 ? 3 : 1;
@@ -285,6 +286,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.insightWindow = null;
   }
   async function showInsights(current, suggestion) {
+    if (!options.showInsights) return;
     const bounds = insightBounds(current.overlay.getBounds(), current.display.workArea || current.display.bounds);
     if (!bounds) return;
     if (!current.insightWindow) {
@@ -293,7 +295,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.insightReady = loadOverlayWindow(window, insightPage());
     }
     const window = current.insightWindow;
-    const valid = () => session === current && current.insightWindow === window && current.suggestion === suggestion &&
+    const valid = () => options.showInsights && session === current && current.insightWindow === window && current.suggestion === suggestion &&
       current.fen === suggestion.fen;
     await current.insightReady;
     if (!valid()) return;
@@ -316,6 +318,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (valid()) showOverlayWindow(window);
   }
   function analyzeInsights(current, suggestion, variation) {
+    if (!options.showInsights) return;
     const area = current.display.workArea || current.display.bounds;
     if (!insightBounds(current.overlay.getBounds(), area)) return;
     const game = new current.Chess(suggestion.fen);
@@ -431,11 +434,13 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       auto: value?.auto === true && (!session || session.stopShortcut !== false),
       strength: Number.isInteger(value?.strength) ? Math.max(0, Math.min(100, value.strength)) : options.strength,
       botRematch: typeof value?.botRematch === 'boolean' ? value.botRematch : options.botRematch,
+      showInsights: typeof value?.showInsights === 'boolean' ? value.showInsights : options.showInsights,
       moveDelaySeconds: Number.isInteger(value?.moveDelaySeconds)
         ? Math.max(-1, Math.min(10, value.moveDelaySeconds)) : options.moveDelaySeconds
     };
     if (!canUse()) return false;
     const changed = options.predict !== next.predict;
+    const insightsChanged = options.showInsights !== next.showInsights;
     const movePolicyChanged = options.strength !== next.strength ||
       (options.auto !== next.auto && next.strength < 100);
     options = next;
@@ -450,6 +455,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       hide(session);
       clearReplies(session);
       analyzeMove(session);
+    }
+    if (session && insightsChanged) {
+      if (!next.showInsights) closeInsights(session);
+      else if (session.suggestion) analyzeInsights(session, session.suggestion, session.suggestion.variation);
     }
     if (session && changed) {
       session.predictor?.close();
@@ -549,7 +558,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       current.promotion = update.promotion ? move : null;
       showOverlayWindow(window);
       const range = moveDelayRange(new current.Chess(fen), variation, search);
-      current.suggestion = { move, fen, shownAt: performance.now(), randomDelayMs: sampleMoveDelay(range) };
+      current.suggestion = { move, fen, variation, shownAt: performance.now(), randomDelayMs: sampleMoveDelay(range) };
       status = update.status;
       predictAfterSuggestion(current, move, fen);
       analyzeInsights(current, current.suggestion, variation);

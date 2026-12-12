@@ -9636,6 +9636,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('option', { value: '3' }, 'Çoklu tahmin · 3 hamle'));
     const auto = h('input', { id: 'chess-auto', type: 'checkbox' });
     const botRematch = h('input', { id: 'chess-bot-rematch', type: 'checkbox', disabled: true });
+    const insightCards = h('input', { id: 'chess-insight-cards', type: 'checkbox', checked: true, disabled: true });
     const moveDelay = h('select', { id: 'chess-move-delay' },
       h('option', { value: '-1' }, 'Konuma göre · 20 sn’ye kadar'),
       h('option', { value: '0' }, 'Beklemeden'),
@@ -9654,7 +9655,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-predict' }, 'Rakip tahmini'), predict,
           h('label', {}, auto, ' Otomatik oyna'), h('label', { for: 'chess-move-delay' }, 'Hamle öncesi bekleme'), moveDelay),
         h('div', { class: 'cv-actions' }, h('label', { for: 'chess-strength' }, 'Hamle gücü'), strength, strengthValue),
-        h('div', { class: 'cv-actions' }, h('label', {}, botRematch, ' Bot maçı bitince rövanş başlat')),
+        h('div', { class: 'cv-actions' }, h('label', {}, insightCards, ' Analiz kartlarını göster'),
+          h('label', {}, botRematch, ' Bot maçı bitince rövanş başlat')),
         h('p', { class: 'cv-file' }, 'Bot maçlarında tahtayı önde tut. F9 takibi durdurur. Terfi taşını menüden sen seçersin.')),
       preview);
     let checking = false;
@@ -9675,6 +9677,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           auto.checked = state.options.auto;
           botRematch.checked = state.options.botRematch === true;
           botRematch.disabled = !state.allowed || !auto.checked;
+          insightCards.checked = state.options.showInsights !== false;
+          insightCards.disabled = !state.allowed;
           auto.disabled = moveDelay.disabled = !state.allowed;
           moveDelay.value = String(state.options.moveDelaySeconds ?? -1);
           predict.value = String(state.options.predict);
@@ -9700,11 +9704,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     async function saveOptions() {
       await host?.chessOptions?.({
         engine: engine.value, predict: Number(predict.value), auto: auto.checked, strength: strength.valueAsNumber,
-        moveDelaySeconds: Number(moveDelay.value), botRematch: botRematch.checked
+        moveDelaySeconds: Number(moveDelay.value), botRematch: botRematch.checked, showInsights: insightCards.checked
       }).catch(() => {});
       await refresh();
     }
     strength.oninput = () => { strengthValue.value = '%' + strength.value; };
+    insightCards.onchange = saveOptions;
     engine.onchange = botRematch.onchange = moveDelay.onchange = strength.onchange = predict.onchange = auto.onchange = saveOptions;
     window.addEventListener('hashchange', () => setTimeout(refresh, 0));
     setInterval(refresh, 750);
