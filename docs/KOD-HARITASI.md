@@ -6,7 +6,7 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 
 - Orbit aksiyonları kovan.orbit.actions anahtarında araç veya komut kimliği olarak saklanır. makePlanet kürenin dokusunu ve yüzey normallerini önceden hesaplar. Sürükleme iki eksende çalışır.
 
-- #/home sabitlenen araçları ve sistem özetini gösterir. Tümü bağlantısı #/all kataloğunu açar. Panel görünürken sys:overview yaklaşık saniyede bir işlemci, RAM ve desteklenen GPU kullanımını getirir. StatScan run döngüsü dosya başına sabit bekleme yerine zaman bütçesiyle arayüze döner.
+- #/home sabitlenen araçları ve sistem özetini gösterir. Tümü bağlantısı #/all kataloğunu açar. sys:overview ilk çağrıda ana işlemde saniyelik örneklemeyi başlatır. Son 30 ölçüm ekran değişse veya pencere küçülse de bellekte tutulur. Panel yalnız görünürken çizilir, ara yüzdeler geçmişe eklenmez. StatScan run döngüsü dosya başına sabit bekleme yerine zaman bütçesiyle arayüze döner.
 
 - app/StatScan.html içinde boş adres veya #/orbit, Orbit’yi açar. orbitScene, CATS bağlantıları ve dalış animasyonu aynı kabuktadır. #/home doğrudan Veyra’ya gider. kovanHeroMark, WebGL düğümünü çizer. Görünüm app/theme/workspace.css dosyasındadır.
 - riskLabel sonuç simgesini mevcut risk bandından seçer. Tarama animasyonu #prog görünürlüğünü izler. Kontroller tools/test/ui-fx.mjs, ui-shell.mjs ve ui-settings.mjs içindedir.

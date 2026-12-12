@@ -5,6 +5,35 @@ const URL = new globalThis.URL('../../app/StatScan.html', import.meta.url).href;
 const b = await chromium.launch({ args: ['--no-sandbox'] });
 async function page(opts, vp) { const ctx = await b.newContext(Object.assign({ viewport: vp || { width: 1280, height: 900 } }, opts || {})); const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message)); pg.on('console', (m) => m.type() === 'error' && pg.errs.push(m.text())); return pg; }
 const typed = (pg) => pg.textContent('#tw .typed');
+// Meter animation must not add interpolated numbers to the actual history.
+{
+  const dash = await page({ reducedMotion:'no-preference' });
+  await dash.addInitScript(() => {
+    window.readings = [33];
+    window.statscanHost = { sysOverview: async () => ({
+      cpu:readings.at(-1), memory:64, gpu:37, history:readings.map(cpu=>({cpu,memory:64,gpu:37}))
+    }) };
+  });
+  await dash.goto(URL + '#/home');
+  await dash.waitForFunction(() => document.querySelector('.metric b').textContent === '%33');
+  await dash.evaluate(() => {
+    const label = document.querySelector('.metric b');
+    window.steps = [label.textContent];
+    new MutationObserver(() => steps.push(label.textContent)).observe(label,{childList:true});
+    readings.push(29);
+  });
+  await dash.waitForFunction(() => steps.includes('%29'));
+  const steps = await dash.evaluate(() => window.steps.join(','));
+  ok(steps === '%33,%32,%31,%30,%29', 'Yüzde geri sayımı ' + steps);
+  ok(await dash.evaluate(() => document.querySelector('.metric polyline').points.length === 2), 'Ara sayılar grafik geçmişine eklenmez');
+  await dash.click('#show-all');
+  await dash.waitForSelector('#app-all');
+  await dash.evaluate(() => readings.push(31,32,37));
+  await dash.click('[data-route=home]');
+  await dash.waitForFunction(() => document.querySelector('.metric polyline').points.length === 5);
+  ok(!dash.errs.length, 'Geri dönünce arka plan geçmişi tek seferde yüklenir');
+  await dash.close();
+}
 // 1) normal hareket: yazma animasyonu
 let pg = await page({ reducedMotion: 'no-preference' });
 const testStart = Date.now();

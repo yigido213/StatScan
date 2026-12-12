@@ -9283,7 +9283,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.5';
+  const KOVAN_VER = '1.1.6';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -14268,18 +14268,57 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const monitor = window.statscanHost?.sysOverview;
     if (!monitor) statusText.textContent = enHome ? 'Desktop only' : 'Masaüstü uygulamasında';
     let sampleTimer, visiblePanel = false, sampling = false;
+    function countTo(m, target) {
+      if (m.target === target && (m.frame || m.display === target)) return;
+      cancelAnimationFrame(m.frame);
+      m.target = target;
+      const show = n => {
+        m.display = n;
+        m.value.textContent = n === null ? '—' : enHome ? n+'%' : '%'+n;
+      };
+      const from = m.display;
+      const distance = Math.abs(target-from);
+      if (target === null || from == null || !distance || reduceMQ.matches || document.documentElement.dataset.fx === 'off') {
+        m.frame = 0;
+        show(target);
+        return;
+      }
+      const duration = Math.min(650, distance*90);
+      const start = performance.now();
+      function tick(now) {
+        m.frame = 0;
+        const progress = Math.min(1, Math.max(0, (now-start)/duration));
+        const due = Math.floor(distance*progress);
+        // Small changes must show each integer even after a slow frame.
+        const steps = distance <= 10 ? Math.min(due, Math.abs(m.display-from)+1) : due;
+        const next = from + Math.sign(target-from)*steps;
+        if (next !== m.display) show(next);
+        if (next !== target) m.frame = requestAnimationFrame(tick);
+      }
+      m.frame = requestAnimationFrame(tick);
+    }
     async function sample() {
       clearTimeout(sampleTimer);
+      if (!visiblePanel || document.hidden) {
+        for (const m of meters) { cancelAnimationFrame(m.frame); m.frame = 0; m.display = null; }
+        return;
+      }
       if (!monitor || sampling || !visiblePanel || document.hidden || current !== 'home') return;
       sampling = true;
       try {
         const data = await monitor();
-        [data.cpu,data.memory,data.gpu].forEach((v,i) => {
+        if (document.hidden || !visiblePanel || current !== 'home') return;
+        ['cpu','memory','gpu'].forEach((key,i) => {
+          const v = data[key];
           const m = meters[i];
-          if (!Number.isFinite(v)) { m.value.textContent = '—'; m.graph.removeAttribute('points'); m.graph.parentNode.removeAttribute('title'); m.values.length = 0; return; }
-          m.value.textContent = enHome ? Math.round(v)+'%' : '%'+Math.round(v);
-          m.values.push(Math.max(0,Math.min(100,v)));
-          if (m.values.length > 30) m.values.shift();
+          if (!Number.isFinite(v)) { countTo(m,null); m.graph.removeAttribute('points'); m.graph.parentNode.removeAttribute('title'); m.values.length = 0; return; }
+          countTo(m, Math.round(v));
+          if (Array.isArray(data.history)) {
+            m.values = data.history.map(point => point[key]).filter(Number.isFinite);
+          } else {
+            m.values.push(Math.max(0,Math.min(100,v)));
+            if (m.values.length > 30) m.values.shift();
+          }
           // Fit the available samples to the entire chart, including the first reading.
           const readings = m.values.length === 1 ? [v, v] : m.values;
           const low = Math.min(...readings), high = Math.max(...readings);
@@ -14301,6 +14340,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       }
     }
     if (monitor) {
+      // Start sampling on Orbit, before the dashboard is first opened.
+      monitor().catch(() => {});
       new IntersectionObserver(([entry]) => { visiblePanel = entry.isIntersecting; sample(); }).observe(overview);
       document.addEventListener('visibilitychange',sample);
     }

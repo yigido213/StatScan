@@ -841,6 +841,36 @@ const SYSMOD = (() => {
       }; if (!Q[kind]) return { error: 'bad', message: 'Geçersiz liste.' };
       const items = parseJson(await winPS(Q[kind], run, 60000)); return { items: items.slice(0, 5000) };
     }
+    // The renderer may be throttled while minimized. Keep one bounded history
+    // in the main process, independent of the active tool and of UI refreshes.
+    const overviewHistory = [];
+    let overviewTimer, overviewReady;
+    function recordOverview() {
+      const point = { ...sysStats(true), gpu: gpuTot.data?.util ?? null };
+      overviewHistory.push(point);
+      if (overviewHistory.length > 30) overviewHistory.shift();
+      // A slow GPU query must not block the CPU or memory samples.
+      gpuGet(true).then(value => { point.gpu = value; }).catch(() => { point.gpu = null; });
+    }
+    function stopOverview() {
+      clearInterval(overviewTimer);
+      overviewTimer = overviewReady = overviewCpu = null;
+      overviewHistory.length = 0;
+    }
+    async function overview(event) {
+      if (!overviewReady) {
+        sysStats(true);
+        event?.sender?.once('destroyed', stopOverview);
+        overviewReady = new Promise(resolve => setTimeout(resolve, 150));
+        const pending = overviewReady;
+        await pending;
+        if (pending !== overviewReady) return { history: [] };
+        recordOverview();
+        overviewTimer = setInterval(recordOverview, 1000);
+        overviewTimer.unref();
+      } else await overviewReady;
+      return { ...overviewHistory.at(-1), history: overviewHistory.slice() };
+    }
     return {
       procs, sysStats, net, history, detail, listOf, sigs, ipClass, sigCache: () => sigCache,
       handlers: {
@@ -852,14 +882,7 @@ const SYSMOD = (() => {
         'sys:nethist': async () => { try { return { hist: history(), since: netStart }; } catch (e) { return errObj(e); } },
         'sys:netreset': async () => { hist.clear(); netStart = now(); return { ok: true, since: netStart }; },
         'sys:reveal': async (_e, pid) => { try { const n = asPid(pid); const p = (procCache.list || []).find((x) => x.pid === n); if (!p || !p.path) return { error: 'nopath', message: 'Bu sürecin dosya yolu okunamadı.' }; if (deps.showItemInFolder) deps.showItemInFolder(p.path); return { ok: true }; } catch (e) { return errObj(e); } },
-        'sys:overview': async () => {
-          const gpu = gpuGet(true);
-          if (!overviewCpu) {
-            sysStats(true);
-            await new Promise(resolve => setTimeout(resolve, 150));
-          }
-          return { ...sysStats(true), gpu: await gpu };
-        },
+        'sys:overview': overview,
         'sys:gpu': async () => { try { return await gpuGet(); } catch (e) { return errObj(e); } },
         'sys:kill': async (_e, pid) => {
           try {

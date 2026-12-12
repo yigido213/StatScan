@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- 2026-12-13 — Kovan 1.1.6. Veyra sayaç geçişleri ve arka planda sürdürülen 30 ölçümlük sistem geçmişi.
 - 2026-12-13 — Kovan 1.1.5. Orbit giriş ekranına aksiyonlar ve iki eksende sürüklenebilen halkalı gezegen eklendi. Doku, yüzey normalleri ve yıldızlar önbelleğe alındı.
 - 2026-12-12 — Kovan 1.1.4. Sistem grafikleri mevcut ölçümleri ilk değerden itibaren tüm grafik genişliğine yayıyor.
 - 2026-12-12 — Codex, Kovan 1.1.3. Veyra sabitlenenler ve canlı sistem özeti, Tümü kataloğu ve StatScan tarama arayüzünde bekleme ve çizim optimizasyonu.
