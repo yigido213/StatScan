@@ -18,9 +18,42 @@ const observeMark = () => {
 };
 const markPose = (pg) => pg.evaluate(() => window.heroMarkPose || document.querySelector('.hero-mark-flat').style.transform);
 
+// Explicit rotation works even when automatic motion is disabled.
+{
+  const orbit = await page({ reducedMotion:'reduce' });
+  await orbit.goto(URL);
+  const pixels = () => orbit.locator('#orbit-art').evaluate(c => c.toDataURL());
+  await orbit.waitForTimeout(250);
+  const initial = await pixels();
+  await orbit.mouse.move(640,430);
+  await orbit.mouse.down();
+  await orbit.mouse.move(720,430,{steps:4});
+  const horizontal = await pixels();
+  await orbit.mouse.move(720,520,{steps:4});
+  const vertical = await pixels();
+  await orbit.mouse.move(790,590,{steps:4});
+  await orbit.mouse.up();
+  const diagonal = await pixels();
+  ok(initial !== horizontal && horizontal !== vertical && vertical !== diagonal, 'Küre yatay, dikey ve çapraz sürüklenir');
+  await orbit.click('#action-add');
+  await orbit.fill('#action-search','StatScan');
+  await orbit.getByRole('button',{name:/StatScan: Bilgi/}).click();
+  await orbit.click('#action-done');
+  await orbit.reload();
+  await orbit.locator('#orbit-actions button').first().click();
+  await orbit.waitForSelector('#app-statscan #view-info',{timeout:4000});
+  ok(!orbit.errs.length,'Seçilen komut yeniden yüklemede korunur ve Bilgi sekmesini açar');
+  await orbit.goto(URL);
+  await orbit.click('#action-add');
+  await orbit.click('#action-list [aria-pressed=true]');
+  await orbit.click('#action-done');
+  ok(await orbit.locator('#orbit-actions button').count() === 1, 'Aksiyon kaldırılabilir');
+  await orbit.close();
+}
+
 // 1) animasyonlar acik
 let pg = await page({}, null, observeMark); await pg.goto(URL);
-ok(await pg.locator('#orbit .orbit-link').count() === 8, 'Yörünge sekiz kategoriyle açılıyor');
+ok(await pg.locator('#orbit .orbit-link').count() === 8, 'Orbit sekiz kategoriyle açılıyor');
 await pg.click('#orbit-dive');
 ok(await pg.locator('#orbit.flying').isVisible(), 'Kovan’a dal geçişi başladı');
 await pg.waitForSelector('#app-home');

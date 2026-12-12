@@ -372,7 +372,7 @@ button[data-tone]:disabled { opacity:.55; }
   html:not([data-fx="off"]) button[data-tone]:active:not(:disabled) { scale:.975; }
 }
 
-/* Yörünge • Veyra */
+/* Orbit • Veyra */
 :root[data-palette=veyra] { --palette-hue:250; --palette-sat:72%; }
 :root[data-palette=veyra]:not([data-theme=light]) {
   --bg:#0b0c14; --surface:#141521; --surface2:#1d1e31; --modal:#1c1d2e;
@@ -571,3 +571,30 @@ html #settings #st-flowedit:active { transform:none; }
 #app-home .hero-mark .embers { display:block; }
 #app-home .hero-mark .embers i { background:var(--accent); }
 @container (max-width:520px) { #vy-question { display:none; } }
+
+/* Orbit hızlı aksiyonları */
+#orbit-sky { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#orbit-art { touch-action:none; }
+#orbit-actions { position:absolute; bottom:1.6%; z-index:1; justify-self:center; display:flex; gap:7px; overflow-x:auto; max-width:94%; padding:4px; scrollbar-width:thin; }
+#orbit-actions button, #action-picker button {
+  padding:8px 14px; background:#103235; color:#d9fff7; border:1px solid #80ffdc40;
+  font:550 13px var(--f-body); border-radius:22px; white-space:nowrap;
+}
+#orbit-actions #action-add { color:var(--mint); border-style:dashed; position:sticky; right:0; }
+#orbit-actions button:hover, #action-picker button:hover, #action-picker button[aria-pressed=true] {
+  border-color:var(--mint); color:var(--mint); background:#164542;
+}
+#orbit.flying #orbit-actions { visibility:hidden; }
+#orbit-dive { bottom:max(10%,68px); }
+#action-picker { margin:auto; width:min(420px,92vw); background:#081f23; border:1px solid #70ffda55; padding:22px; color:white; border-radius:22px; }
+#action-picker::backdrop { background:#010c10bb; }
+#action-heading { font:600 22px var(--f-body); }
+#action-search { margin:15px 0; border-radius:12px; background:#102e33; color:white; padding:11px; width:100%; border:1px solid #5bb9ac; }
+#action-list { display:grid; gap:5px; max-height:46vh; overflow-y:auto; padding:3px; }
+#action-list button { text-align:left; white-space:normal; border-radius:10px; }
+#action-picker #action-done { margin-top:16px; background:var(--mint); color:#042021; width:100%; }
+@media(max-width:759px) {
+  #orbit:not([hidden]) { min-height:710px; padding-bottom:132px; }
+  #orbit-art { height:calc(100% - 326px); }
+  #orbit-dive { bottom:61px; }
+}

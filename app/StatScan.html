@@ -1596,10 +1596,18 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
   </div>
 </dialog>
 <section id="orbit" aria-labelledby="orbit-title" hidden>
+  <canvas id="orbit-sky" aria-hidden="true"></canvas>
+  <div id="orbit-actions"></div>
+  <dialog id="action-picker" aria-labelledby="action-heading">
+    <h2 id="action-heading">Hızlı aksiyonlar</h2>
+    <input type="search" id="action-search" placeholder="Araç veya komut ara" autofocus>
+    <div id="action-list"></div>
+    <form method="dialog"><button id="action-done">Tamam</button></form>
+  </dialog>
   <canvas id="orbit-art" aria-hidden="true"></canvas>
   <div class="orbit-heading">
     <span id="orbit-caption">Komuta merkezi</span>
-    <h1 id="orbit-title">Yörünge</h1>
+    <h1 id="orbit-title">Orbit</h1>
   </div>
   <div class="orbit-group"></div><div class="orbit-group"></div>
   <button type="button" id="orbit-dive"><span>Kovan’a dal</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6 7 6 7-6M5 12l7 6 7-6"/></svg></button>
@@ -1618,7 +1626,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section class="home" id="app-home" aria-labelledby="home-title">
   <header class="work-hero">
     <div class="hero-copy">
-      <div class="vy-label"><span>Veyra</span><a id="orbit-return" href="#/orbit">Yörünge</a></div>
+      <div class="vy-label"><span>Veyra</span><a id="orbit-return" href="#/orbit">Orbit</a></div>
       <h1 class="editorial" id="home-title" data-focus tabindex="-1"><span class="greeting">Hoş geldin,</span> <em class="tw" id="tw"><span class="ghost" aria-hidden="true"></span><span class="typed"></span></em></h1>
   <p id="vy-question">Bugün hangi araçla başlayalım?</p>
   <div class="tools-row" id="tools-row"><button type="button" id="home-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Komut ara <kbd>Ctrl K</kbd></button><span id="name-slot"><button type="button" id="name-edit">Adı değiştir</button></span></div>
@@ -9275,7 +9283,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.4';
+  const KOVAN_VER = '1.1.5';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -14015,7 +14023,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const svg = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[k] + '</svg>';
     /* Kategoriler: kenar cubugu ve Home bu sirayla gruplar. Yeni arac: MODULES girdisine cat: 'guvenlik' | 'windows' | 'minecraft' | 'kodlama' ekle. */
     const CATS = [['guvenlik', 'Güvenlik', 'shield', 'Dosya, arşiv ve betik inceleme araçları.'], ['windows', 'Windows', 'winlogo', 'Sistem izleme ve bellek analizi araçları.'], ['oyun', 'Oyun', 'gamepad', 'League of Legends asistanı Blitz.'], ['minecraft', 'Minecraft', 'cube', 'Doku paketi ve mod araçları.'], ['kodlama', 'Kodlama', 'code', 'Derleme ve kaynak kod araçları.'], ['belgeler', 'Belgeler', 'note', 'Görsel ve belge işleme araçları.'], ['internet', 'İnternet', 'radar', 'Bağlantı ve QR araçları.'], ['utility', 'Utility', 'hammer', 'Günlük kullanım araçları.']];
-    const MODULES = [{ id: 'statscan', cat: 'guvenlik', name: 'StatScan', icon: 'shield', desc: 'JAR, EXE/DLL, betik ve arşivleri çalıştırmadan inceler; skor, kanıt ve rapor üretir. İsteğe bağlı Windows Sandbox analizi ve masaüstü araç köprüsü içerir.', beta: false, actions: [{ label: 'StatScan: Bilgi sekmesini aç', run: () => { go('statscan'); $('#tab-info').click(); } }, { label: 'StatScan: Tarama sekmesini aç', run: () => { go('statscan'); $('#tab-scan').click(); } }] },
+    const MODULES = [{ id: 'statscan', cat: 'guvenlik', name: 'StatScan', icon: 'shield', desc: 'JAR, EXE/DLL, betik ve arşivleri çalıştırmadan inceler; skor, kanıt ve rapor üretir. İsteğe bağlı Windows Sandbox analizi ve masaüstü araç köprüsü içerir.', beta: false, actions: [{ label: 'StatScan: Bilgi sekmesini aç', run: () => { location.hash = '#bilgi'; $('#tab-info').click(); } }, { label: 'StatScan: Tarama sekmesini aç', run: () => { go('statscan'); $('#tab-scan').click(); } }] },
       { id: 'malware-sandbox', cat: 'guvenlik', name: 'Malware Sandbox', icon: 'monitor', beta: true, desc: 'Windows EXE’lerini çevrimdışı Sandbox oturumunda incele ve gözlenen davranışları canlı izle.', actions: [] },
       { id: 'imza', cat: 'guvenlik', name: 'Signature & Certificate Inspector', icon: 'key', beta: true, desc: 'Dijital imzayı açar: kim imzalamış, sertifika zinciri, süre, zaman damgası, imza matematiği ve sahte/taklit yayıncı adı. Dosya çalıştırılmaz, ağa bağlanılmaz; kök güveni ve iptal durumu doğrulanmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'paketleyici', cat: 'guvenlik', name: 'Obfuscate Detector', icon: 'puzzle', beta: true, desc: 'Dosyanın UPX, VMProtect, Themida gibi bir paketleyici/koruyucuyla sarılıp sarılmadığını, .NET veya Java obfuscator izlerini bölüm adı, entropi, giriş noktası ve import kalıplarından çıkarır. Paketli olmak tek başına zararlı demek değildir. Dosya çalıştırılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
@@ -14309,7 +14317,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       flight();
       for (const x of ids) { const v = $('#app-' + x); if (v) v.hidden = x !== id; const l = linkOf[x]; if (l) { if (x === id) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); } }
       if (id === 'orbit') {
-        document.title = 'Yörünge · ' + APP;
+        document.title = 'Orbit · ' + APP;
         window.scrollTo(0, 0);
         return;
       }
@@ -14475,7 +14483,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     pal.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); palClose(true); } else if (e.key === 'ArrowDown') { e.preventDefault(); if (palItems.length) { palSel = (palSel + 1) % palItems.length; palMark(); } } else if (e.key === 'ArrowUp') { e.preventDefault(); if (palItems.length) { palSel = (palSel - 1 + palItems.length) % palItems.length; palMark(); } } else if (e.key === 'Enter') { e.preventDefault(); palRun(palSel); } else if (e.key === 'Tab') { e.preventDefault(); }
     });
-    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !dlg.open) { e.preventDefault(); if (pal.hidden) palOpen(); else palClose(true); } });
+    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !dlg.open && !picker.open) { e.preventDefault(); if (pal.hidden) palOpen(); else palClose(true); } });
     $('#side-search').addEventListener('click', palOpen); $('#home-search').addEventListener('click', palOpen);
     $('#home-title').setAttribute('aria-label', KT('Hoş geldin,') + ' ' + GREETING); tw.querySelector('.ghost').textContent = GREETING;
     // The launcher uses the same routes and tool counts as the sidebar.
@@ -14490,25 +14498,88 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (KL.lang === 'en') {
       dive.querySelector('span').textContent = 'Dive into Kovan';
       $('#orbit-caption').textContent = 'Command center';
-      $('#orbit-return').textContent = 'Orbit';
     }
+    const actionBar = $('#orbit-actions'), picker = $('#action-picker'), choices = $('#action-list');
+    const actionKey = 'kovan.orbit.actions';
+    // Persist identifiers only. Rebuild executors from the local catalog.
+    const actions = new Map();
+    for (const tool of pinTools) {
+      actions.set(tool.id, { label:KT(tool.name), run:() => go(tool.id) });
+      for (const action of tool.actions || []) actions.set(tool.id+'/'+action.label, {label:KT(action.label),run:action.run});
+    }
+    actions.set('settings', {label:KT('Ayarlar'),run:openSettings});
+    actions.set('all', {label:allTitle,run:() => go('all')});
+    actions.set('search', {label:enHome?'Search':'Komut ara',run:palOpen});
+    let favorites = [];
+    try {
+      const stored = JSON.parse(LS.get(actionKey));
+      if (Array.isArray(stored)) favorites = [...new Set(stored.filter(id => actions.has(id)))];
+    } catch { /* Ignore invalid local preferences. */ }
+    function paintActions() {
+      actionBar.replaceChildren();
+      for (const id of favorites) {
+        const action = actions.get(id);
+        const btn = mk('button',{ type:'button',title:action.label });
+        btn.textContent = action.label; btn.onclick = action.run;
+        actionBar.append(btn);
+      }
+      const add = mk('button',{ type:'button', id:'action-add','aria-haspopup':'dialog' });
+      add.textContent = enHome ? '+ Add action' : '+ Aksiyon ekle';
+      add.onclick = () => { $('#action-search').value=''; listActions(); picker.showModal(); };
+      actionBar.append(add);
+    }
+    function listActions() {
+      const q = $('#action-search').value.trim().toLocaleLowerCase('tr');
+      choices.replaceChildren();
+      for (const [id,action] of actions) {
+        if (!action.label.toLocaleLowerCase('tr').includes(q)) continue;
+        const btn = mk('button',{type:'button'});
+        const mark = () => {
+          const selected = favorites.includes(id);
+          btn.setAttribute('aria-pressed',String(selected));
+          btn.textContent = (selected ? '✓  ' : '+  ')+action.label;
+        };
+        mark();
+        btn.onclick = () => {
+          favorites = favorites.includes(id) ? favorites.filter(k => k!==id) : [...favorites,id];
+          LS.set(actionKey,JSON.stringify(favorites));
+          mark(); paintActions();
+        };
+        choices.append(btn);
+      }
+      if (!choices.children.length) choices.textContent = enHome?'No results':'Sonuç bulunamadı';
+    }
+    $('#action-search').oninput = listActions;
+    if (enHome) {
+      $('#action-heading').textContent='Quick actions';
+      $('#action-search').placeholder='Find a tool or command';
+      $('#action-done').textContent='Done';
+    }
+    picker.onclose = () => { if (!orbit.hidden) $('#action-add').focus(); };
+    paintActions();
+
     const flight = (function orbitScene() {
       const canvas = $('#orbit-art'), ctx = canvas.getContext('2d');
       const root = document.documentElement;
       const motion = () => !reduceMQ.matches && root.dataset.fx !== 'off';
       const tau = 2 * Math.PI;
-      const dots = Array.from({ length: 6300 }, (_, i) => {
-        const y = 1 - (2*i+1)/6300, r = Math.sqrt(1-y*y), a = i*2.39996323;
-        return [r*Math.cos(a), y, r*Math.sin(a)];
-      });
       const stars = Array.from({length: 410}, () => [Math.random(), Math.random(), Math.random()]);
-      let w, h, radius, frame = 0, time = 0, start = null, last = 0, aimX = 0, aimY = 0, spin = 0, drag;
+      let w, h, radius, frame = 0, time = 0, start = null, last = 0, aimX = 0, aimY = 0, spin = 0, elevation = 0, drag;
       function resize() {
         w = canvas.clientWidth; h = canvas.clientHeight;
         if (!w || !h) return;
         const scale = Math.min(devicePixelRatio, 1.5, 2000/w);
         canvas.width = Math.round(w*scale); canvas.height = Math.round(h*scale);
         ctx?.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2);
+        const sky = $('#orbit-sky');
+        sky.width = canvas.width; sky.height = canvas.height;
+        const background = sky.getContext('2d');
+        if (background) {
+          for (const [x,y,k] of stars) {
+            background.fillStyle = 'rgba(191,255,252,'+(.15+.48*k)+')';
+            background.fillRect(x*sky.width,y*sky.height,k*1.7*scale,k*1.7*scale);
+          }
+        }
         radius = Math.min(h*.215, w < 760 ? w*.25 : (w - 382)*.22, w*.174);
         request();
       }
@@ -14517,45 +14588,103 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         g.addColorStop(0,color); g.addColorStop(1,'transparent');
         ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
       }
-      function globe(t, zoom) {
-        const fade = ctx.globalAlpha;
-        ctx.save();
-        ctx.scale(zoom,zoom);
-        const R = radius, a = t*.22 + spin + aimX*.45, c = Math.cos(a), s = Math.sin(a);
-        const tilt = -.21 + aimY*.37, ct = Math.cos(tilt), st = Math.sin(tilt);
-        // Draw back and front semicircles separately for true occlusion.
-        function orbits(front) {
-          for (let i=0; i<3; ++i) {
-            const tilt = [-.36,.12,.51][i] + aimX*.11 + .06*Math.sin(t*.4+i);
-            const rx = R*(1.34+i*.137), ry = rx*(.26 + .06*i + aimY*.1);
-            ctx.save(); ctx.rotate(tilt);
-            ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,front?0:Math.PI,front?Math.PI:tau);
-            ctx.strokeStyle = front ? '#76ffe3ac' : '#59dac67a'; ctx.lineWidth = .95; ctx.stroke();
-            const angle = t*(.36+i*.13) + 2*i+.28, x = rx*Math.cos(angle), y = ry*Math.sin(angle);
-            if (front === (y>0)) {
-              glow(x,y,20,'#63ffe9'); ctx.fillStyle = '#edffff';
-              ctx.beginPath(); ctx.arc(x,y,3.6,0,tau); ctx.fill();
-            }
-            ctx.restore();
+      // Bake a seamless octahedral texture once. A rotation only changes the
+      // texture coordinates; the visible hemisphere and lighting are fixed.
+      function makePlanet() {
+        const tex = new Uint32Array(384*384);
+        const ramp = [[2,12,32],[4,40,71],[4,102,123],[22,192,171],[154,255,223],[244,255,238]];
+        for (let i=0; i<tex.length; i++) {
+          let x = (i%384-191.5)/191.5, y = ((i/384|0)-191.5)/191.5;
+          const z = 1-Math.abs(x)-Math.abs(y);
+          if (z<0) { const old = x; x = Math.sign(x)*(1-Math.abs(y)); y = Math.sign(y)*(1-Math.abs(old)); }
+          const k = 1/Math.sqrt(x*x+y*y+z*z);
+          x*=k; y*=k;
+          const v = z*k;
+          const curl = .27*Math.sin(4*x+2*v)+.13*Math.sin(6*v+5*y)+.043*Math.sin(17*x-12*y+9*v);
+          const a = 9*(y+curl)+.28*Math.sin(20*v+22*y);
+          const b = a+.24*Math.sin(4*a+5*x)+.07*Math.sin(58*y+29*x);
+          const tone = 2.1+1.4*Math.sin(b)+.6*Math.cos(3*b+v)+.28*Math.sin(11*b)+.16*Math.sin(27*b+4*x);
+          const f = Math.max(0,Math.min(4.999,tone)), lo = f|0, mix = f-lo;
+          let color = 0xff000000;
+          for (let c=0;c<3;c++) color |= (ramp[lo][c]*(1-mix)+ramp[lo+1][c]*mix) << (8*c);
+          tex[i] = color;
+        }
+        const surface = document.createElement('canvas');
+        const g = surface.getContext('2d');
+        let n, pixels, colors, normals;
+        function prepare(size) {
+          n = surface.width = surface.height = size;
+          pixels = g.createImageData(n,n);
+          colors = new Uint32Array(pixels.data.buffer);
+          normals = new Float32Array(n*n*3);
+          for (let i=0;i<n*n;i++) {
+            const x = (2*(i%n)+1)/n-1, y = (2*(i/n|0)+1)/n-1;
+            normals[i*3] = x; normals[i*3+1] = y;
+            normals[i*3+2] = Math.sqrt(Math.max(0,1-x*x-y*y));
           }
         }
-        glow(0,0,R*1.8,'#0dc69a85'); orbits(false);
-        const g = ctx.createRadialGradient(-R*.2,-R*.26,0,0,0,R);
-        g.addColorStop(0,'#0d554f'); g.addColorStop(.68,'#06262c'); g.addColorStop(.94,'#0a514e'); g.addColorStop(1,'#2ba492');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,R,0,tau); ctx.fill();
-        ctx.fillStyle = '#85ffdf';
-        for (const [x,y,z] of dots) {
-          const u = x*c-z*s, v = z*c+x*s, depth = v*ct+y*st;
-          if (depth < -.17) continue;
-          const ripple = Math.sin(9*x+7*y+t)*Math.cos(7*z+5*y-t*.65);
-          const k = R*(1+.04*ripple) * 4/(4-depth);
-          const size = Math.max(.85, R*.008)*(1+.35*ripple);
-          ctx.globalAlpha = (.57+.31*ripple)*fade;
-          ctx.fillRect(u*k,(y*ct-v*st)*k,size,size);
-        }
-        ctx.globalAlpha = fade;
-        orbits(true); ctx.restore();
+        return (R,yaw,pitch) => {
+          const size = Math.max(96,Math.min(384,Math.ceil(2*R)));
+          if (size !== n) prepare(size);
+          const c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(pitch), st = Math.sin(pitch);
+          for (let i=0,j=0;i<colors.length;i++,j+=3) {
+            const depth = normals[j+2];
+            if (!depth) continue;
+            const u = normals[j], v = normals[j+1]*st+depth*ct;
+            let x = u*c-v*s, y = normals[j+1]*ct-depth*st;
+            const z = v*c+u*s, k = 191.5/(Math.abs(x)+Math.abs(y)+Math.abs(z));
+            x*=k; y*=k;
+            if (z<0) { const old=x; x = (x<0?-1:1)*(191.5-Math.abs(y)); y = (y<0?-1:1)*(191.5-Math.abs(old)); }
+            colors[i] = tex[((y+192)|0)*384+((x+192)|0)];
+          }
+          g.putImageData(pixels,0,0);
+          ctx.drawImage(surface,-R,-R,2*R,2*R);
+        };
       }
+      let planet;
+      function globe(t, zoom) {
+        ctx.save();
+        ctx.scale(zoom,zoom);
+        const R = radius;
+        const yaw = t*.14+spin+aimX*.13, pitch = -.24+elevation+aimY*.1;
+        function rings(front) {
+          ctx.save();
+          ctx.rotate(-.32+Math.sin(elevation)*.26+.04*Math.sin(t*.32));
+          for (let i=0;i<6;i++) {
+            const rx = R*[1.18,1.24,1.31,1.39,1.43,1.59][i];
+            const ry = rx*(.3+.1*Math.sin(elevation)+.025*aimY);
+            ctx.beginPath();
+            ctx.ellipse(0,0,rx,ry,0,front?0:Math.PI,front?Math.PI:tau);
+            ctx.strokeStyle = ['#95ffeaa0','#7dfee548','#63dac337','#c2fffba6','#8bd8fe55','#a6ffe984'][i];
+            ctx.lineWidth = i===2 ? .09*R : i===1 ? .026*R : 1;
+            ctx.stroke();
+            if (i!==0 && i!==5) continue;
+            const a = t*(i === 0 ? .49 : .28) + (i === 0 ? 2.35 : 5.9);
+            const x = rx*Math.cos(a), y = ry*Math.sin(a);
+            if (front!==(y>0)) continue;
+            const r = R*(i === 0 ? .038 : .055);
+            glow(x,y,3*r,'#78ffeabe');
+            const light = ctx.createRadialGradient(x-r*.4,y-r*.5,0,x,y,r);
+            light.addColorStop(0,'#ffffff'); light.addColorStop(.5,'#96ffe8'); light.addColorStop(1,'#11566b');
+            ctx.fillStyle = light; ctx.beginPath(); ctx.arc(x,y,r,0,tau); ctx.fill();
+          }
+          ctx.restore();
+        }
+        glow(0,0,R*1.65,'#17ddbfa0'); rings(false);
+        if (!planet) planet=makePlanet();
+        planet(R,yaw,pitch);
+        ctx.beginPath(); ctx.arc(0,0,R,0,tau);
+        const shadow = ctx.createRadialGradient(-R*.51,-R*.62,0,-R*.43,-R*.5,R*1.63);
+        shadow.addColorStop(0,'#ecfffece'); shadow.addColorStop(.24,'#baffff20');
+        shadow.addColorStop(.55,'#04173244'); shadow.addColorStop(.8,'#000921dd'); shadow.addColorStop(1,'#010516fa');
+        ctx.fillStyle = shadow; ctx.fill();
+        const rim = ctx.createRadialGradient(0,0,R*.78,0,0,R);
+        rim.addColorStop(0,'#28f9ff00'); rim.addColorStop(.8,'#00dec937'); rim.addColorStop(1,'#abfffedb');
+        ctx.fillStyle = rim; ctx.fill();
+        ctx.strokeStyle='#bafffcb0'; ctx.lineWidth=1; ctx.stroke();
+        rings(true); ctx.restore();
+      }
+
       // Project successive cross sections of a twisting tube along the camera path.
       function tunnel(p) {
         const speed = p*p*62, count = 68, sides = 88, scale = Math.hypot(w,h)*.78;
@@ -14602,14 +14731,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         if (flying && (!motion() || now-start>=1950)) return enter();
         const moving = motion() && !root.hasAttribute('data-paused');
         if (moving || flying) request();
-        if (!flying && moving && now-last < ambientInterval(now)) return;
-        time += Math.min(.08,(now-last)/1000); last = now;
+        if (!flying && !drag && moving && now-last < ambientInterval(now)) return;
+        if (moving && !drag) time += Math.min(.08,(now-last)/1000);
+        last = now;
         const p = flying ? Math.max(0,(now-start)/1950) : 0;
-        ctx.clearRect(-w/2,-h/2,w,h);
-        for(const [x,y,k] of stars) {
-          ctx.fillStyle = 'rgba(191,255,252,'+(.15+.48*k)+')';
-          ctx.fillRect((x-.5)*w+aimX*16*k,(y-.5)*h+aimY*16*k,k*1.7,k*1.7);
-        }
+        const extent = Math.ceil(radius*1.8+2);
+        if (flying) ctx.clearRect(-w/2,-h/2,w,h);
+        else ctx.clearRect(-extent,-extent,2*extent,2*extent);
         if(p<.29) {
           ctx.globalAlpha = Math.min(1,(.29-p)*10);
           globe(time,1+64*p*p*p);
@@ -14622,7 +14750,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       }
       function enter() { go('home'); }
       function reset() {
-        cancelAnimationFrame(frame); frame = 0; start = null;
+        cancelAnimationFrame(frame); frame = 0; start = null; drag = null; actionBar.inert = false;
         orbit.classList.remove('flying'); dive.disabled = false;
         for (const group of orbit.querySelectorAll('.orbit-group')) group.inert = false;
         if (!orbit.hidden) resize();
@@ -14631,17 +14759,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         if (!motion() || !ctx) return enter();
         if (start !== null) return;
         for (const group of orbit.querySelectorAll('.orbit-group')) group.inert = true;
+        actionBar.inert = true;
         start = performance.now(); dive.disabled = true; orbit.classList.add('flying'); request();
       };
       document.addEventListener('keydown', e => {
         if (start !== null && e.key === 'Escape') enter();
       });
-      canvas.onpointerdown = e => { if (motion()) { drag = e.clientX; canvas.setPointerCapture(e.pointerId); } };
-      canvas.onpointerup = canvas.onpointercancel = () => { drag = undefined; };
+      canvas.onpointerdown = e => {
+        if (!e.isPrimary || e.button !== 0 || start !== null) return;
+        drag = { id:e.pointerId,x:e.clientX,y:e.clientY };
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => {
+        if (drag?.id === e.pointerId) drag = null;
+      };
       orbit.onpointermove = e => {
-        if (!motion()) return;
-        aimX = e.clientX/innerWidth-.5; aimY = e.clientY/innerHeight-.5;
-        if (drag !== undefined) { spin += (e.clientX-drag)*.01; drag = e.clientX; }
+        if (drag && drag.id === e.pointerId) {
+          const factor = 1.25 / Math.max(1,radius);
+          spin += (e.clientX-drag.x)*factor;
+          elevation += (e.clientY-drag.y)*factor;
+          drag.x = e.clientX; drag.y = e.clientY;
+          request();
+        } else if (motion()) {
+          aimX = e.clientX/innerWidth-.5; aimY = e.clientY/innerHeight-.5;
+        }
       };
       new ResizeObserver(resize).observe(canvas);
       new MutationObserver(request).observe(root,{ attributes:true, attributeFilter:['data-paused','data-fx'] });
