@@ -142,8 +142,10 @@ function analyze(Chess, { fen, count, ms, skill, searchMoves }) {
   return { moves, scores, search: { switches: 0, topGap } };
 }
 
-function createEngine(directory, onMove, onFailure) {
-  const worker = new Worker(__filename, { workerData: require('node:path').join(directory, 'chess.js') });
+function createEngine(directory, onMove, onFailure, mode = 'local') {
+  const worker = new Worker(__filename, {
+    workerData: { rules: require('node:path').join(directory, 'chess.js'), mode },
+  });
   let requested;
   let active;
   let deadline;
@@ -185,8 +187,9 @@ function createEngine(directory, onMove, onFailure) {
 }
 
 if (!isMainThread && workerData) {
-  const { Chess } = require(workerData);
-  parentPort.on('message', job => parentPort.postMessage(analyze(Chess, job)));
+  const { Chess } = require(workerData.rules);
+  const search = workerData.mode === 'expert' ? require('./chess-expert-engine.js').analyzeExpert : analyze;
+  parentPort.on('message', job => parentPort.postMessage(search(Chess, job)));
 }
 
 module.exports = { createEngine };

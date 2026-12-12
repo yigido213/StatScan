@@ -20,7 +20,7 @@ const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
 
 const MAX_ENGINE_SKILL = 20;
 const ENGINE = 'stockfish-19-lite-single';
-const ENGINE_NAMES = { stockfish: 'Stockfish', local: 'Kovan motoru', arasan: 'Arasan 2450' };
+const ENGINE_NAMES = { stockfish: 'Stockfish', local: 'Kovan motoru', arasan: 'Arasan 2450', expert: 'Kovan Güçlü' };
 const assets = [
   [ENGINE + '.js', 'https://unpkg.com/stockfish@19.0.1/bin/', 'ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a'],
   [ENGINE + '.wasm', 'https://unpkg.com/stockfish@19.0.1/bin/', 'ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de'],
@@ -221,9 +221,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   let status = 'Kapalı';
   let options = { engine: 'stockfish', predict: 0, auto: false, strength: 100, moveDelaySeconds: -1, botRematch: false };
   function analyzeMove(current) {
-    const count = current.mode !== 'arasan' && options.auto && options.strength < 100 ? 3 : 1;
+    const adjustable = current.mode === 'stockfish' || current.mode === 'local';
+    const count = adjustable && options.auto && options.strength < 100 ? 3 : 1;
     const skill = options.auto ? MAX_ENGINE_SKILL : Math.floor(options.strength * MAX_ENGINE_SKILL / 100);
-    current.engine.set(current.fen, count, 2000, skill);
+    current.engine.set(current.fen, count, current.mode === 'expert' ? 2800 : 2000, skill);
     if (current.fen) status = 'Hamle hesaplanıyor…';
   }
   function stop(message = 'Kapalı') {
@@ -746,8 +747,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   async function start() {
     if (!canUse() || session) return false;
     const mode = options.engine;
-    const makeEngine = engineFactory ?? (mode === 'local' ? createLocalEngine :
-      (directory, onMove, onFailure) => createEngine(directory, onMove, onFailure, mode));
+    const factory = mode === 'local' || mode === 'expert' ? createLocalEngine : createEngine;
+    const makeEngine = engineFactory ?? ((directory, onMove, onFailure) => factory(directory, onMove, onFailure, mode));
     const current = session = { fen: null, mode, makeEngine };
     status = ENGINE_NAMES[mode] + ' hazırlanıyor…';
     try {
