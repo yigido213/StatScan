@@ -1279,10 +1279,10 @@ html:not([data-fx="off"]) .toolgrid > :nth-child(1) { animation-delay: .35s; } h
 html:not([data-fx="off"]) .toolcard { --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; overflow: hidden; isolation: isolate; }
 html:not([data-fx="off"]) .toolcard:not(.empty):hover { transform: none; transition: transform .12s linear, border-color .2s, box-shadow .25s; }
 html:not([data-fx="off"]) .toolcard:not(.empty):active { transform: translateY(-1px) scale(.975); transition-duration: .1s; }
-html:not([data-fx="off"]) .toolcard:not(.empty)::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(280px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%); }
+html:not([data-fx="off"]) .toolcard:not(.empty)::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 80ms; background: radial-gradient(240px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%); }
 html:not([data-fx="off"]) .toolcard:not(.empty):hover::before { opacity: 1; }
 html:not([data-fx="off"]) .toolcard:not(.empty)::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 38%; pointer-events: none; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--paper) 11%, transparent), transparent); }
-html:not([data-fx="off"]) .toolcard:not(.empty):hover::after { animation: ksweep .9s var(--ease); }
+html:not([data-fx="off"]) .toolcard:not(.empty):hover::after { animation: ksweep .42s var(--ease); }
 html:not([data-fx="off"]) .toolcard .ic { transition: background-color .3s, color .3s, box-shadow .3s; }
 html:not([data-fx="off"]) .toolcard:not(.empty):hover .ic { background: var(--accent); color: var(--accent-ink);  box-shadow: 0 8px 22px -8px var(--accent); }
 html:not([data-fx="off"]) .toolcard .row > span:last-child { display: inline-block; transition: transform .35s var(--spring); }
@@ -9266,7 +9266,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.1';
+  const KOVAN_VER = '1.1.2';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -13974,6 +13974,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   /* ---------- Kovan kabugu: kenar cubugu, Home ve arac kaydi ----------
      Yeni arac eklemek: (1) <section id="app-ID" hidden> kabini .stage icine koy, (2) asagidaki MODULES listesine { id, name, icon, desc } ekle.
      Kenar cubugu girdisi, Home karti ve #/ID yonlendirmesi bu listeden uretilir. Listede olmayan arac gosterilmez. */
+  let hoverPriorityUntil = 0;
+  const ambientInterval = now => now < hoverPriorityUntil ? 64 : 32;
   (function kovanShell() {
     const DEFAULT_USER = 'Yiğit', APP = 'Kovan'; const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* depolama yok: yalnizca bu oturum */ } } };
     let user = (LS.get('kovan.user') || '').trim().slice(0, 24) || DEFAULT_USER; let GREETING = user + '.';
@@ -14512,8 +14514,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         if (flying && (!motion() || now-start>=1950)) return enter();
         const moving = motion() && !root.hasAttribute('data-paused');
         if (moving || flying) request();
-        if (!flying && moving && now-last<32) return;
-        time += Math.min(.05,(now-last)/1000); last = now;
+        if (!flying && moving && now-last < ambientInterval(now)) return;
+        time += Math.min(.08,(now-last)/1000); last = now;
         const p = flying ? Math.max(0,(now-start)/1950) : 0;
         ctx.clearRect(-w/2,-h/2,w,h);
         for(const [x,y,k] of stars) {
@@ -14587,7 +14589,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
     function mesh() {
       // Parallel rings along a (2,3) torus knot, with smooth tube normals.
-      const data = [], tau = Math.PI*2, slices = 180, sides = 28;
+      const data = [], tau = Math.PI*2, slices = 108, sides = 18;
       const path = t => {
         const r = .59+.29*Math.cos(3*t);
         return [r*Math.cos(2*t), r*Math.sin(2*t), .32*Math.sin(3*t)];
@@ -14716,13 +14718,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     function draw(now) {
       frame = 0;
       const rotating = inView && animate() && render;
-      if (rotating && !hovering && last && now-last < 30) { request(); return; }
-      const dt = last ? Math.min(now - last, 48) : 16;
+      // Give active controls priority over the decorative WebGL loop.
+      if (rotating && !hovering && now < hoverPriorityUntil) { request(); return; }
+      if (rotating && last && now-last < (hovering ? 15 : 32)) { request(); return; }
+      const dt = last ? Math.min(now - last, 80) : 16;
       last = now;
       const tracing = hovering && animate();
       const swing = tracing ? Math.sin((now - entered) / 760) * .13 : 0;
       const target = tracing ? [resting[0] + y * .40, -.10 + x * .57 + swing, resting[2] - x * .16, 1.08] : resting;
-      const weight = animate() ? 1 - Math.exp(-dt / 105) : 1;
+      const weight = animate() ? 1 - Math.exp(-dt / 55) : 1;
       let moving = false;
       for (let i = 0; i < pose.length; i++) {
         const gap = target[i] - pose[i];
@@ -14836,29 +14840,45 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     window.addEventListener('blur', pauseAmbient);
     pauseAmbient();
 
-    // Local pointer position drives the tilt and reflection together.
-    document.addEventListener('pointermove', (event) => {
-      if (!active() || document.hidden || event.pointerType !== 'mouse') return;
-      const item = event.target.closest('.toolcard, .drop, .orbit-link, .nav-item, #orbit-dive, .cv-btn, .tools-row button');
-      if (!item) return;
+    // Coalesce mouse samples before measuring. Never queue a tilt behind the previous one.
+    const hoverTargets = '.toolcard, .drop, .orbit-link, .nav-item, #orbit-dive, .cv-btn, .tools-row button';
+    let hoverFrame = 0, target = null, clientX, clientY;
+    function updateHover() {
+      hoverFrame = 0;
+      const item = target;
+      if (!item || !item.isConnected || !active() || document.hidden || item.matches(':disabled,.card-dragging')) return;
       const rect = item.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width;
-      const y = (event.clientY - rect.top) / rect.height;
-      item.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-      item.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-      item.style.setProperty('--pitch', ((.5-y)*12).toFixed(1)+'deg');
-      item.style.setProperty('--yaw', ((x-.5)*14).toFixed(1)+'deg');
+      if (!rect.width || !rect.height) return;
+      const x = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      const y = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
       if (item.classList.contains('drop')) {
         item.style.setProperty('--tilt', ((x - .5) * 8).toFixed(1) + 'deg');
         item.style.setProperty('--lift', ((y - .5) * 6).toFixed(1) + 'px');
+        return;
       }
+      if (item.classList.contains('toolcard')) {
+        item.style.setProperty('--mx', Math.round(x * 100) + '%');
+        item.style.setProperty('--my', Math.round(y * 100) + '%');
+      }
+      item.style.setProperty('--pitch', ((.5-y)*12).toFixed(1)+'deg');
+      item.style.setProperty('--yaw', ((x-.5)*14).toFixed(1)+'deg');
+    }
+    document.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'mouse' || !active() || document.hidden) return;
+      target = event.target.closest(hoverTargets);
+      if (!target) return;
+      clientX = event.clientX;
+      clientY = event.clientY;
+      hoverPriorityUntil = performance.now() + 100;
+      if (!hoverFrame) hoverFrame = requestAnimationFrame(updateHover);
     }, { passive: true });
     document.addEventListener('pointerout', (event) => {
-      const hero = event.target.closest('.drop');
-      if (hero && !hero.contains(event.relatedTarget)) {
-        hero.style.removeProperty('--tilt');
-        hero.style.removeProperty('--lift');
+      if (!target || target.contains(event.relatedTarget)) return;
+      if (target.classList.contains('drop')) {
+        target.style.removeProperty('--tilt');
+        target.style.removeProperty('--lift');
       }
+      target = null;
     });
 
     // Preserve the live region and the real stage string while animating a visual copy.
