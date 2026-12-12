@@ -9593,7 +9593,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const status = h('p', { class: 'cv-live', role: 'status' });
     const engine = h('select', { id: 'chess-engine', disabled: true },
       h('option', { value: 'stockfish' }, 'Stockfish'),
-      h('option', { value: 'local' }, 'Kovan · 1500–1600 Elo hedefi'));
+      h('option', { value: 'local' }, 'Kovan · 1500–1600 Elo hedefi'),
+      h('option', { value: 'arasan' }, 'Arasan · 2450 Elo ayarı'));
     const predict = h('select', { id: 'chess-predict' },
       h('option', { value: '0' }, 'Kapalı'), h('option', { value: '1' }, 'Tek tahmin'),
       h('option', { value: '3' }, 'Çoklu tahmin · 3 hamle'));
@@ -9641,7 +9642,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           auto.disabled = moveDelay.disabled = !state.allowed;
           moveDelay.value = String(state.options.moveDelaySeconds ?? -1);
           predict.value = String(state.options.predict);
-          predict.disabled = strength.disabled = !state.allowed;
+          predict.disabled = !state.allowed;
+          strength.disabled = !state.allowed || state.options.engine === 'arasan';
           if (document.activeElement !== strength) {
             strength.value = String(state.options.strength ?? 100);
             strengthValue.value = '%' + strength.value;

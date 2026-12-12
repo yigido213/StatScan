@@ -6,11 +6,13 @@ const STARTING_MINOR_SQUARES = { n: ['b1', 'g1', 'b8', 'g8'], b: ['c1', 'f1', 'c
 const uciMove = move => move.from + move.to + (move.promotion || '');
 
 function readVariation(line) {
-  const head = /^info depth (\d+) .*\bmultipv (\d+)\b/.exec(line);
+  if (!line.startsWith('info ')) return null;
+  const depth = /\bdepth (\d+)\b/.exec(line);
+  const rank = /\bmultipv (\d+)\b/.exec(line);
   const pv = /\bpv ([a-h][1-8][a-h][1-8][qrbn]?)(?: ([a-h][1-8][a-h][1-8][qrbn]?))?/.exec(line);
-  if (!head || !pv) return null;
+  if (!depth || !pv) return null;
   const exact = /\bscore (cp|mate) (-?\d+)(?!\d)(?! (?:upperbound|lowerbound)\b)/.exec(line);
-  return { depth: Number(head[1]), rank: Number(head[2]), move: pv[1], reply: pv[2],
+  return { depth: Number(depth[1]), rank: Number(rank?.[1] ?? 1), move: pv[1], reply: pv[2],
     score: exact ? { type: exact[1], value: Number(exact[2]) } : null };
 }
 

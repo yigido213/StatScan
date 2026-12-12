@@ -6,6 +6,7 @@ const { createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { createEngine: createLocalEngine } = require('./chess-local-engine.js');
+const arasan = require('./chess-arasan.js');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const { locateBoards, boardOrientation } = require('./chess-board.js');
 const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage } = require('./chess-insights.js');
@@ -19,7 +20,7 @@ const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
 
 const MAX_ENGINE_SKILL = 20;
 const ENGINE = 'stockfish-19-lite-single';
-const ENGINE_NAMES = { stockfish: 'Stockfish', local: 'Kovan motoru' };
+const ENGINE_NAMES = { stockfish: 'Stockfish', local: 'Kovan motoru', arasan: 'Arasan 2450' };
 const assets = [
   [ENGINE + '.js', 'https://unpkg.com/stockfish@19.0.1/bin/', 'ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a'],
   [ENGINE + '.wasm', 'https://unpkg.com/stockfish@19.0.1/bin/', 'ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de'],
@@ -29,7 +30,7 @@ const assets = [
 async function prepare(directory, mode) {
   const digest = (data) => createHash('sha256').update(data).digest('hex');
   await fs.mkdir(directory, { recursive: true });
-  const required = mode === 'local' ? assets.filter(([name]) => name === 'chess.js') : assets;
+  const required = mode === 'stockfish' ? assets : assets.filter(([name]) => name === 'chess.js');
   await Promise.all(required.map(async ([name, base, hash]) => {
     const file = path.join(directory, name);
     const saved = await fs.readFile(file).catch(() => null);
@@ -40,18 +41,27 @@ async function prepare(directory, mode) {
     if (digest(data) !== hash) throw new Error('Satranç bileşeni doğrulanamadı.');
     await fs.writeFile(file, data);
   }));
+  if (mode === 'arasan') await arasan.prepareArasan(directory);
 }
 
-function createEngine(directory, onMove, onFailure) {
-  const processHandle = spawn(process.execPath, [path.join(directory, ENGINE + '.js')], {
-    windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'ignore']
+function createEngine(directory, onMove, onFailure, mode = 'stockfish') {
+  const useArasan = mode === 'arasan';
+  const engineDirectory = useArasan ? arasan.directoryFor(directory) : directory;
+  const binary = useArasan ? path.join(engineDirectory, arasan.BINARY) : process.execPath;
+  const args = useArasan ? [] : [path.join(directory, ENGINE + '.js')];
+  const startup = useArasan ? { cwd: engineDirectory } : { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } };
+  const processHandle = spawn(binary, args, {
+    ...startup, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore']
   });
   let closed = false;
+  let ready = !useArasan;
+  let startupTimeout;
   let inFlight;
   let requested;
   const lines = createInterface({ input: processHandle.stdout });
   function close() {
     closed = true;
+    clearTimeout(startupTimeout);
     clearTimeout(inFlight?.timeout);
     lines.close();
     processHandle.kill();
@@ -62,10 +72,10 @@ function createEngine(directory, onMove, onFailure) {
     onFailure();
   }
   function analyze() {
-    if (closed || inFlight || !requested) return;
+    if (closed || !ready || inFlight || !requested) return;
     const job = requested;
     inFlight = { job, lines: new Map(), scores: new Map(), principal: new Map(), timeout: setTimeout(failed, 3900) };
-    processHandle.stdin.write('setoption name Skill Level value ' + job.skill + '\n'
+    processHandle.stdin.write((useArasan ? '' : 'setoption name Skill Level value ' + job.skill + '\n')
       + 'setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms
       + (job.searchMoves.length ? ' searchmoves ' + job.searchMoves.join(' ') : '') + '\n');
   }
@@ -73,6 +83,12 @@ function createEngine(directory, onMove, onFailure) {
   processHandle.on('exit', failed);
   processHandle.stdin.on('error', failed);
   lines.on('line', (line) => {
+    if (!ready && line === 'readyok') {
+      ready = true;
+      clearTimeout(startupTimeout);
+      analyze();
+      return;
+    }
     if (!inFlight) return;
     const variation = readVariation(line);
     if (variation) {
@@ -101,6 +117,10 @@ function createEngine(directory, onMove, onFailure) {
     }
     analyze();
   });
+  if (useArasan) {
+    startupTimeout = setTimeout(failed, 6000);
+    processHandle.stdin.write(arasan.CONFIG);
+  }
   return { close, set(fen, count = 1, ms = 2000, skill = MAX_ENGINE_SKILL, searchMoves = []) {
     requested = fen ? { fen, count, ms, skill, searchMoves } : null;
     analyze();
@@ -201,7 +221,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   let status = 'Kapalı';
   let options = { engine: 'stockfish', predict: 0, auto: false, strength: 100, moveDelaySeconds: -1, botRematch: false };
   function analyzeMove(current) {
-    const count = options.auto && options.strength < 100 ? 3 : 1;
+    const count = current.mode !== 'arasan' && options.auto && options.strength < 100 ? 3 : 1;
     const skill = options.auto ? MAX_ENGINE_SKILL : Math.floor(options.strength * MAX_ENGINE_SKILL / 100);
     current.engine.set(current.fen, count, 2000, skill);
     if (current.fen) status = 'Hamle hesaplanıyor…';
@@ -378,7 +398,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   }
   function setOptions(value) {
     const next = {
-      engine: !session && ['stockfish', 'local'].includes(value?.engine) ? value.engine : options.engine,
+      engine: !session && Object.hasOwn(ENGINE_NAMES, value?.engine) ? value.engine : options.engine,
       predict: [1, 3].includes(value?.predict) ? value.predict : 0,
       auto: value?.auto === true && (!session || session.stopShortcut !== false),
       strength: Number.isInteger(value?.strength) ? Math.max(0, Math.min(100, value.strength)) : options.strength,
@@ -726,7 +746,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   async function start() {
     if (!canUse() || session) return false;
     const mode = options.engine;
-    const makeEngine = engineFactory ?? (mode === 'local' ? createLocalEngine : createEngine);
+    const makeEngine = engineFactory ?? (mode === 'local' ? createLocalEngine :
+      (directory, onMove, onFailure) => createEngine(directory, onMove, onFailure, mode));
     const current = session = { fen: null, mode, makeEngine };
     status = ENGINE_NAMES[mode] + ' hazırlanıyor…';
     try {
