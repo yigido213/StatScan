@@ -1595,6 +1595,15 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
     <button type="button" class="cv-btn"></button>
   </div>
 </dialog>
+<section id="orbit" aria-labelledby="orbit-title" hidden>
+  <canvas id="orbit-art" aria-hidden="true"></canvas>
+  <div class="orbit-heading">
+    <span id="orbit-caption">Komuta merkezi</span>
+    <h1 id="orbit-title">Yörünge</h1>
+  </div>
+  <div class="orbit-group"></div><div class="orbit-group"></div>
+  <button type="button" id="orbit-dive"><span>Kovan’a dal</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6 7 6 7-6M5 12l7 6 7-6"/></svg></button>
+</section>
 <a class="skip" id="skip" href="#content">İçeriğe geç</a>
 <div class="app" id="app">
   <aside class="side" aria-label="Ana gezinme">
@@ -1609,7 +1618,7 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section class="home" id="app-home" aria-labelledby="home-title">
   <header class="work-hero">
     <div class="hero-copy">
-      <span class="eyebrow">Çalışma alanı</span>
+      <div class="vy-label"><span>Veyra</span><a id="orbit-return" href="#/orbit">Yörünge</a></div>
       <h1 class="editorial" id="home-title" data-focus tabindex="-1"><span class="greeting">Hoş geldin,</span> <em class="tw" id="tw"><span class="ghost" aria-hidden="true"></span><span class="typed"></span></em></h1>
   <div class="tools-row" id="tools-row"><button type="button" id="home-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Komut ara <kbd>Ctrl K</kbd></button><span id="name-slot"><button type="button" id="name-edit">Adı değiştir</button></span></div>
     </div>
@@ -1725,12 +1734,12 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
       </label>
 
       <div id="prog" class="prog" hidden>
-        <span class="amber-object" aria-hidden="true"><span class="ingot"><i></i><i></i><i></i></span><span class="embers"><i></i><i></i><i></i><i></i></span></span>
+        <span class="scan-lens" aria-hidden="true"><svg viewBox="0 0 48 48" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M11 4h17l10 10v30H11zM28 4v11h10M17 22h15M17 28h15M17 34h9"/></svg></span>
         <div class="scan-caption"><span class="eyebrow">Statik analiz</span><h2 class="editorial">Dosya <em data-highlight="inceleniyor.">inceleniyor.</em></h2></div>
         <div class="pinfo">
           <div class="row">
             <div class="cur"><span class="file-ext" id="progext" aria-hidden="true"></span><b id="progfile">—</b><span id="proglabel">Hazırlanıyor…</span></div>
-            <button id="cancel" type="button" class="danger">İptal</button>
+            <button id="cancel" type="button" class="danger" data-tone="danger" data-action="stop">İptal</button>
           </div>
           <div class="pbarrow">
             <div class="bar ind" id="bar" role="progressbar" aria-label="Tarama ilerlemesi" aria-valuemin="0" aria-valuemax="100"><i></i></div>
@@ -7628,6 +7637,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     return label;
   }
+  function riskLabel(r, b, batch = false) {
+    const label = h(batch ? 'span' : 'div', { class: batch ? 'bv' : 'verdict', style: 'color:var(--s' + b + ')' }, r.verdict);
+    if (b >= 2 && r.verdict !== 'Taranamadı') {
+      const icon = h('span', { class: 'risk-symbol', 'aria-hidden': 'true' });
+      icon.innerHTML = b === 2 ? '<svg viewBox="0 0 32 32"><path d="M16 3 30 28H2ZM16 12v7m0 4v1"/></svg>' :
+        '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="9"/><path d="M16 2v5m-2-5h4M16 25v5m-2 0h4M2 16h5m-5-2v4M25 16h5m0-2v4M6 6l4 4m12 12 4 4M6 26l4-4m12-12 4-4"/><circle cx="13" cy="14" r="1"/><circle cx="19" cy="18" r="1.5"/></svg>';
+      label.prepend(icon);
+    }
+    return label;
+  }
   function gauge(score, b, countUp) {
     const R = 54, C = 2 * Math.PI * R, to = C * (1 - Math.max(0, Math.min(100, score)) / 100);
     const fg = sv('circle', { class: 'g-fill', cx: 70, cy: 70, r: R, transform: 'rotate(-90 70 70)', 'stroke-dasharray': C.toFixed(2), 'stroke-dashoffset': C.toFixed(2) }); fg.style.stroke = 'var(--s' + b + ')';
@@ -9247,7 +9266,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.0';
+  const KOVAN_VER = '1.1.1';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -9604,8 +9623,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const root = $('#app-chess');
     const host = window.statscanHost;
     const detectedSide = h('span', { hidden: true });
-    const start = h('button', { class: 'cv-btn', type: 'button', 'data-tone': 'positive', disabled: true }, 'Ekran analizini başlat');
-    const stop = h('button', { class: 'cv-btn', type: 'button', 'data-tone': 'danger', disabled: true }, 'Durdur');
+    const start = h('button', { class: 'cv-btn', type: 'button', 'data-action': 'start', 'data-tone': 'positive', disabled: true }, 'Ekran analizini başlat');
+    const stop = h('button', { class: 'cv-btn', type: 'button', 'data-action': 'stop', 'data-tone': 'danger', disabled: true }, 'Durdur');
     const status = h('p', { class: 'cv-live', role: 'status' });
     const engine = h('select', { id: 'chess-engine', disabled: true },
       h('option', { value: 'stockfish' }, 'Stockfish'),
@@ -9804,6 +9823,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           const isActive = state.active?.name === server.name;
           const status = isActive ? { starting: 'Başlatılıyor…', running: 'Çalışıyor', stopping: 'Kaydediliyor ve duruyor…' }[state.active.state] : 'Kapalı';
           const play = button(isActive ? 'Durdur' : 'Başlat', isActive ? 'danger' : 'positive');
+          play.dataset.action = isActive ? 'stop' : 'start';
           play.disabled = action || Boolean(state.active && (!isActive || state.active.state === 'stopping'));
           play.addEventListener('click', () => run(() => isActive ? host.mcServerStop() : host.mcServerStart(server.name)));
           const restart = button('Yeniden başlat', 'positive');
@@ -11167,8 +11187,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const style = h('style', {}, '.sb-bar,.sb-tabs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}.sb-tabs button[aria-pressed=true]{border-color:var(--accent);font-weight:700}.sb-feed{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}.sb-entry{display:grid;grid-template-columns:minmax(78px,auto) minmax(0,1fr);gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.sb-entry time,.sb-entry small{opacity:.73}.sb-entry[data-kind=behavior]{border-inline-start:3px solid #f76d74}.sb-entry[data-kind=network]{border-inline-start:3px solid #66a6f7}.sb-entry[data-new=true]{animation:sb-arrive .55s ease-out}@keyframes sb-arrive{from{background:#5797dc38}to{background:transparent}}@media(prefers-reduced-motion:reduce){.sb-entry[data-new=true]{animation:none}}.sb-progress{max-width:360px;width:100%;accent-color:var(--accent)}');
       const pick = h('button', { type: 'button', class: 'cv-btn' }, 'EXE seç');
       const install = h('button', { type: 'button', class: 'cv-btn', hidden: true }, 'Sandbox araçlarını kur');
-      const start = h('button', { type: 'button', class: 'cv-btn cv-primary', 'data-tone': 'positive' }, 'Analizi başlat');
-      const stop = h('button', { type: 'button', class: 'cv-btn', 'data-tone': 'danger' }, 'Durdur');
+      const start = h('button', { type: 'button', class: 'cv-btn cv-primary', 'data-action': 'start', 'data-tone': 'positive' }, 'Analizi başlat');
+      const stop = h('button', { type: 'button', class: 'cv-btn', 'data-action': 'stop', 'data-tone': 'danger' }, 'Durdur');
       style.append(document.createTextNode(`
         body:has(#app-malware-sandbox:not([hidden])){overflow:hidden}
         #app-malware-sandbox:not([hidden]){display:grid;grid-template-rows:auto auto minmax(0,1fr) 12px minmax(0,min(72%,var(--sb-risk-height,37%)));height:calc(100dvh - 95px);min-height:0;overflow:hidden}
@@ -12019,7 +12039,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const symBox = h('fieldset', { class: 'rm-fs', id: 'rm-sym' }, h('legend', {}, 'Windows sembolleri (ağ)'),
       h('label', { class: 'rm-opt', for: 'rm-sym-off' }, symOff, h('span', {}, h('b', {}, 'Çevrimdışı (varsayılan)'), h('small', {}, 'Ağ KULLANILMAZ. Yalnızca Volatility’nin önbelleğindeki semboller kullanılır; yoksa bunu net söyleriz.'))),
       h('label', { class: 'rm-opt', for: 'rm-sym-on' }, symOn, h('span', {}, h('b', {}, 'Sembol indirmeye izin iste'), h('small', {}, 'Başlatınca neyin indirileceğini anlatan bir onay penceresi çıkar. Sen onaylamadan ağ kullanılmaz; reddedersen çevrimdışı devam edilir.'))));
-    const startB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'rm-start', disabled: true, onclick: start, 'data-tone': 'positive' }, 'Analizi başlat'); const cancelB = h('button', { type: 'button', class: 'cv-btn', id: 'rm-cancel', hidden: true, 'data-tone': 'danger', onclick: cancel }, 'İptal et');
+    const startB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'rm-start', disabled: true, onclick: start, 'data-action': 'start', 'data-tone': 'positive' }, 'Analizi başlat'); const cancelB = h('button', { type: 'button', class: 'cv-btn', id: 'rm-cancel', 'data-action': 'stop', hidden: true, 'data-tone': 'danger', onclick: cancel }, 'İptal et');
     const retryB = h('button', { type: 'button', class: 'cv-btn', id: 'rm-retry', hidden: true, onclick: () => { symOn.checked = true; start(); } }, 'Sembol indirmeye izin vererek yeniden dene');
     const steps = h('ol', { class: 'cp-steps', id: 'rm-steps', hidden: true, 'aria-label': 'Analiz adımları' }); const logPre = h('pre', { class: 'cp-log' }); const logBox = h('details', { class: 'cv-sec warn', hidden: true }, h('summary', {}, 'Volatility çıktısı'), logPre);
     const res = h('section', { class: 'rm-res', id: 'rm-res', hidden: true, 'aria-label': 'Analiz sonucu' });
@@ -13955,7 +13975,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
      Yeni arac eklemek: (1) <section id="app-ID" hidden> kabini .stage icine koy, (2) asagidaki MODULES listesine { id, name, icon, desc } ekle.
      Kenar cubugu girdisi, Home karti ve #/ID yonlendirmesi bu listeden uretilir. Listede olmayan arac gosterilmez. */
   (function kovanShell() {
-    const DEFAULT_USER = 'yigit717', APP = 'Kovan'; const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* depolama yok: yalnizca bu oturum */ } } };
+    const DEFAULT_USER = 'Yiğit', APP = 'Kovan'; const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* depolama yok: yalnizca bu oturum */ } } };
     let user = (LS.get('kovan.user') || '').trim().slice(0, 24) || DEFAULT_USER; let GREETING = user + '.';
     const ICONS = {
       home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
@@ -14011,7 +14031,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const mk = (tag, attrs, html) => { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; };
     const homeLink = mk('a', { class: 'nav-item', href: '#/home', 'data-route': 'home', title: 'Home' }, svg('home') + '<span>Ana sayfa</span>'); linkOf.home = homeLink; nav.append(homeLink);
     const catOf = (m) => (CATS.some((c) => c[0] === m.cat) ? m.cat : null); const catGrid = {}; let prevSec = $('#app-home');
-    /* kenar cubugunda yalniz Home + 4 kategori; araclar kategori sayfasinda kart olarak listelenir */
+    /* kenar cubugunda yalniz Home + kategoriler; araclar kategori sayfasinda kart olarak listelenir */
     for (const [cid, cname, cicon, cdesc] of CATS) {
       const a = mk('a', { class: 'nav-item', href: '#/c-' + cid, 'data-route': 'c-' + cid, 'data-cat': cid, title: cname }, svg(cicon) + '<span></span>'); a.querySelector('span').textContent = cname; nav.append(a); linkOf['c-' + cid] = a;
       const sec = mk('section', { id: 'app-c-' + cid, class: 'kv kv-cat', 'aria-label': cname, hidden: '' }); const hd = pageHeading(cname, 'Kovan', KL.lang === 'en' ? 'tools' : 'araçları'); const g = mk('div', { class: 'toolgrid' }); sec.append(hd, g); prevSec.after(sec); prevSec = sec; catGrid[cid] = g;
@@ -14187,13 +14207,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     $('#side-ver').textContent = KOVAN_VER;
     $('#side-theme').addEventListener('click', () => $('#theme').click());
     let ownerOn = false; const ownerIds = MODULES.filter((m) => m.owner).map((m) => m.id);
-    function parse() { const h = location.hash; if (h === '#bilgi') return 'statscan'; const m = /^#\/([a-z0-9-]+)/.exec(h); if (m) return ids.includes(m[1]) && (ownerOn || !ownerIds.includes(m[1])) ? m[1] : 'home'; return null; }
+    function parse() { const h = location.hash; if (!h || h === '#/orbit') return 'orbit'; if (h === '#bilgi') return 'statscan'; const m = /^#\/([a-z0-9-]+)/.exec(h); if (m) return ids.includes(m[1]) && (ownerOn || !ownerIds.includes(m[1])) ? m[1] : 'home'; return null; }
     KovanAccess.onChange((s) => { const on = !!s.owner; if (on === ownerOn) return; ownerOn = on; for (const m of MODULES) if (m.owner) for (const n of m.nodes || []) n.hidden = !on || m.id === 'chess'; ownerBox.hidden = !on; if (!on && ownerIds.includes(current)) render('home'); else if (on) window.dispatchEvent(new Event('hashchange'));
       if (on && window.statscanHost?.chessState) window.statscanHost.chessState().then((state) => { if (ownerOn && state.allowed) for (const node of MODULES.find((m) => m.id === 'chess').nodes) node.hidden = false; }).catch(() => {});
     });
     function render(id) {
-      if (id === current) return; current = id;
+      if (id === current) return;
+      const wasOrbit = current === 'orbit';
+      current = id;
+      orbit.hidden = id !== 'orbit';
+      flight();
       for (const x of ids) { const v = $('#app-' + x); if (v) v.hidden = x !== id; const l = linkOf[x]; if (l) { if (x === id) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); } }
+      if (id === 'orbit') {
+        document.title = 'Yörünge · ' + APP;
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (wasOrbit) {
+        window.scrollTo(0, 0);
+        const page = $('#app-' + id);
+        if (page) { page.tabIndex = -1; page.focus({ preventScroll:true }); }
+      }
       const pl = parentOf(id); if (pl && linkOf[pl]) linkOf[pl].setAttribute('aria-current', 'page');
       document.title = (id === 'home' ? 'Home' : id.startsWith('c-') ? KT(CATS.find((c) => 'c-' + c[0] === id)[1]) : KT(MODULES.find((m) => m.id === id).name)) + ' · ' + APP; if (id === 'home') startTyping();
     }
@@ -14238,7 +14272,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const sSec = (t, note) => { const s = mk('section', { class: 'ssec' }, '<h3></h3>'); s.querySelector('h3').textContent = t; if (note) { const p = mk('p', { class: 'snote' }); p.textContent = note; s.append(p); } return s; };
     function applyTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('statscan-theme', t); } catch (e) { /* depolama yok */ } }
     const colorPalettes = [
-      ['amber', 'Kehribar (varsayılan)', 'Amber (default)'],
+      ['veyra', 'Veyra (varsayılan)', 'Veyra (default)'],
+      ['amber', 'Kehribar', 'Amber'],
       ['gold', 'Koyu altın', 'Deep gold'],
       ['ocean', 'Okyanus mavisi', 'Ocean blue'],
       ['forest', 'Orman yeşili', 'Forest green'],
@@ -14247,7 +14282,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       ['slate', 'Grafit', 'Graphite']
     ];
     function applyPalette(value) {
-      const palette = colorPalettes.find(([id]) => id === value)?.[0] || 'amber';
+      const palette = colorPalettes.find(([id]) => id === value)?.[0] || 'veyra';
       const root = document.documentElement;
       if (palette === 'amber') delete root.dataset.palette;
       else root.dataset.palette = palette;
@@ -14266,7 +14301,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       }
       palette.addEventListener('change', () => {
         applyPalette(palette.value);
-        LS.set('kovan.palette', palette.value === 'amber' ? null : palette.value);
+        LS.set('kovan.palette', palette.value === 'veyra' ? null : palette.value);
       });
       g1.append(sRow('palette', english ? 'Background colors' : 'Arka plan renkleri',
         english ? 'Choose a color palette for light and dark mode.' : 'Açık ve koyu görünüm için renk paleti seç.', palette));
@@ -14353,6 +14388,177 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !dlg.open) { e.preventDefault(); if (pal.hidden) palOpen(); else palClose(true); } });
     $('#side-search').addEventListener('click', palOpen); $('#home-search').addEventListener('click', palOpen);
     $('#home-title').setAttribute('aria-label', KT('Hoş geldin,') + ' ' + GREETING); tw.querySelector('.ghost').textContent = GREETING;
+    // The launcher uses the same routes and tool counts as the sidebar.
+    const orbit = $('#orbit'), dive = $('#orbit-dive');
+    for (const [index, [id, name, icon]] of CATS.entries()) {
+      const link = mk('a', { href: '#/c-' + id, class: 'orbit-link' },
+        '<i>' + svg(icon) + '</i><span></span><small></small>');
+      link.querySelector('span').textContent = KT(name);
+      link.querySelector('small').textContent = String(pinTools.filter(tool => tool.cat === id).length).padStart(2, '0');
+      orbit.querySelectorAll('.orbit-group')[index < 4 ? 0 : 1].append(link);
+    }
+    if (KL.lang === 'en') {
+      dive.querySelector('span').textContent = 'Dive into Kovan';
+      $('#orbit-caption').textContent = 'Command center';
+      $('#orbit-return').textContent = 'Orbit';
+    }
+    const flight = (function orbitScene() {
+      const canvas = $('#orbit-art'), ctx = canvas.getContext('2d');
+      const root = document.documentElement;
+      const motion = () => !reduceMQ.matches && root.dataset.fx !== 'off';
+      const tau = 2 * Math.PI;
+      const dots = Array.from({ length: 6300 }, (_, i) => {
+        const y = 1 - (2*i+1)/6300, r = Math.sqrt(1-y*y), a = i*2.39996323;
+        return [r*Math.cos(a), y, r*Math.sin(a)];
+      });
+      const stars = Array.from({length: 410}, () => [Math.random(), Math.random(), Math.random()]);
+      let w, h, radius, frame = 0, time = 0, start = null, last = 0, aimX = 0, aimY = 0, spin = 0, drag;
+      function resize() {
+        w = canvas.clientWidth; h = canvas.clientHeight;
+        if (!w || !h) return;
+        const scale = Math.min(devicePixelRatio, 1.5, 2000/w);
+        canvas.width = Math.round(w*scale); canvas.height = Math.round(h*scale);
+        ctx?.setTransform(scale,0,0,scale,canvas.width/2,canvas.height/2);
+        radius = Math.min(h*.215, w < 760 ? w*.25 : (w - 382)*.22, w*.174);
+        request();
+      }
+      function glow(x, y, r, color) {
+        const g = ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,color); g.addColorStop(1,'transparent');
+        ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+      }
+      function globe(t, zoom) {
+        const fade = ctx.globalAlpha;
+        ctx.save();
+        ctx.scale(zoom,zoom);
+        const R = radius, a = t*.22 + spin + aimX*.45, c = Math.cos(a), s = Math.sin(a);
+        const tilt = -.21 + aimY*.37, ct = Math.cos(tilt), st = Math.sin(tilt);
+        // Draw back and front semicircles separately for true occlusion.
+        function orbits(front) {
+          for (let i=0; i<3; ++i) {
+            const tilt = [-.36,.12,.51][i] + aimX*.11 + .06*Math.sin(t*.4+i);
+            const rx = R*(1.34+i*.137), ry = rx*(.26 + .06*i + aimY*.1);
+            ctx.save(); ctx.rotate(tilt);
+            ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,front?0:Math.PI,front?Math.PI:tau);
+            ctx.strokeStyle = front ? '#76ffe3ac' : '#59dac67a'; ctx.lineWidth = .95; ctx.stroke();
+            const angle = t*(.36+i*.13) + 2*i+.28, x = rx*Math.cos(angle), y = ry*Math.sin(angle);
+            if (front === (y>0)) {
+              glow(x,y,20,'#63ffe9'); ctx.fillStyle = '#edffff';
+              ctx.beginPath(); ctx.arc(x,y,3.6,0,tau); ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+        glow(0,0,R*1.8,'#0dc69a85'); orbits(false);
+        const g = ctx.createRadialGradient(-R*.2,-R*.26,0,0,0,R);
+        g.addColorStop(0,'#0d554f'); g.addColorStop(.68,'#06262c'); g.addColorStop(.94,'#0a514e'); g.addColorStop(1,'#2ba492');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,R,0,tau); ctx.fill();
+        ctx.fillStyle = '#85ffdf';
+        for (const [x,y,z] of dots) {
+          const u = x*c-z*s, v = z*c+x*s, depth = v*ct+y*st;
+          if (depth < -.17) continue;
+          const ripple = Math.sin(9*x+7*y+t)*Math.cos(7*z+5*y-t*.65);
+          const k = R*(1+.04*ripple) * 4/(4-depth);
+          const size = Math.max(.85, R*.008)*(1+.35*ripple);
+          ctx.globalAlpha = (.57+.31*ripple)*fade;
+          ctx.fillRect(u*k,(y*ct-v*st)*k,size,size);
+        }
+        ctx.globalAlpha = fade;
+        orbits(true); ctx.restore();
+      }
+      // Project successive cross sections of a twisting tube along the camera path.
+      function tunnel(p) {
+        const speed = p*p*62, count = 68, sides = 88, scale = Math.hypot(w,h)*.78;
+        const hue = 168 + 97*p;
+        const layer = (depth) => {
+          const z = Math.min(19,depth) + speed, bend = 1-Math.exp(-depth/8);
+          const x = Math.min(w,h)*.12*bend*Math.sin(.065*z+.6), y = h*.08*bend*Math.cos(.08*z);
+          return {x,y,r:scale/(depth+.7),roll:z*.042 + p*1.3};
+        };
+        const point = (ring, angle) => [ring.x+ring.r*Math.cos(angle+ring.roll),ring.y+ring.r*Math.sin(angle+ring.roll)];
+        const end = layer(count);
+        glow(end.x,end.y,scale*.42,'#ac9bff77');
+        ctx.globalCompositeOperation = 'lighter';
+        let prev = end;
+        for (let j=count-1; j>=0; j--) {
+          const d = j+1-(speed%1), ring = layer(d);
+          const alpha = .48*(1-d/count);
+          ctx.strokeStyle = 'hsla('+(hue+d)+',100%,65%,'+alpha+')';
+          ctx.lineWidth = Math.min(3.2, .55+3/d);
+          ctx.beginPath(); ctx.arc(ring.x,ring.y,ring.r,0,tau); ctx.stroke();
+          ctx.beginPath();
+          for(let k=0;k<sides;k++) {
+            const angle = tau*k/sides;
+            ctx.moveTo(...point(prev,angle)); ctx.lineTo(...point(ring,angle));
+          }
+          ctx.lineWidth = .72; ctx.stroke(); prev = ring;
+        }
+        for (let i=0;i<220;i++) {
+          const d = (stars[i][0]*25 + 100-speed)%25, a = stars[i][1]*tau;
+          const near = layer(d), far = layer(d+.5+stars[i][2]*2);
+          near.r *= .38+stars[i][2]*.6; far.r *= .38+stars[i][2]*.6;
+          ctx.strokeStyle = 'hsla('+(hue+stars[i][2]*62)+',95%,78%,'+(.92-d/30)+')';
+          ctx.lineWidth = .6+3/(d+1); ctx.beginPath();
+          ctx.moveTo(...point(near,a)); ctx.lineTo(...point(far,a)); ctx.stroke();
+        }
+        glow(end.x,end.y,scale*(.06+Math.pow(p,12)),'#f5f0ff');
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      function request() { if (!frame && !orbit.hidden && ctx) frame = requestAnimationFrame(draw); }
+      function draw(now) {
+        frame = 0;
+        if (orbit.hidden || !w || !h) return;
+        const flying = start !== null;
+        if (flying && (!motion() || now-start>=1950)) return enter();
+        const moving = motion() && !root.hasAttribute('data-paused');
+        if (moving || flying) request();
+        if (!flying && moving && now-last<32) return;
+        time += Math.min(.05,(now-last)/1000); last = now;
+        const p = flying ? Math.max(0,(now-start)/1950) : 0;
+        ctx.clearRect(-w/2,-h/2,w,h);
+        for(const [x,y,k] of stars) {
+          ctx.fillStyle = 'rgba(191,255,252,'+(.15+.48*k)+')';
+          ctx.fillRect((x-.5)*w+aimX*16*k,(y-.5)*h+aimY*16*k,k*1.7,k*1.7);
+        }
+        if(p<.29) {
+          ctx.globalAlpha = Math.min(1,(.29-p)*10);
+          globe(time,1+64*p*p*p);
+        }
+        if(p>.15) {
+          ctx.globalAlpha = Math.min(1,(p-.15)*8);
+          tunnel((p-.15)/.85);
+        }
+        ctx.globalAlpha = 1;
+      }
+      function enter() { go('home'); }
+      function reset() {
+        cancelAnimationFrame(frame); frame = 0; start = null;
+        orbit.classList.remove('flying'); dive.disabled = false;
+        for (const group of orbit.querySelectorAll('.orbit-group')) group.inert = false;
+        if (!orbit.hidden) resize();
+      }
+      dive.onclick = () => {
+        if (!motion() || !ctx) return enter();
+        if (start !== null) return;
+        for (const group of orbit.querySelectorAll('.orbit-group')) group.inert = true;
+        start = performance.now(); dive.disabled = true; orbit.classList.add('flying'); request();
+      };
+      document.addEventListener('keydown', e => {
+        if (start !== null && e.key === 'Escape') enter();
+      });
+      canvas.onpointerdown = e => { if (motion()) { drag = e.clientX; canvas.setPointerCapture(e.pointerId); } };
+      canvas.onpointerup = canvas.onpointercancel = () => { drag = undefined; };
+      orbit.onpointermove = e => {
+        if (!motion()) return;
+        aimX = e.clientX/innerWidth-.5; aimY = e.clientY/innerHeight-.5;
+        if (drag !== undefined) { spin += (e.clientX-drag)*.01; drag = e.clientX; }
+      };
+      new ResizeObserver(resize).observe(canvas);
+      new MutationObserver(request).observe(root,{ attributes:true, attributeFilter:['data-paused','data-fx'] });
+      reduceMQ.addEventListener('change', request);
+      return reset;
+    })();
+
     render(parse() || 'home');
     KL.attach();
     try { if (sessionStorage.getItem('kovan.reopen')) { sessionStorage.removeItem('kovan.reopen'); openSettings(); } } catch (e) { /* yoksay */ }
@@ -14380,63 +14586,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const resting = [-.21, -.30, -.12, 1];
 
     function mesh() {
-      const data = [];
-      function triangle(a, b, c, tone, normals) {
-        if (normals) {
-          [a, b, c].forEach((p, i) => data.push(...p, ...normals[i], tone));
-          return;
+      // Parallel rings along a (2,3) torus knot, with smooth tube normals.
+      const data = [], tau = Math.PI*2, slices = 180, sides = 28;
+      const path = t => {
+        const r = .59+.29*Math.cos(3*t);
+        return [r*Math.cos(2*t), r*Math.sin(2*t), .32*Math.sin(3*t)];
+      };
+      const unit = a => { const len = Math.hypot(...a); return a.map(n => n/len); };
+      const cross = ([x,y,z],[a,b,c]) => [y*c-z*b,z*a-x*c,x*b-y*a];
+      let previous;
+      for (let i=0; i<=slices; ++i) {
+        const t = tau*i/slices, center = path(t), before = path(t-.001);
+        const tangent = unit(path(t+.001).map((v,k) => v-before[k]));
+        const u = unit(cross(tangent, [0,0,1])), v = cross(tangent,u), ring = [];
+        for (let j=0; j<=sides; ++j) {
+          const a = tau*j/sides;
+          const normal = u.map((n,k) => n*Math.cos(a)+v[k]*Math.sin(a));
+          ring.push([...center.map((n,k) => n+.215*normal[k]), ...normal, Math.sin(t*3)]);
+          if (i && j) data.push(...previous[j-1],...ring[j-1],...ring[j],...previous[j-1],...ring[j],...previous[j]);
         }
-        const u = b.map((v, i) => v - a[i]), v = c.map((v, i) => v - a[i]);
-        const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-        const length = Math.hypot(...normal);
-        if (length) {
-          const axis = normal.map((n) => n / length);
-          for (const p of [a, b, c]) data.push(...p, ...axis, tone);
-        }
+        previous = ring;
       }
-      function skin(points, profile, tone, cap = false) {
-        const center = points.reduce(([x, y], p) => [x + p[0] / points.length, y + p[1] / points.length], [0, 0]);
-        const loops = profile.map(([scale, z]) => points.map((p) => [center[0] + (p[0] - center[0]) * scale, center[1] + (p[1] - center[1]) * scale, z]));
-        // Smooth the metal around the frame's roundover. The letter keeps crisp cut planes.
-        const normals = cap ? null : loops.map((loop, k) => loop.map((p, i) => {
-          const before = loop[(i + loop.length - 1) % loop.length], after = loop[(i + 1) % loop.length];
-          const bottom = loops[(k + loops.length - 2) % (loops.length - 1)][i], top = loops[(k + 1) % (loops.length - 1)][i];
-          const tx = after[0] - before[0], ty = after[1] - before[1];
-          const dx = top[0] - bottom[0], dy = top[1] - bottom[1], dz = top[2] - bottom[2];
-          const axis = [ty * dz, -tx * dz, tx * dy - ty * dx];
-          const length = Math.hypot(...axis);
-          return axis.map((n) => n / length);
-        }));
-        for (let k = 0; k < loops.length - 1; k++) {
-          const back = loops[k], front = loops[k + 1];
-          for (let i = 0; i < points.length; i++) {
-            const j = (i + 1) % points.length;
-            const a = normals?.[k], b = normals?.[k + 1];
-            triangle(back[i], back[j], front[j], tone, a && [a[i], a[j], b[j]]);
-            triangle(back[i], front[j], front[i], tone, a && [a[i], b[j], b[i]]);
-          }
-        }
-        if (cap) {
-          const face = loops.at(-1);
-          for (let i = 1; i + 1 < face.length; i++) triangle(face[0], face[i], face[i + 1], tone);
-        }
-      }
-      const corners = Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)]);
-      // Each corner is a short quadratic roundover between two straight sides.
-      const hex = corners.flatMap((p, i) => {
-        const prev = corners[(i + 5) % 6], next = corners[(i + 1) % 6];
-        return Array.from({ length: 9 }, (_, n) => {
-          const t = n / 8;
-          return p.map((v, axis) => v + .16 * ((prev[axis] - v) * (1 - t) ** 2 + (next[axis] - v) * t ** 2));
-        });
-      });
-      skin(hex, [[.80, -.20], [1, -.20], [1.07, -.13], [1.07, .08], [1.04, .16], [.98, .21], [.89, .23], [.80, .21], [.74, .15], [.74, -.14], [.80, -.20]], 0);
-      const glyph = [[[-.41, -.48], [-.23, -.48], [-.23, .48], [-.41, .48]],
-        [[-.20, .01], [.02, .01], [.45, .48], [.21, .48]],
-        [[-.17, -.11], [.22, -.48], [.46, -.48], [.04, .03]]];
-      for (const facet of glyph) skin(facet, [[1, -.13], [1, .07], [.88, .16]], 1, true);
       return new Float32Array(data);
     }
+
 
     function makeRenderer() {
       const gl = canvas.getContext('webgl', { alpha: true, antialias: true });
@@ -14472,10 +14645,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           float fill = smoothstep(-.57,.66,r.y) * smoothstep(-.66,.4,r.z);
           float edge = pow(1.0 - max(0.0, n.z), 2.0);
           float satin = smoothstep(-.9, .9, model.y - model.x*.7);
-          vec3 copper = mix(vec3(.19,.066,.028), vec3(.65,.35,.17), .16 + .34*fill + .36*satin + .13*edge);
-          vec3 gold = vec3(1.0,.70,.38);
-          vec3 color = copper + gold * (.36*key + .54*rim) + vec3(1.0,.93,.80)*(.23*key*key);
-          color += metalTone * vec3(.16,.125,.088);
+          float ribbon = .5+.5*sin(3.4*model.x+2.7*model.y+metalTone+1.2*r.y);
+          vec3 color = mix(vec3(.28,.17,.78),vec3(.23,.84,1.),ribbon);
+          color = mix(color,vec3(.99,.51,.97),satin*(.62-.38*metalTone));
+          color *= .42+.7*fill+.4*edge;
+          color += vec3(.78,.85,1.)*(.68*key+.62*rim+.34*edge);
+          color += vec3(.55,.35,.87)*pow(abs(r.x),12.);
           gl_FragColor = vec4(color, 1.0);
         }`;
       const program = gl.createProgram();
@@ -14524,6 +14699,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       render = makeRenderer();
       paint(pose);
       mark.dataset.renderer = render ? 'webgl' : 'flat';
+      request();
     }
     function prepareRenderer() {
       // Keep shader compilation off the greeting's opening animation.
@@ -14533,10 +14709,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (window.requestIdleCallback) window.requestIdleCallback(startRenderer, { timeout: 500 });
       else setTimeout(startRenderer, 0);
     }
+    let inView = false, angle = 0;
+    new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; request(); }).observe(hero);
     let hovering = false, x = 0, y = 0, frame = 0, last = 0, entered = 0;
     const animate = () => !reduced.matches && !root.hasAttribute('data-fx') && !root.hasAttribute('data-paused');
     function draw(now) {
       frame = 0;
+      const rotating = inView && animate() && render;
+      if (rotating && !hovering && last && now-last < 30) { request(); return; }
       const dt = last ? Math.min(now - last, 48) : 16;
       last = now;
       const tracing = hovering && animate();
@@ -14549,8 +14729,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         pose[i] = Math.abs(gap) < .0008 ? target[i] : pose[i] + gap * weight;
         moving ||= pose[i] !== target[i];
       }
-      paint(pose);
-      if (tracing || moving) request();
+      if (rotating) angle += dt*.00036;
+      paint([pose[0], pose[1]+angle, pose[2], pose[3]]);
+      if (rotating || tracing || moving) request();
       else last = 0;
     }
     function request() { if (!frame) frame = requestAnimationFrame(draw); }
@@ -14655,17 +14836,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     window.addEventListener('blur', pauseAmbient);
     pauseAmbient();
 
-    // Only artwork tilts. Interactive elements keep their original hit area.
+    // Local pointer position drives the tilt and reflection together.
     document.addEventListener('pointermove', (event) => {
       if (!active() || document.hidden || event.pointerType !== 'mouse') return;
-      const item = event.target.closest('.toolcard, .drop');
+      const item = event.target.closest('.toolcard, .drop, .orbit-link, .nav-item, #orbit-dive, .cv-btn, .tools-row button');
       if (!item) return;
       const rect = item.getBoundingClientRect();
       const x = (event.clientX - rect.left) / rect.width;
       const y = (event.clientY - rect.top) / rect.height;
       item.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
       item.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-      if (!item.classList.contains('toolcard')) {
+      item.style.setProperty('--pitch', ((.5-y)*12).toFixed(1)+'deg');
+      item.style.setProperty('--yaw', ((x-.5)*14).toFixed(1)+'deg');
+      if (item.classList.contains('drop')) {
         item.style.setProperty('--tilt', ((x - .5) * 8).toFixed(1) + 'deg');
         item.style.setProperty('--lift', ((y - .5) * 6).toFixed(1) + 'px');
       }
@@ -14867,7 +15050,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   function obfPanel(r) {
     const file = fileOf.get(r); if (!file) return null; const body = h('div', { class: 'dbody' }); const ctl = { dirToken: null }; let started = false, running = null;
     const det = h('details', { class: 'cover dtl', style: 'margin:8px 0' }, h('summary', null, 'Obfuscation analizi ve açma · otomatik tür tespiti, statik deobfuscation / yapı dökümü'), body);
-    function idle() { body.replaceChildren(h('p', { class: 'fine' }, 'Dosya türü otomatik belirlenir, obfuscation aranır; kaynak kodunda güvenli statik dönüşümlerle çözme, derlenmiş dosyada yapı dökümü yapılır. Dosya ÇALIŞTIRILMAZ, ağ kullanılmaz.'), h('button', { type: 'button', class: 'primary', onclick: go, 'data-tone': 'positive' }, 'Analizi başlat')); }
+    function idle() { body.replaceChildren(h('p', { class: 'fine' }, 'Dosya türü otomatik belirlenir, obfuscation aranır; kaynak kodunda güvenli statik dönüşümlerle çözme, derlenmiş dosyada yapı dökümü yapılır. Dosya ÇALIŞTIRILMAZ, ağ kullanılmaz.'), h('button', { type: 'button', class: 'primary', onclick: go, 'data-action': 'start', 'data-tone': 'positive' }, 'Analizi başlat')); }
     async function go() {
       if (running) return; const lim = /^(js|mjs|cjs|jse|ps1|psm1|vbs|vbe|bas|vba|bat|cmd|py|pyw|sh)$/i.test((file.name.split('.').pop() || '')) ? OBF_MAX.src : OBF_MAX.bin;
       if (file.size > OBF_MAX.bin) { body.replaceChildren(h('div', { class: 'note warn' }, 'Dosya ' + fmt(file.size) + ' — güvenli sınır ' + fmt(OBF_MAX.bin) + ' aşıldığı için arayüzü kilitlememek adına işlem durduruldu; dosya okunmadı.'), h('button', { type: 'button', onclick: idle }, 'Tamam')); return; }
@@ -15065,7 +15248,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         h('div', { class: 'badges' }, h('span', { class: 'badge mode' }, 'Doğrudan dinamik analiz'), h('span', { class: 'badge part' }, 'statik tarama yapılmadı'), done ? (r.dynamic.sample?.launchError ? h('span', { class: 'badge part' }, 'Başlatma hatası') : h('span', { class: 'badge ok' }, '✓ Sandbox’ta çalıştırıldı')) : null),
         h('div', { class: 'meta' }, countLabel(r.size, fmt), r.sha256 ? h('span', null, 'sha256 ' + r.sha256.slice(0, 16) + '…') : null, r.sha256 ? h('button', { type: 'button', onclick: () => copy(r.sha256, 'SHA‑256'), 'aria-label': 'SHA-256 değerini kopyala' }, 'kopyala') : null,
           r.sha256 ? h('span', { class: 'vt' }, h('a', { href: 'https://www.virustotal.com/gui/file/' + r.sha256, target: '_blank', rel: 'noopener noreferrer', title: 'Yalnızca SHA-256 değeri sorgulanır; dosya yüklenmez.' }, 'VirusTotal’da hash ile ara ↗')) : null)),
-      done ? h('div', { class: 'scorebox' }, gauge(r.score, b, false), h('div', { class: 'verdict', style: 'color:var(--s' + b + ')' }, r.verdict), h('div', { class: 'vsub' }, 'yalnızca dinamik gözleme dayanır'))
+      done ? h('div', { class: 'scorebox' }, gauge(r.score, b, false), riskLabel(r, b), h('div', { class: 'vsub' }, 'yalnızca dinamik gözleme dayanır'))
         : h('div', { style: 'text-align:right' }, h('div', { class: 'verdict' }, 'Skor dinamik analizden sonra'), h('div', { class: 'vsub' }, 'statik tarama atlandı'))));
     const body = h('div', { class: 'body' }, h('div', { class: 'summ' }, h('h3', null, 'Doğrudan dinamik analiz'), h('p', null, 'Bu dosya statik olarak taranmadı. Yalnızca geçici bir Windows Sandbox içinde çalıştırılıp gözlenecek; dosya ana sistemde çalıştırılmaz. Statik kuralların yakaladığı yapısal bulgular (paketleyici, imza, içe aktarım tablosu…) bu raporda yoktur.')), dynBlock(r), fbar, bodyHolder);
     return h('section', { class: 'card', style: 'animation-delay:' + Math.min(idx, 4) * 60 + 'ms', 'aria-label': r.name + ' sonucu' }, head, body, null);
@@ -15090,7 +15273,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           h('div', { class: 'meta' }, h('span', null, r.type), countLabel(r.size, fmt), r.sha256 ? h('span', null, 'sha256 ' + r.sha256.slice(0, 16) + '…') : null,
             r.sha256 ? h('button', { type: 'button', onclick: () => copy(r.sha256, 'SHA‑256'), 'aria-label': 'SHA-256 değerini kopyala' }, 'kopyala') : null,
             r.sha256 ? h('span', { class: 'vt' }, h('a', { href: 'https://www.virustotal.com/gui/file/' + r.sha256, target: '_blank', rel: 'noopener noreferrer', title: 'Yalnızca SHA-256 değeri sorgulanır; dosya yüklenmez. Tıklarsan harici bir site açılır.' }, 'VirusTotal’da hash ile ara ↗')) : null)),
-        h('div', { class: 'scorebox' }, gauge(r.score, b, true), h('div', { class: 'verdict', style: 'color:var(--s' + b + ')' }, r.verdict), h('div', { class: 'vsub' }, assure(r, b)))),
+        h('div', { class: 'scorebox' }, gauge(r.score, b, true), riskLabel(r, b), h('div', { class: 'vsub' }, assure(r, b)))),
       h('div', { class: 'hd2' }, ruler(r.score), r.profile && r.profile.some((p) => p.value > 0) ? radar(r.profile) : null),
       statusNotes(r));
     const body = h('div', { class: 'body' }, summaryBox(r), trustBlock(r), factsOf(r), breakdown(r), cmpBtn ? h('div', { class: 'actions', style: 'padding:4px 0 8px' }, cmpBtn, h('span', { class: 'hint', style: 'flex-basis:auto' }, 'Aynı dosyayı diğer iki modla da tarar ve farkı gösterir.')) : null, cmpHolder, dynBlock(r), analysisBlock(r), structBlock(r), attackBlock(r), obfPanel(r), insp ? insp.el : null, viewer ? viewer.el : null, iocTreeBlock(r), iocBlock(r.info), fbar, bodyHolder,
@@ -15585,7 +15768,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
       const open = bui.open.has(r); const b = band(r.score); const btn = h('button', { type: 'button', 'aria-expanded': open ? 'true' : 'false', 'aria-label': r.name + ' ayrıntısını ' + (open ? 'kapat' : 'aç') }, open ? 'Ayrıntıyı kapat' : 'Ayrıntı');
       btn.addEventListener('click', () => { if (bui.open.has(r)) bui.open.delete(r); else bui.open.add(r); fillList(); });
       const li = h('li', null, h('div', { class: 'bh' }, h('span', { class: 'pill b' + (r.verdict === 'Taranamadı' ? 0 : b) }, r.verdict === 'Taranamadı' ? '—' : r.score),
-        h('div', { style: 'min-width:0' }, h('div', { class: 'bn' }, r.name), h('div', { class: 'bm' }, r.type + ' · ' + fmt(r.size) + (r.partial ? ' · KISMİ' : ''))), h('span', { class: 'bv', style: 'color:var(--s' + b + ')' }, r.verdict), btn));
+        h('div', { style: 'min-width:0' }, h('div', { class: 'bn' }, r.name), h('div', { class: 'bm' }, r.type + ' · ' + fmt(r.size) + (r.partial ? ' · KISMİ' : ''))), riskLabel(r, b, true), btn));
       if (open) { let c = cardCache.get(r); if (!c) { c = card(r, 0); cardCache.set(r, c); } li.append(c); }
       return li;
     });

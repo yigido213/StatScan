@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- 2026-12-12 — Codex, Kovan 1.1.1. Yörünge açılışı, Kovan’a dal geçişi, kompakt Veyra paneli, kategori ve kart animasyonları, renkli işlem düğmeleri ve StatScan tarama efektleri eklendi.
 - 2026-12-12 — Codex: StatScan Arşiv Ağacı grafiğinde sol fare tuşuyla yatay ve dikey gezinme eklendi. Kısa tıklamalar düğümleri açmaya devam eder.
 - 2026-12-12 — Codex: StatScan Arşiv Ağacı için Grafik ve Liste seçimi eklendi. Görünüm tercihi yerelde saklanır. Açık dallar ve seçili dosya geçişte korunur. Dal: codex/statscan-archive-graph.
 - 2026-12-12 — Codex: StatScan Arşiv Ağacı, yukarıdan aşağı açılan ve noktalı oklarla bağlanan düğüm grafiğine dönüştürüldü. Arama eşleşmelerin üst dallarını grafikte gösterir. Dal: codex/statscan-archive-graph.

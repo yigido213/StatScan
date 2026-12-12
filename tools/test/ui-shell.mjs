@@ -1,7 +1,7 @@
 // Kovan kabugu testi (Playwright): Home, harf harf yazma, hareket azaltma, kenar cubugu, StatScan gecisi, dar ekran
 import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
-const URL = new globalThis.URL('../../app/StatScan.html', import.meta.url).href; const FULL = 'yigit717.';
+const URL = new globalThis.URL('../../app/StatScan.html', import.meta.url).href; const FULL = 'Yiğit.';
 const b = await chromium.launch({ args: ['--no-sandbox'] });
 async function page(opts, vp) { const ctx = await b.newContext(Object.assign({ viewport: vp || { width: 1280, height: 900 } }, opts || {})); const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message)); pg.on('console', (m) => m.type() === 'error' && pg.errs.push(m.text())); return pg; }
 const typed = (pg) => pg.textContent('#tw .typed');
@@ -10,7 +10,7 @@ let pg = await page({ reducedMotion: 'no-preference' });
 const testStart = Date.now();
 await pg.clock.install({ time: testStart });
 await pg.clock.pauseAt(testStart + 1000);
-await pg.goto(URL);
+await pg.goto(URL + '#/home');
 ok((await pg.title()) === 'Home · Kovan', 'başlık: Home · Kovan');
 ok(await pg.evaluate(() => !document.querySelector('#app-home').hidden && document.querySelector('#app-statscan').hidden), 'açılışta Home görünür, StatScan gizli');
 ok(await pg.evaluate(() => document.querySelector('#side-nav a[aria-current="page"]').dataset.route) === 'home', 'kenar çubuğunda Home seçili');
@@ -19,7 +19,7 @@ const seen = []; for (let i = 0; i < 14; i++) { seen.push((await typed(pg)).leng
 ok(seen[0] < FULL.length && seen.some((n) => n > 0 && n < FULL.length), 'metin harf harf beliriyor (' + seen.slice(0, 8).join(',') + '…)'); ok(seen.every((n, i) => i === 0 || n >= seen[i - 1]), 'uzunluk yalnızca artıyor (geri gitmiyor)');
 await pg.clock.resume();
 await pg.waitForTimeout(2600); ok((await typed(pg)) === FULL, 'tamamlanınca tam metin: "' + (await typed(pg)) + '"'); ok(await pg.evaluate(() => document.querySelector('#tw').classList.contains('done')), 'bitince imleç kalktı, metin sabit');
-const st = await pg.evaluate(() => { const c = getComputedStyle(document.querySelector('#home-title em')); return [c.fontWeight, c.fontStyle]; }); ok(+st[0] === 400 && st[1] === 'italic', 'başlık vurgusu normal ağırlıkta + eğik (' + st.join(' ') + ')');
+const st = await pg.evaluate(() => { const c = getComputedStyle(document.querySelector('#home-title em')); return [c.fontWeight, c.fontStyle]; }); ok(+st[0] === 600 && st[1] === 'normal', 'Veyra başlığı yarı kalın ve düz (' + st.join(' ') + ')');
 const w = await pg.evaluate(() => { const r = document.querySelector('#home-title').getBoundingClientRect(); return [r.left, r.top]; }); ok(w[0] < 400 && w[1] < 200, 'başlık sol üstte (' + w.map(Math.round).join(',') + ')');
 ok(await pg.evaluate(() => document.querySelectorAll('.home-tool-group').length === 8 && !!document.querySelector('#toolgrid [data-open="statscan"]')), 'Home: 8 kategori başlığı ve StatScan aracı');
 ok(await pg.evaluate(() => [...document.querySelectorAll('.home-tool-group')].map(g => g.querySelectorAll('button.toolcard').length).join(',')) === '7,4,1,6,2,1,1,3', 'Home: araç sayıları kategoriyle eşleşir');
@@ -32,7 +32,7 @@ ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); con
   await wp.addInitScript(() => {
     if (!localStorage.getItem('kovan.home.pins')) localStorage.setItem('kovan.home.pins', JSON.stringify(['lolcounter', 'statscan']));
   });
-  await wp.goto(URL);
+  await wp.goto(URL + '#/home');
   await wp.evaluate(() => {
     const updater = document.createElement('button');
     updater.className = 'upd-bar';
@@ -90,12 +90,12 @@ await pg.goto(URL + '#/home'); await pg.evaluate(() => { location.hash = '#/yok'
 await pg.goto(URL + '#bilgi'); ok(await pg.evaluate(() => !document.querySelector('#app-statscan').hidden && !document.querySelector('#view-info').hidden), 'eski #bilgi bağlantısı StatScan Bilgi sekmesini açıyor');
 ok(pg.errs.length === 0, 'konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
 // 3) hareket azaltma
-pg = await page({ reducedMotion: 'reduce' }); await pg.goto(URL); ok((await typed(pg)) === FULL && await pg.evaluate(() => document.querySelector('#tw').classList.contains('done')), 'hareket azaltma: yazı anında tam, animasyon yok');
+pg = await page({ reducedMotion: 'reduce' }); await pg.goto(URL + '#/home'); ok((await typed(pg)) === FULL && await pg.evaluate(() => document.querySelector('#tw').classList.contains('done')), 'hareket azaltma: yazı anında tam, animasyon yok');
 ok(await pg.evaluate(() => document.querySelector('#tw .caret')) === null, 'hareket azaltma: yanıp sönen imleç yok');
 // 4) tema dugmesi + dar ekranlar
-pg = await page({ reducedMotion: 'reduce' }); await pg.goto(URL); const t0 = await pg.evaluate(() => document.documentElement.dataset.theme || ''); await pg.click('#side-theme'); ok((await pg.evaluate(() => document.documentElement.dataset.theme || '')) !== t0, 'kenar çubuğundaki Tema düğmesi temayı değiştiriyor');
+pg = await page({ reducedMotion: 'reduce' }); await pg.goto(URL + '#/home'); const t0 = await pg.evaluate(() => document.documentElement.dataset.theme || ''); await pg.click('#side-theme'); ok((await pg.evaluate(() => document.documentElement.dataset.theme || '')) !== t0, 'kenar çubuğundaki Tema düğmesi temayı değiştiriyor');
 for (const [wd, name] of [[1280, 'masaüstü'], [980, 'orta'], [760, 'tablet'], [390, 'telefon']]) {
-  pg = await page({ reducedMotion: 'reduce' }, { width: wd, height: 800 }); await pg.goto(URL);
+  pg = await page({ reducedMotion: 'reduce' }, { width: wd, height: 800 }); await pg.goto(URL + '#/home');
   for (const hash of ['#/home', '#/c-windows', '#/statscan', '#/lolcounter']) { await pg.evaluate((h) => { location.hash = h; }, hash); await pg.waitForTimeout(80); const ov = await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); ok(ov <= 1, name + ' ' + wd + 'px ' + hash + ': yatay taşma yok (' + ov + ')'); }
   const sb = await pg.evaluate(() => { const r = document.querySelector('.side').getBoundingClientRect(); return { w: r.width, h: r.height, top: r.top, vh: innerHeight }; });
   if (wd >= 900) ok(Math.abs(sb.w - 220) < 2 && sb.h >= sb.vh - 2, name + ': dikey sütun (' + Math.round(sb.w) + 'x' + Math.round(sb.h) + ')'); else ok(sb.w >= wd - 2 && sb.h < 100 && sb.top > sb.vh - 110, name + ': alt gezinme çubuğuna dönüştü (' + Math.round(sb.h) + 'px)');
@@ -104,7 +104,7 @@ for (const [wd, name] of [[1280, 'masaüstü'], [980, 'orta'], [760, 'tablet'], 
 
 // 5) ana menu 2: daraltma, komut paleti, kullanici adi
 {
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); await p.goto(URL);
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); await p.goto(URL + '#/home');
   const sw = () => p.evaluate(() => Math.round(document.querySelector('.side').getBoundingClientRect().width));
   ok(await sw() === 220, 'kenar çubuğu genişken 220px'); await p.click('#side-toggle'); await p.waitForTimeout(100); ok(await sw() === 68, 'daraltınca 68px (' + await sw() + ')');
   ok(await p.evaluate(() => document.querySelector('#side-toggle').getAttribute('aria-expanded')) === 'false', 'aria-expanded=false'); ok(await p.evaluate(() => [...document.querySelectorAll('.nav-item:not([hidden])')].every((a) => a.title && a.getBoundingClientRect().width > 40)), 'daraltılmış halde bağlantılar tooltip (title) taşıyor');
@@ -119,10 +119,10 @@ for (const [wd, name] of [[1280, 'masaüstü'], [980, 'orta'], [760, 'tablet'], 
   await p.click('#name-edit'); await p.fill('#name-in', 'Test Kullanıcı'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
   ok(await p.evaluate(() => document.querySelector('#tw .typed').textContent === 'Test Kullanıcı.' && document.querySelector('#home-title').getAttribute('aria-label') === 'Hoş geldin, Test Kullanıcı.' && document.querySelector('#tw .ghost').textContent === 'Test Kullanıcı.'), 'ad değişti: başlık, ekran okuyucu ve yer tutucu metni güncel');
   await p.reload(); ok((await p.textContent('#tw .typed')) === 'Test Kullanıcı.', 'ad yeniden yüklemede korundu');
-  await p.click('#name-edit'); await p.click('#name-reset'); ok((await p.textContent('#tw .typed')) === FULL, 'Varsayılan: yigit717’ye döndü'); await p.reload(); ok((await p.textContent('#tw .typed')) === FULL, 'varsayılan yeniden yüklemede korundu');
+  await p.click('#name-edit'); await p.click('#name-reset'); ok((await p.textContent('#tw .typed')) === FULL, 'Varsayılan: Yiğit’ye döndü'); await p.reload(); ok((await p.textContent('#tw .typed')) === FULL, 'varsayılan yeniden yüklemede korundu');
   await p.click('#name-edit'); await p.fill('#name-in', '<img src=x onerror=alert(1)>'); await p.keyboard.press('Enter'); ok(await p.evaluate(() => !document.querySelector('#home-title img') && document.querySelector('#tw .typed').textContent.includes('<img')), 'ad HTML olarak yorumlanmıyor (güvenli metin)');
   ok(errs.length === 0, 'ana menü 2: sayfa hatası yok ' + errs.slice(0, 2).join('|')); await ctx.close();
-  const c2 = await b.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' }); const q = await c2.newPage(); await q.goto(URL);
+  const c2 = await b.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' }); const q = await c2.newPage(); await q.goto(URL + '#/home');
   ok(await q.evaluate(() => getComputedStyle(document.querySelector('#side-toggle')).display === 'none' && !document.querySelector('.app').classList.contains('collapsed')), 'telefonda daraltma düğmesi yok, alt çubuk tam'); await q.keyboard.press('Control+k'); ok(await q.evaluate(() => !document.querySelector('#pal').hidden), 'telefonda da klavye ile palet açılıyor'); await c2.close();
 }
 

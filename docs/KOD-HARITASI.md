@@ -2,6 +2,11 @@
 
 Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavraması içindir. **Önce `CLAUDE.md` (kurallar + çalışma günlüğü), sonra bu dosya.** Günlük "ne zaman neyi yaptık" der; bu dosya "kod nerede, nasıl çalışır" der. Bir şeyi değiştirince bu dosyayı da güncelle (ilgili satırı).
 
+## Yörünge ve Veyra
+
+- app/StatScan.html içinde boş adres veya #/orbit, Yörünge’yi açar. orbitScene, CATS bağlantıları ve dalış animasyonu aynı kabuktadır. #/home doğrudan Veyra’ya gider. kovanHeroMark, WebGL düğümünü çizer. Görünüm app/theme/workspace.css dosyasındadır.
+- riskLabel sonuç simgesini mevcut risk bandından seçer. Tarama animasyonu #prog görünürlüğünü izler. Kontroller tools/test/ui-fx.mjs, ui-shell.mjs ve ui-settings.mjs içindedir.
+
 ## StatScan Dinamik Analiz
 
 - `app/dyn/statscan-dyn.js` DLL’nin PE başlığından x86/x64 mimarisini okur. Varsayılan DLL akışında `collector.ps1`, `dll-runner.cs.txt` kaynağını Windows Sandbox içinde uygun mimari için derleyip izlenen süreç olarak başlatır. Yükleme hatası dinamik rapora girer. `analysis.dllExport` ayarı varsa, uyumlu bir dışa aktarım için ilgili mimarideki `rundll32` kullanılabilir.

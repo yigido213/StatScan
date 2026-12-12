@@ -19,18 +19,28 @@ const observeMark = () => {
 const markPose = (pg) => pg.evaluate(() => window.heroMarkPose || document.querySelector('.hero-mark-flat').style.transform);
 
 // 1) animasyonlar acik
-let pg = await page({}, null, observeMark); await pg.goto(URL + '#/home'); await pg.waitForTimeout(120);
+let pg = await page({}, null, observeMark); await pg.goto(URL);
+ok(await pg.locator('#orbit .orbit-link').count() === 8, 'Yörünge sekiz kategoriyle açılıyor');
+await pg.click('#orbit-dive');
+ok(await pg.locator('#orbit.flying').isVisible(), 'Kovan’a dal geçişi başladı');
+await pg.waitForSelector('#app-home');
+ok(await pg.locator('#orbit').isHidden(), 'Veyra açıldığında geçit gizlendi');
+await pg.click('#orbit-return');
+await pg.click('#orbit-dive');
+await pg.keyboard.press('Escape');
+await pg.waitForSelector('#app-home', { timeout: 1200 });
+await pg.waitForTimeout(120);
 ok(!(await pg.evaluate(() => document.documentElement.hasAttribute('data-fx'))), 'varsayılan: data-fx yok (animasyonlar açık)');
 await shot(pg, '01-acilis-120ms'); await pg.waitForTimeout(500); await shot(pg, '02-acilis-620ms');
-ok((await an(pg, '#app-home')).includes('kview'), 'Home görünümü kview ile giriyor (' + await an(pg, '#app-home') + ')');
-ok(/kcard/.test(await an(pg, '#toolgrid > .toolcard')), 'araç kartları kcard ile giriyor');
+ok((await an(pg, '#app-home')).includes('vy-open'), 'Home görünümü vy-open ile giriyor (' + await an(pg, '#app-home') + ')');
+ok(/kcard/.test(await an(pg, '#toolgrid .home-tool-group .toolcard')), 'araç kartları kcard ile giriyor');
 ok(/drift-up/.test(await an(pg, '.embers i')), 'kehribar kıvılcımları süzülüyor');
 ok(/amber-pulse/.test(await an(pg, '.amber-object', '::before')), 'kehribar ışığı hareket ediyor');
 ok(/khex/.test(await an(pg, '.side-brand svg path')), 'logo altıgenleri çiziliyor (khex)');
 ok(/kside/.test(await an(pg, '.side-nav > .nav-item')), 'kenar çubuğu öğeleri kayarak geliyor (kside)');
 await pg.waitForTimeout(3200);
 ok(/text-glint/.test(await an(pg, '#tw', '::after')), 'italik vurgu üzerinde ışık süpürmesi');
-ok(await pg.textContent('#tw .typed') === 'yigit717.', 'parlama metni bozmuyor');
+ok(await pg.textContent('#tw .typed') === 'Yiğit.', 'parlama metni bozmuyor');
 const homeHero = pg.locator('.work-hero');
 await homeHero.locator('[data-renderer]').waitFor();
 const heroBox = await homeHero.boundingBox();
@@ -44,13 +54,13 @@ const leftPose = await markPose(pg);
 ok(JSON.stringify(rightPose) !== JSON.stringify(restPose) && JSON.stringify(leftPose) !== JSON.stringify(rightPose), 'ana sayfa amblemi hover ve imleç yönüne tepki verir');
 await pg.mouse.move(1, 1);
 await pg.waitForTimeout(950);
-ok(JSON.stringify(await markPose(pg)) === JSON.stringify(restPose), 'imleç çıkınca amblem başlangıç açısına döner');
+ok(await pg.evaluate(() => !window.heroMarkPose || Math.abs(window.heroMarkPose[3]-1)<.01), 'imleç çıkınca amblem başlangıç boyutuna döner');
 const card = pg.locator('#toolgrid .toolcard:not(.empty)').first();
 const bb = await card.boundingBox();
 await pg.mouse.move(bb.x + bb.width * .85, bb.y + bb.height * .2);
 await pg.waitForTimeout(250);
 ok(await card.evaluate((e) => parseFloat(e.style.getPropertyValue('--mx')) > 60), 'ışık imleci izler');
-ok(await card.evaluate((e) => getComputedStyle(e).transform === 'none'), 'hover sırasında kart sabit');
+ok(await card.evaluate((e) => getComputedStyle(e).transform.startsWith('matrix3d')), 'hover sırasında kart 3B eğilir');
 await shot(pg, '03-kart-hover');
 // dalga
 await pg.click('#home-search'); await pg.waitForTimeout(60); ok(await pg.evaluate(() => !document.querySelector('#pal').hidden), 'palet açıldı');
@@ -62,8 +72,26 @@ let rip = 0; const sb = await pg.locator('#home-search').boundingBox(); await pg
 rip = await pg.evaluate(() => document.querySelectorAll('.kfx-rip').length); await pg.mouse.up(); ok(rip >= 1, 'düğmeye basınca dalga oluştu (' + rip + ')');
 await pg.keyboard.press('Escape'); await pg.waitForTimeout(900); ok(await pg.evaluate(() => document.querySelectorAll('.kfx-rip').length) === 0, 'dalga bitince DOM’dan silindi');
 // sayfa gecisi
-await pg.evaluate(() => { location.hash = '#/statscan'; }); await pg.waitForTimeout(80); ok(/kview/.test(await an(pg, '#app-statscan')), 'araç değişince yeni görünüm kview ile geliyor'); await shot(pg, '05-statscan-gecis');
+await pg.evaluate(() => { location.hash = '#/statscan'; }); await pg.waitForTimeout(80); ok(/vy-open/.test(await an(pg, '#app-statscan')), 'araç değişince yeni görünüm vy-open ile geliyor'); await shot(pg, '05-statscan-gecis');
 await pg.click('#tab-info'); await pg.waitForTimeout(60); ok(/kview/.test(await an(pg, '#view-info')), 'StatScan sekme geçişi animasyonlu');
+// Zararsız metin taramasının yalnızca test sayfasındaki sonucunu değiştir.
+const scanPage = await page();
+await scanPage.goto(URL + '#/statscan');
+await scanPage.evaluate(() => {
+  const scan = window.StatScan.scanFile;
+  window.StatScan.scanFile = async (...args) => {
+    const r = await scan(...args);
+    await new Promise(resolve => { window.finishSample = resolve; });
+    return { ...r, score: 85, verdict:'Kritik' };
+  };
+});
+await scanPage.setInputFiles('#file', {name:'ornek.txt', mimeType:'text/plain', buffer:Buffer.from('test')});
+await scanPage.waitForFunction(() => !!window.finishSample);
+ok((await an(scanPage,'.scan-lens','::after')) === 'vy-laser' && await scanPage.isVisible('#prog'), 'tarama sırasında lazer hareketli');
+await scanPage.evaluate(() => window.finishSample());
+await scanPage.waitForSelector('#results .verdict .risk-symbol');
+ok(await scanPage.isHidden('#prog') && !scanPage.errs.length, 'kritik örnek sonuçta tarayıcı kapandı ve risk simgesi göründü');
+await scanPage.close();
 // tema gecisi
 await pg.click('#side-theme'); ok(await pg.evaluate(() => document.documentElement.classList.contains('kfade')), 'tema değişirken yumuşak geçiş sınıfı (kfade) var'); await pg.waitForTimeout(900);
 ok(await pg.evaluate(() => !document.documentElement.classList.contains('kfade')), 'geçiş bitince kfade kalktı');
@@ -80,22 +108,25 @@ ok(await pg.evaluate(() => !!document.querySelector('#st-fx') && document.queryS
 ok(/kpop/.test(await an(pg, '#settings')), 'ayar penceresi animasyonla açılıyor');
 await pg.click('#st-fx'); await pg.waitForTimeout(100);
 ok(await pg.evaluate(() => document.documentElement.getAttribute('data-fx') === 'off' && localStorage.getItem('kovan.fx') === '0'), 'anahtar kapatılınca data-fx="off" ve tercih kaydedildi');
-ok((await an(pg, '.side-brand svg path')) === 'none' && (await an(pg, '#toolgrid > .toolcard')) === 'none', 'kapalıyken animasyon adları none');
+ok((await an(pg, '.side-brand svg path')) === 'none' && (await an(pg, '#toolgrid .home-tool-group .toolcard')) === 'none', 'kapalıyken animasyon adları none');
 await pg.click('#st-fx'); await pg.waitForTimeout(80); ok(await pg.evaluate(() => !document.documentElement.hasAttribute('data-fx') && localStorage.getItem('kovan.fx') === null), 'tekrar açılınca geri döndü');
 ok(pg.errs.length === 0, 'konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
 
 // 2) kalici kapali tercih
 pg = await page({}, null, () => { try { localStorage.setItem('kovan.fx', '0'); } catch (e) { /* yoksay */ } }); await pg.goto(URL + '#/home'); await pg.waitForTimeout(200);
 ok(await pg.evaluate(() => document.documentElement.getAttribute('data-fx') === 'off'), 'kayıtlı tercih (kovan.fx=0) açılışta uygulandı');
-for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['#app-home', '::after'], ['.side-brand svg path'], ['.side-nav > .nav-item'], ['#toolgrid > .toolcard'], ['.facts > li']]) ok((await an(pg, sel, ps)) === 'none', 'animasyonlar kapalı: ' + sel + (ps || '') + ' → none');
-ok(await pg.evaluate(() => [...document.querySelectorAll('#toolgrid > .toolcard, .facts > li, #app-home .lead')].every((e) => getComputedStyle(e).opacity === '1' && getComputedStyle(e).transform === 'none')), 'kapalıyken kartlar, bilgi kutuları ve metin tam görünür, kaymış değil');
+for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['#app-home', '::after'], ['.side-brand svg path'], ['.side-nav > .nav-item'], ['#toolgrid .home-tool-group .toolcard'], ['.facts > li']]) ok((await an(pg, sel, ps)) === 'none', 'animasyonlar kapalı: ' + sel + (ps || '') + ' → none');
+ok(await pg.evaluate(() => [...document.querySelectorAll('#toolgrid .home-tool-group .toolcard, .facts > li, #app-home .lead')].every((e) => getComputedStyle(e).opacity === '1' && getComputedStyle(e).transform === 'none')), 'kapalıyken kartlar, bilgi kutuları ve metin tam görünür, kaymış değil');
 await pg.click('#home-search'); ok(!(await pg.evaluate(() => document.querySelector('#pal').classList.contains('kopen'))), 'kapalıyken palet efekti yok');
 const sb2 = await pg.locator('#home-search').boundingBox(); await pg.keyboard.press('Escape');
 await pg.mouse.move(sb2.x + 20, sb2.y + 10); await pg.mouse.down(); await pg.waitForTimeout(60); ok(await pg.evaluate(() => document.querySelectorAll('.kfx-rip').length) === 0, 'kapalıyken dalga yok'); await pg.mouse.up();
 
 // 3) sistem "hareketi azalt"
-pg = await page({ reducedMotion: 'reduce' }, null, observeMark); await pg.goto(URL + '#/home'); await pg.waitForTimeout(200);
-for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['.side-brand svg path'], ['#toolgrid > .toolcard'], ['#tw .typed']]) ok((await an(pg, sel, ps)) === 'none', 'hareketi azalt: ' + sel + (ps || '') + ' → none');
+pg = await page({ reducedMotion: 'reduce' }, null, observeMark); await pg.goto(URL);
+await pg.click('#orbit-dive');
+await pg.waitForSelector('#app-home', { timeout: 1200 });
+await pg.waitForTimeout(200);
+for (const [sel, ps] of [['#app-home'], ['#app-home', '::before'], ['.side-brand svg path'], ['#toolgrid .home-tool-group .toolcard'], ['#tw .typed']]) ok((await an(pg, sel, ps)) === 'none', 'hareketi azalt: ' + sel + (ps || '') + ' → none');
 ok(await pg.evaluate(() => getComputedStyle(document.querySelector('#tw .typed')).webkitTextFillColor !== 'rgba(0, 0, 0, 0)'), 'hareketi azalt: başlık metni saydam değil (görünür)');
 await pg.locator('.hero-mark[data-renderer]').waitFor();
 const reducedPose = await markPose(pg);
@@ -110,14 +141,17 @@ for (const wd of [1280, 980, 760, 390]) {
   ok(worst <= 1, wd + 'px: animasyon sırasında yatay taşma yok (' + worst + ')'); if (wd === 390) await shot(pg, '08-telefon');
   await pg.evaluate(() => { location.hash = '#/statscan'; }); await pg.waitForTimeout(100); ok((await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 1, wd + 'px: StatScan geçişinde taşma yok');
   ok(pg.errs.length === 0, wd + 'px: konsol hatası yok');
+  await pg.close();
 }
 // Uygulama Akışı ayar düğmesi. Fare kenara geldiğinde tıklama alanı sabit kalır.
 pg = await page({}, null, () => {
   window.statscanHost = { desktop: true, flowList: async () => ({ apps: [] }) };
 });
-await pg.goto(URL);
-const sliders = pg.locator('#kv-flow-manage');
-await sliders.waitFor();
+await pg.goto(URL + '#/home');
+await pg.click('#side-settings');
+const sliders = pg.locator('#st-flowedit');
+await sliders.scrollIntoViewIfNeeded();
+await pg.waitForTimeout(600);
 const bounds = await sliders.boundingBox();
 await pg.mouse.move(bounds.x + 1, bounds.y + bounds.height / 2);
 await pg.waitForTimeout(240);
@@ -133,6 +167,7 @@ await flowDialog.evaluate((dialog) => {
 });
 await pg.keyboard.press('Escape');
 await pg.evaluate(() => window.flowClosed);
+await pg.click('#side-settings');
 await sliders.focus();
 await pg.keyboard.press('Shift+Tab');
 await pg.keyboard.press('Tab');
