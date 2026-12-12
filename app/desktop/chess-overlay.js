@@ -18,6 +18,35 @@ const ARROW_HOLD_MS = 3000;
 const PROMOTION_HOLD_MS = 12000;
 const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
 
+async function loadOverlayWindow(window, markup) {
+  window.setIgnoreMouseEvents(true);
+  if (process.platform === 'win32') {
+    // Windows applies capture affinity to the transparent overlay after its first show.
+    // Show it empty so analysis content is only painted after protection is active.
+    await window.loadURL('about:blank');
+    if (window.isDestroyed()) return;
+    window.showInactive();
+    window.setContentProtection(true);
+    window.setOpacity(0);
+  }
+  return window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(markup));
+}
+
+// Hiding and showing a transparent native window clears its Windows capture affinity.
+function showOverlayWindow(window) {
+  if (process.platform === 'win32') window?.setOpacity(1);
+  else window?.showInactive();
+}
+
+function hideOverlayWindow(window) {
+  if (process.platform === 'win32') window?.setOpacity(0);
+  else window?.hide();
+}
+
+function isOverlayVisible(window) {
+  return Boolean(window?.isVisible() && (process.platform !== 'win32' || window.getOpacity() > 0));
+}
+
 const MAX_ENGINE_SKILL = 20;
 const ENGINE = 'stockfish-19-lite-single';
 const ENGINE_NAMES = { stockfish: 'Stockfish', local: 'Kovan motoru', arasan: 'Arasan 2450', expert: 'Kovan Güçlü' };
@@ -243,10 +272,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   }
   function hide(current) {
     current.promotion = false;
-    current.overlay?.hide();
+    hideOverlayWindow(current.overlay);
     current.insightJob = null;
     current.insightEngine?.set(null);
-    current.insightWindow?.hide();
+    hideOverlayWindow(current.insightWindow);
   }
   function closeInsights(current) {
     current.insightJob = null;
@@ -261,8 +290,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (!current.insightWindow) {
       const window = current.insightWindow = new BrowserWindow({ ...bounds, transparent: true, frame: false,
         show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, alwaysOnTop: true });
-      window.setIgnoreMouseEvents(true);
-      current.insightReady = window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(insightPage()));
+      current.insightReady = loadOverlayWindow(window, insightPage());
     }
     const window = current.insightWindow;
     const valid = () => session === current && current.insightWindow === window && current.suggestion === suggestion &&
@@ -285,7 +313,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       document.getElementById('reason-card').hidden = !text.reason;
       document.getElementById('threat-card').hidden = !text.threat;
     })()`);
-    if (valid()) window.showInactive();
+    if (valid()) showOverlayWindow(window);
   }
   function analyzeInsights(current, suggestion, variation) {
     const area = current.display.workArea || current.display.bounds;
@@ -344,17 +372,16 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.predictionError = false;
     current.replyMask = null;
     current.predictor?.set(null);
-    current.replyWindow?.hide();
+    hideOverlayWindow(current.replyWindow);
   }
   async function showReplies(current, fen, moves) {
     const bounds = current.overlay.getBounds();
     if (!current.replyWindow) {
       const window = current.replyWindow = new BrowserWindow({ ...bounds, frame: false, show: false,
         transparent: true, focusable: false, alwaysOnTop: true, skipTaskbar: true, resizable: false, hasShadow: false });
-      window.setIgnoreMouseEvents(true);
       const page = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
         + '<style>body{margin:0}svg{width:100vw;height:100vh;display:block}</style><svg viewBox="0 0 8 8" preserveAspectRatio="none"></svg>';
-      current.replyReady = window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
+      current.replyReady = loadOverlayWindow(window, page);
     }
     const window = current.replyWindow;
     const stillCurrent = () => session === current && current.replyWindow === window && current.predictionFen === fen && options.predict;
@@ -365,8 +392,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (!stillCurrent()) return;
     current.replyMask = mask;
     if (!current.clicking) {
-      current.replyWindow.showInactive();
-      if (current.overlay.isVisible()) current.overlay.moveTop();
+      showOverlayWindow(current.replyWindow);
+      if (isOverlayVisible(current.overlay)) current.overlay.moveTop();
     }
   }
   function suggestReply(current, fen, after = '') {
@@ -489,18 +516,18 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const square = (x, y) => screen.dipToScreenPoint({
       x: bounds.x + Math.floor(x * bounds.width / 8), y: bounds.y + Math.floor(y * bounds.height / 8)
     });
-    current.overlay.hide();
+    hideOverlayWindow(current.overlay);
     current.clicking = true;
-    current.replyWindow?.hide();
+    hideOverlayWindow(current.replyWindow);
     const mouse = current.mouse;
     mouse.play(square(points[0], points[1]), square(points[2], points[3])).then((played) => {
       if (session !== current || current.mouse !== mouse) return;
       current.clicking = false;
-      if (current.replyMask && current.predictions.length) current.replyWindow?.showInactive();
+      if (current.replyMask && current.predictions.length) showOverlayWindow(current.replyWindow);
       if (!options.auto || fen !== current.fen) return;
       if (played) status = 'Hamle oynandı · ' + move.slice(0, 2) + ' → ' + move.slice(2);
       else {
-        current.overlay.showInactive();
+        showOverlayWindow(current.overlay);
         current.overlay.moveTop();
         setOptions({ ...options, auto: false });
         status = 'Otomatik oynama durdu. Seçilen tahta penceresi önde olmalı.';
@@ -520,7 +547,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (!stillCurrent()) return;
       current.mask = update.mask;
       current.promotion = update.promotion ? move : null;
-      window.showInactive();
+      showOverlayWindow(window);
       const range = moveDelayRange(new current.Chess(fen), variation, search);
       current.suggestion = { move, fen, shownAt: performance.now(), randomDelayMs: sampleMoveDelay(range) };
       status = update.status;
@@ -544,8 +571,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         return;
       }
       const { bounds, scaleFactor, id } = current.display;
-      const mainMask = current.overlay.isVisible() ? current.mask : undefined;
-      const replyMask = current.replyWindow?.isVisible() ? current.replyMask : undefined;
+      const mainMask = isOverlayVisible(current.overlay) ? current.mask : undefined;
+      const replyMask = isOverlayVisible(current.replyWindow) ? current.replyMask : undefined;
       const mask = mainMask || replyMask ? (x, y) => mainMask?.(x, y) || replyMask?.(x, y) : undefined;
       const scale = Math.min(scaleFactor, 420 / Math.min(current.region.width, current.region.height));
       const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: {
@@ -733,8 +760,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function openBoard(current) {
     const overlay = current.overlay = new BrowserWindow({ ...current.region, transparent: true, frame: false,
       show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, alwaysOnTop: true });
-    overlay.setIgnoreMouseEvents(true);
-    current.ready = overlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(arrowPage()));
+    current.ready = loadOverlayWindow(overlay, arrowPage());
     current.ready.catch(() => { if (session === current && current.overlay === overlay) stop('Hamle oku hazırlanamadı.'); });
     current.engine = current.makeEngine(directory, (best, fen, moves, scores, search) => {
       const move = options.auto ? chooseAutoMove(best, moves, options.strength) : best;
