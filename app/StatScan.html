@@ -1964,7 +1964,7 @@ const MODES = {
   },
   deep: {
     id: 'deep', label: 'Derin', depth: 5, parse: true, flowDepth: 2, ids: null, strCap: 30e6, deobf: true, xor: true, ioc: 2, deepJar: true,
-    limitMs: 1200000, entryCap: 256e6, maxTotal: 2.5e9, textCap: 64e6, maxEntries: 50000, maxClasses: 30000, maxInput: 700e6,
+    limitMs: 1200000, entryCap: 256e6, maxTotal: 2.5e9, textCap: 64e6, maxEntries: 50000, maxClasses: 1_000_000, maxInput: 700e6,
     ran: ['Normal taramadaki tüm kontroller (bytecode çağrı zinciri 2 adıma kadar)', 'İç içe arşivler (5 seviyeye kadar); tanınmayan uzantılı girdilerde imza (MZ/class), entropi ve XOR kontrolü (resim/ses/font girdilerinde yalnızca MZ başlığı denetlenir)', 'Base64, hex, PowerShell ‑enc ve gzip katmanlarını çözüp yeniden tarama', 'XOR (tek bayt) ile gizlenmiş PE arama, PE içinde gömülü PE arama', 'imphash, Rich header, kaynak (rsrc) blob analizi', 'Jar: gizli class, yüksek entropili blob, class sürüm anomalisi, mixin/oturum sınıfı kontrolü', 'Genişletilmiş IOC (URL, IP, e‑posta, kayıt defteri, yol, kripto adresi)'],
     skipped: ['Çok baytlı XOR anahtarları, özel şifreleme ve gerçek sanal makine/emülasyon (statik analizde mümkün değil)', 'Bellekte açılan (runtime) katmanlar: dosya çalıştırılmadığı için görülmez']
   }
@@ -2785,22 +2785,38 @@ function quickApi(t, api, where, cn) {
 }
 async function analyzeJar(u8, entries, st, depth, name) {
   const cfg = st.cfg; const F = []; const info = { kind: 'JAR', entries: entries.length, classes: 0 };
-  const hits = newHits(); const api = new Map(); const apiWhere = new Map(); const children = []; const names = new Set(entries.map((e) => e.name)); const fl = flowNew();
+  const hits = newHits(); const api = new Map(); const apiWhere = new Map(); const children = []; const fl = flowNew();
   const iocs = newIoc(); const ctx = { st, hits, F, kids: children, name, depth, seen: new Set(), count: 0 };
-  let list = entries; if (entries.length > cfg.maxEntries) { list = entries.slice(0, cfg.maxEntries); limitHit(st, 'entries', 'Arşivde çok fazla girdi var (' + entries.length + '); ilk ' + cfg.maxEntries + ' girdi tarandı.'); skip(st, 'entries', entries.length - cfg.maxEntries); }
+  const separateClassBudget = cfg.id === 'deep';
+  let list = entries; if (!separateClassBudget && entries.length > cfg.maxEntries) { list = entries.slice(0, cfg.maxEntries); limitHit(st, 'entries', 'Arşivde çok fazla girdi var (' + entries.length + '); ilk ' + cfg.maxEntries + ' girdi tarandı.'); skip(st, 'entries', entries.length - cfg.maxEntries); }
+  const names = new Set();
+  const duplicateNames = new Set();
+  for (const e of entries) {
+    if (names.has(e.name)) duplicateNames.add(e.name);
+    else names.add(e.name);
+  }
   const rd = async (e) => { try { return await readBudget(u8, e, st); } catch (er) { return null; } };
   let mod = null; for (const k of Object.keys(MOD_MARKERS)) if (names.has(k)) { mod = MOD_MARKERS[k]; info.modType = mod; break; }
   if (names.has('fabric.mod.json')) { const d = await rd(entries.find((x) => x.name === 'fabric.mod.json')); if (d) { try { const j = JSON.parse(td8.decode(d)); info.mod = { id: j.id, name: j.name, version: j.version, authors: (j.authors || []).map((a) => (a && a.name) || a).join(', ') }; if (j.jars && j.jars.length) info.nestedMods = j.jars.map((x) => x.file); if (j.entrypoints) { const eps = []; for (const [k, v] of Object.entries(j.entrypoints)) for (const x of [].concat(v)) eps.push(k + ': ' + (typeof x === 'string' ? x : (x && x.value) || '?')); if (eps.length) info.entrypoints = eps.slice(0, 20); } } catch (e2) {} } }
   if (names.has('plugin.yml')) { const d = await rd(entries.find((x) => x.name === 'plugin.yml')); if (d) { const t = td8.decode(d); info.mod = { name: (/^name:\s*(.+)$/m.exec(t) || [])[1], version: (/^version:\s*(.+)$/m.exec(t) || [])[1], main: (/^main:\s*(.+)$/m.exec(t) || [])[1], authors: (/^(?:author|authors):\s*(.+)$/m.exec(t) || [])[1] }; } }
-  const seenN = new Map(); for (const e of entries) seenN.set(e.name, (seenN.get(e.name) || 0) + 1);
-  const dups = [...seenN].filter(([, n]) => n > 1).map(([k]) => k);
+  const dups = [];
+  if (duplicateNames.size) for (const entryName of names) {
+    if (duplicateNames.has(entryName)) dups.push(entryName);
+    if (dups.length === 5) break;
+  }
   if (dups.length) F.push(mk('zip_dupe', 'low', 4, 'Aynı adlı tekrar eden girdiler', 'Aynı yola sahip birden fazla girdi var; arşiv ayrıştırıcılarını şaşırtma tekniği olabilir.', 'İlk ve son girdinin içeriğini karşılaştır.', dups.slice(0, 5), 'arch'));
   info.signedJar = entries.some((e) => /^META-INF\/[^/]+\.(SF|RSA|DSA|EC)$/i.test(e.name));
   const keep = new Map(); let keepCapped = false; const hitTotal = () => { let n = 0; for (const h of hits.values()) n += h.count; return n; }; const RISKY_API = new Set(['exec', 'pb', 'urlcl', 'defcls', 'unsafe', 'mctoken', 'sock', 'urlconn', 'httpc', 'okhttp', 'nativeload', 'jna', 'robot', 'clip', 'keyhook', 'setop', 'dispatch', 'scripteng', 'instr', 'fileout', 'filedel', 'sqlite']);
   const classNames = []; let clsBytes = 0, badVer = 0, strDec = 0, blobs = 0, mixSession = false, idx = 0; const total = list.length; const strDecEx = [];
+  let otherEntries = 0;
   for (const e of list) {
     idx++; if (e.dir) continue; await pace(st, 'Girdiler okunuyor', idx / total); if (st.stop) { st.partial = true; skip(st, 'stopped', total - idx + 1); break; }
     const low = e.name.toLowerCase(); const ext = extOf(low);
+    if (separateClassBudget && ext !== 'class' && ++otherEntries > cfg.maxEntries) {
+      limitHit(st, 'entries', 'Sınıf dışı girdi sınırına ulaşıldı (' + cfg.maxEntries + '); kalan sınıf dışı girdiler okunmadı.');
+      skip(st, 'entries');
+      continue;
+    }
     if (/(^|\/)\.\.(\/|$)/.test(e.name)) F.push(mk('zip_slip', 'high', 25, 'Yol atlama (zip‑slip) girdisi', 'Arşivde “../” içeren bir yol var; açılırken dışarıya yazabilir. Bu araç hiçbir dosyayı diske açmaz, bellekte okur.', 'Bu arşivi bir arşiv yöneticisiyle açma.', [e.name], 'arch'));
     if (e.enc) { st.notes.add('Şifreli girdiler var, içerikleri taranamadı.'); skip(st, 'enc'); continue; }
     if (ext === 'class') {
@@ -7590,7 +7606,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     $('#coverbody').replaceChildren(
       h('div', { class: 'ran' }, h('h3', null, 'Çalışan kontroller'), h('ul', null, M.ran.map((x) => h('li', null, x)))),
       h('div', { class: 'skp' }, h('h3', null, 'Kapsam dışı kalanlar'), h('ul', null, M.skipped.map((x) => h('li', null, x)))),
-      h('div', { class: 'lim' }, 'Sınırlar: iç içe derinlik ' + M.depth + ' · toplam açılan veri ' + fmtB(M.maxTotal) + ' · tek girdi ' + fmtB(M.entryCap) + ' · en çok ' + M.maxEntries + ' girdi · süre ' + dur(M.limitMs)));
+      h('div', { class: 'lim' }, 'Sınırlar: iç içe derinlik ' + M.depth + ' · toplam açılan veri ' + fmtB(M.maxTotal) + ' · tek girdi ' + fmtB(M.entryCap) + ' · en çok ' + M.maxEntries + (M.id === 'deep' ? ' sınıf dışı girdi · ' + M.maxClasses.toLocaleString('tr-TR') + ' Java sınıfı' : ' girdi') + ' · süre ' + dur(M.limitMs)));
   }
   const fmtB = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB');
 
@@ -9231,7 +9247,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.0.9';
+  const KOVAN_VER = '1.1.0';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
