@@ -2,6 +2,11 @@
 
 Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavraması içindir. **Önce `CLAUDE.md` (kurallar + çalışma günlüğü), sonra bu dosya.** Günlük "ne zaman neyi yaptık" der; bu dosya "kod nerede, nasıl çalışır" der. Bir şeyi değiştirince bu dosyayı da güncelle (ilgili satırı).
 
+## Tarama ve klasör izleme
+
+- XZ, RAR, 7z ve CAB için yalnızca dış kabuk incelenir. scanBuffer bu biçimleri kısmi tarama olarak raporlar. Kontrol için tools/test/archive-download.mjs kullanılır.
+- app/desktop/host.js içinde removeFolder ilgili klasörün bekleyen işlerini de kaldırır. Geçmiş temizlenirken disk yazımı başarısız olursa kayıtlar korunur. Kontrol için tools/test/watch.cjs kullanılır.
+
 ## Orbit ve Veyra
 
 - Orbit aksiyonları kovan.orbit.actions anahtarında araç veya komut kimliği olarak saklanır. makePlanet kürenin dokusunu ve yüzey normallerini önceden hesaplar. Sürükleme iki eksende çalışır.

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 480 } });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 355 } });
   const readTop = () => page.evaluate(() => document.scrollingElement.scrollTop);
   const scrollbarColor = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollbarColor);
   const wheel = (deltaY, options = {}, selector = '#home-title') => page.locator(selector).evaluate(
@@ -53,6 +53,7 @@ try {
   assert(!await wheel(120, { ctrlKey: true }));
   assert(!await wheel(120, { deltaX: 160 }));
   assert(await wheel(120, {}, '#home-pin-select'));
+  await page.locator('#pin-edit').dispatchEvent('click');
   await page.locator('#home-pin-select').focus();
   assert(!await wheel(120, {}, '#home-pin-select'));
   await page.locator('#home-pin-select').blur();

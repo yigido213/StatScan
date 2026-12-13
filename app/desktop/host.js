@@ -3849,11 +3849,17 @@ function createWatcher(deps) {
     const sc = r.score === null || r.score === undefined || r.score === '' ? null : Number(r.score);
     return { id: r.id | 0, src: r.src === 'watch' ? 'watch' : 'manual', name: HS(r.name, 200), dir: HS(r.dir, 500), size: Math.max(0, Number(r.size) || 0), sha256: isSha(r.sha256) ? r.sha256 : '', score: sc === null || !isFinite(sc) ? null : Math.max(0, Math.min(100, Math.round(sc))), verdict: HS(r.verdict, 60), partial: !!r.partial, mode: HS(r.mode, 20), alert: !!r.alert, notified: !!r.notified, top: Array.isArray(r.top) ? r.top.slice(0, 3).map((x) => HS(x, 90)) : [], count: Math.max(1, r.count | 0), first, last };
   }
-  function hFlush() {
-    if (hTimer) { clearTimeout(hTimer); hTimer = null; } if (!hDirty || !deps.historyPath) return; hDirty = false;
-    try { fs.mkdirSync(path.dirname(deps.historyPath), { recursive: true }); const tmp = deps.historyPath + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ v: 1, rows: hist.rows }), { mode: 0o600 }); fs.renameSync(tmp, deps.historyPath); } catch (e) { addLog('error', 'Tarama geçmişi yazılamadı: ' + e.message); }
+  function hFlush(rows = hist.rows) {
+    if (hTimer) { clearTimeout(hTimer); hTimer = null; } if (!deps.historyPath || (!hDirty && rows === hist.rows)) return true;
+    try { fs.mkdirSync(path.dirname(deps.historyPath), { recursive: true }); const tmp = deps.historyPath + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ v: 1, rows }), { mode: 0o600 }); fs.renameSync(tmp, deps.historyPath);
+      hDirty = false;
+      return true;
+    } catch (e) {
+      addLog('error', 'Tarama geçmişi yazılamadı: ' + e.message);
+      return false;
+    }
   }
-  function hSave(now) { hDirty = true; if (!deps.historyPath) return; if (now) { hFlush(); return; } if (!hTimer) hTimer = setTimeout(hFlush, 400); }
+  function hSave() { hDirty = true; if (!deps.historyPath) return; if (!hTimer) hTimer = setTimeout(hFlush, 400); }
   const hFront = (r) => { const i = hist.rows.indexOf(r); if (i > 0) { hist.rows.splice(i, 1); hist.rows.unshift(r); } };
   function hLoad() {
     if (!deps.historyPath) return; let o = null; try { o = JSON.parse(fs.readFileSync(deps.historyPath, 'utf8')); } catch (e) { return; } if (!o || !Array.isArray(o.rows)) return;
@@ -3873,7 +3879,15 @@ function createWatcher(deps) {
     const off = Math.max(0, Number(o.offset) | 0); const lim = Math.min(200, Math.max(1, Number(o.limit) | 0 || 50));
     return { total: hist.rows.length, alerts: hist.rows.filter((r) => r.alert).length, matched: rows.length, rows: rows.slice(off, off + lim).map((r) => Object.assign({}, r, { top: r.top.slice() })) };
   }
-  function historyClear() { hist.rows.length = 0; hist.by.clear(); hSave(true); }
+  function historyClear() {
+    if (!hFlush([])) {
+      if (hDirty) hSave();
+      return false;
+    }
+    hist.rows.length = 0;
+    hist.by.clear();
+    return true;
+  }
   function validate(dir) {
     if (typeof dir !== 'string' || !dir || dir.length > 1024 || dir.includes('\0')) return 'Geçersiz klasör.'; const d = norm(dir);
     if (path.parse(d).root === d) return 'Sürücü/kök dizin izlenemez; bir alt klasör seç.';
@@ -3892,15 +3906,32 @@ function createWatcher(deps) {
       if (p.stable >= 2) { pending.delete(full); seen.set(full, st.size + ':' + Math.floor(st.mtimeMs)); if (seen.size > 5000) seen.delete(seen.keys().next().value); queue.push({ id: ++seq, full, dir: p.dir, name: p.name, size: st.size }); }
     }
   }
-  function stop() { for (const f of folders.values()) { try { f.close(); } catch (e) { /* yoksay */ } } folders.clear(); pending.clear(); if (timer) { clearInterval(timer); timer = null; } }
+  function removeFolder(dir) {
+    const watcher = folders.get(dir);
+    folders.delete(dir);
+    try { watcher.close(); } catch (e) { /* zaten kapalı */ }
+    for (const [full, item] of pending) if (item.dir === dir) pending.delete(full);
+    for (let i = queue.length - 1; i >= 0; i--) {
+      if (queue[i].dir === dir) queue.splice(i, 1);
+    }
+    for (const full of seen.keys()) if (path.dirname(full) === dir) seen.delete(full);
+    if (!folders.size && timer) { clearInterval(timer); timer = null; }
+  }
+  function stop() { setFolders([]); }
   function setFolders(list) {
     const want = []; const errors = []; for (const d of Array.isArray(list) ? list.slice(0, 12) : []) { const e = validate(d); if (e) errors.push({ dir: String(d), message: e }); else want.push(norm(d)); }
-    for (const [d, f] of [...folders]) if (!want.includes(d)) { try { f.close(); } catch (e) { /* yoksay */ } folders.delete(d); addLog('info', 'İzleme durdu: ' + d); }
+    for (const d of folders.keys()) if (!want.includes(d)) { removeFolder(d); addLog('info', 'İzleme durdu: ' + d); }
     for (const d of want) if (!folders.has(d)) {
-      try { const w = fs.watch(d, { persistent: false }, (_ev, name) => consider(d, name)); w.on('error', (e) => { addLog('error', d + ': ' + e.message); folders.delete(d); }); folders.set(d, w); addLog('info', 'İzleme başladı: ' + d + ' (yalnızca bundan sonra gelen dosyalar)'); } catch (e) { errors.push({ dir: d, message: 'İzlenemedi: ' + e.message }); }
+      try { const w = fs.watch(d, { persistent: false }, (_ev, name) => {
+          if (folders.get(d) === w) consider(d, name);
+        });
+        w.on('error', (e) => {
+          if (folders.get(d) !== w) return;
+          addLog('error', d + ': ' + e.message);
+          removeFolder(d);
+        }); folders.set(d, w); addLog('info', 'İzleme başladı: ' + d + ' (yalnızca bundan sonra gelen dosyalar)'); } catch (e) { errors.push({ dir: d, message: 'İzlenemedi: ' + e.message }); }
     }
-    if (folders.size && !timer) { timer = setInterval(tick, TICK); if (timer.unref) timer.unref(); } if (!folders.size && timer) { clearInterval(timer); timer = null; }
-    return { folders: [...folders.keys()], errors };
+    if (folders.size && !timer) { timer = setInterval(tick, TICK); if (timer.unref) timer.unref(); } return { folders: [...folders.keys()], errors };
   }
   function take() {
     const it = queue.shift(); if (!it) return { item: null }; if (it.size > MAXB) { addLog('skip', it.name + ' — ' + Math.round(it.size / 1048576) + ' MB, izleme sınırını (' + Math.round(MAXB / 1048576) + ' MB) aşıyor; elle tara', { name: it.name }); return { item: { id: it.id, name: it.name, dir: it.dir, size: it.size, tooBig: true } }; }
@@ -4227,7 +4258,7 @@ function createHost(deps) {
     'watch:notify': async (_e, title, body) => { const t = String(title || '').slice(0, 100); const b = String(body || '').slice(0, 300); const k = t + '\n' + b; const now = Date.now(); const last = recentNotes.get(k); if (last !== undefined && now - last < 600000) return { ok: true, suppressed: true }; recentNotes.set(k, now); if (recentNotes.size > 200) for (const [kk, v] of recentNotes) if (now - v >= 600000) recentNotes.delete(kk); if (deps.notify) deps.notify(t, b); return { ok: true }; },
     'history:add': async (_e, entry) => { const r = watcher.historyAdd(entry); return r ? { ok: true, id: r.id, count: r.count } : { error: 'bad', message: 'Geçersiz kayıt.' }; },
     'history:list': async (_e, o) => watcher.historyList(o),
-    'history:clear': async () => { if (deps.confirm) { const ok = await deps.confirm({ title: 'Tarama geçmişi silinsin mi?', message: 'Listelenen tüm tarama kayıtları silinir. Dosyalara dokunulmaz. Silinen içerikler klasör izlemede yeniden görülürse bir kez daha taranır ve bildirilebilir.', ok: 'Geçmişi sil', danger: true, cancel: 'Vazgeç' }); if (!ok) return { canceled: true }; } watcher.historyClear(); return { ok: true }; }
+    'history:clear': async () => { if (deps.confirm) { const ok = await deps.confirm({ title: 'Tarama geçmişi silinsin mi?', message: 'Listelenen tüm tarama kayıtları silinir. Dosyalara dokunulmaz. Silinen içerikler klasör izlemede yeniden görülürse bir kez daha taranır ve bildirilebilir.', ok: 'Geçmişi sil', danger: true, cancel: 'Vazgeç' }); if (!ok) return { canceled: true }; } return watcher.historyClear() ? { ok: true } : { error: 'write', message: 'Tarama geçmişi silinemedi.' }; }
   });
   /* kalici ayar deposu: yalnizca bilinen anahtarlar, yalnizca dize degerler, boyut sinirli, atomik yazim */
   if (deps.storePath) {

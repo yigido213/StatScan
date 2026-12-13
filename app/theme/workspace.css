@@ -17,7 +17,7 @@ h1.editorial, h2.editorial, .drop .editorial, .kv h1.editorial, .infowrap h2.edi
 }
 .home { isolation: isolate; container-type: inline-size; }
 @media (min-width: 1100px) {
-  .app:has(> .upd-bar) .home { padding-top: calc(var(--upd-bar-bottom) + 10px); }
+  .app:has(> .upd-bar) .home { padding-top: calc(var(--upd-bar-bottom) + 18px); }
 }
 .home::before, html:not([data-fx="off"]) .home::after { content: none; }
 .work-hero, .drop {

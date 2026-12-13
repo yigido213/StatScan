@@ -3101,8 +3101,12 @@ async function scanBuffer(u8, name, st, depth) {
     else if (kind === 'macho-fat') { const r = await analyzeMachOFat(u8, name, st, depth); F = F.concat(r.findings); res.info = r.info; res.type = r.info.kind; res.children = r.children; ANL = r.analyses || []; }
     else if (kind === 'gz') { const r = await analyzeGzip(u8, name, st, depth); F = F.concat(r.findings); res.info = r.info; res.type = r.info.kind; res.children = r.children; ANL = r.analyses || []; }
     else if (kind === 'tar') { const r = await analyzeTar(u8, name, st, depth); F = F.concat(r.findings); res.info = r.info; res.type = r.info.kind; res.children = r.children; ANL = r.analyses || []; }
-    else if (kind === 'rar' || kind === '7z' || kind === 'cab') { const r = analyzeContainerHdr(u8, kind, name, st); F = F.concat(r.findings); res.info = r.info; res.type = r.info.kind; ANL = r.analyses || []; }
-    else if (kind === 'xz') { res.type = 'XZ arşivi'; F.push(mk('arch_unsupported', 'info', 3, 'XZ içeriği tarayıcıda açılamadı', 'Bu biçimin içindeki dosyalar taranamadı; yalnızca dış kabuk kapsandı.', 'Arşivi güvenli bir yerde aç ve içindeki dosyaları tara.', [], 'arch', { basis: 'fact' })); ANL = [led('xz', 'XZ açma', 'unsupported', 'tarayıcıda LZMA çözücü yok')]; }
+    else if (kind === 'rar' || kind === '7z' || kind === 'cab') {
+      limitHit(st, kind, kind.toUpperCase() + ' arşivinin yalnızca dış kabuğu tarandı.');
+      const r = analyzeContainerHdr(u8, kind, name, st); F = F.concat(r.findings); res.info = r.info; res.type = r.info.kind; ANL = r.analyses || []; }
+    else if (kind === 'xz') {
+      limitHit(st, kind, 'XZ arşivinin yalnızca dış kabuğu tarandı.');
+      res.type = 'XZ arşivi'; F.push(mk('arch_unsupported', 'info', 3, 'XZ içeriği tarayıcıda açılamadı', 'Bu biçimin içindeki dosyalar taranamadı; yalnızca dış kabuk kapsandı.', 'Arşivi güvenli bir yerde aç ve içindeki dosyaları tara.', [], 'arch', { basis: 'fact' })); ANL = [led('xz', 'XZ açma', 'unsupported', 'tarayıcıda LZMA çözücü yok')]; }
     else if (kind === 'text') { res.type = 'Metin / betik'; const r = await analyzeText(u8, name, ext, st, depth); F = F.concat(r.findings); res.info = r.info; res.children = r.children; if (/^\s*<hta:application/i.test(decodeText(u8.subarray(0, 2000)))) F.push(mk('hta', 'high', 20, 'HTA uygulaması', 'HTA dosyaları tam yetkiyle betik çalıştırır.', 'Açma; içeriği düzenleyiciyle oku.', [], 'proc')); }
     else if (cfg.parse && isAsar(u8)) { const r = await analyzeAsar(u8, name, st, depth); F = F.concat(r.findings); res.info = r.info; res.type = 'Electron asar paketi'; res.children = r.children; }
     else {
@@ -7807,7 +7811,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (hostOk) return H.historyClear();
       if (!await window.kovanMessage({ title: 'Tarama geçmişi silinsin mi?', type: 'warning',
         cancel: 'Vazgeç', ok: 'Geçmişi sil', danger: true })) return { canceled: true };
-      lsWrite([]); return { ok: true };
+      try {
+        localStorage.removeItem(LSK);
+        return { ok: true };
+      } catch {
+        return { error: 'write' };
+      }
     }
     return { hostOk, entryOf, add, list, clear };
   })();
@@ -7820,7 +7829,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (!HIST.hostOk) $('#hist-intro').textContent = 'Tarayıcı sürümünde son 300 elle tarama gösterilir.';
     const qIn = h('input', { type: 'search', 'aria-label': 'Geçmişte ara', placeholder: 'Ad, klasör veya SHA-256 ara…', style: 'flex:1;min-width:200px', oninput: (e) => { st.q = e.target.value; clearTimeout(searchT); searchT = setTimeout(() => load(false), 250); } });
     const fSel = h('select', { 'aria-label': 'Süzgeç', onchange: (e) => { st.filter = e.target.value; load(false); } }, FL.map(([v, t]) => h('option', { value: v }, t)));
-    const clr = h('button', { type: 'button', onclick: async () => { const r = await HIST.clear(); if (r && r.canceled) return; open.clear(); toast('Geçmiş silindi'); load(false); } }, 'Geçmişi temizle');
+    const clr = h('button', { type: 'button', onclick: async () => {
+      const result = await HIST.clear().catch(() => null);
+      if (result && result.canceled) return;
+      if (!result || !result.ok) return toast('Tarama geçmişi silinemedi.');
+      open.clear();
+      toast('Geçmiş silindi');
+      load(false); } }, 'Geçmişi temizle');
     bar.replaceChildren(qIn, fSel, h('button', { type: 'button', onclick: () => load(false) }, 'Yenile'), clr);
     function rowEl(r) {
       const idx = VIDX[r.verdict]; const col = idx === undefined ? 'var(--muted)' : 'var(--s' + idx + ')'; const isOpen = open.has(r.id);
@@ -9283,7 +9298,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.6';
+  const KOVAN_VER = '1.1.7';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -14303,7 +14318,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         for (const m of meters) { cancelAnimationFrame(m.frame); m.frame = 0; m.display = null; }
         return;
       }
-      if (!monitor || sampling || !visiblePanel || document.hidden || current !== 'home') return;
+      if (!monitor || sampling || current !== 'home') return;
       sampling = true;
       try {
         const data = await monitor();
@@ -14314,13 +14329,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           if (!Number.isFinite(v)) { countTo(m,null); m.graph.removeAttribute('points'); m.graph.parentNode.removeAttribute('title'); m.values.length = 0; return; }
           countTo(m, Math.round(v));
           if (Array.isArray(data.history)) {
-            m.values = data.history.map(point => point[key]).filter(Number.isFinite);
+            m.values = data.history.map(point => point?.[key]).filter(Number.isFinite);
+            if (!m.values.length) m.values.push(v);
           } else {
             m.values.push(Math.max(0,Math.min(100,v)));
             if (m.values.length > 30) m.values.shift();
           }
           // Fit the available samples to the entire chart, including the first reading.
-          const readings = m.values.length === 1 ? [v, v] : m.values;
+          const readings = m.values.length === 1 ? [m.values[0], m.values[0]] : m.values;
           const low = Math.min(...readings), high = Math.max(...readings);
           const range = Math.max(8, high - low);
           const base = Math.max(0, Math.min(100-range, (low+high-range)/2));
@@ -14350,9 +14366,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     KovanAccess.onChange((s) => { const on = !!s.owner; if (on === ownerOn) return; ownerOn = on; for (const m of MODULES) if (m.owner) for (const n of m.nodes || []) n.hidden = !on || m.id === 'chess'; ownerBox.hidden = !on; if (!on && ownerIds.includes(current)) render('home'); else if (on) window.dispatchEvent(new Event('hashchange'));
       if (on && window.statscanHost?.chessState) window.statscanHost.chessState().then((state) => { if (ownerOn && state.allowed) for (const node of MODULES.find((m) => m.id === 'chess').nodes) node.hidden = false; }).catch(() => {});
     });
+    function focusView(view, preventScroll = false) {
+      if (!view) return;
+      const preferred = view.querySelector('[data-focus], main');
+      const target = preferred?.getClientRects().length ? preferred : view.querySelector('h1') || view;
+      target.tabIndex = -1;
+      target.focus({ preventScroll });
+    }
     function render(id) {
       if (id === current) return;
-      const wasOrbit = current === 'orbit';
+      const previous = current;
       current = id;
       orbit.hidden = id !== 'orbit';
       flight();
@@ -14360,20 +14383,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (id === 'orbit') {
         document.title = 'Orbit · ' + APP;
         window.scrollTo(0, 0);
+        if (previous) focusView(orbit, true);
         return;
       }
-      if (wasOrbit || id === 'all' || id === 'home') {
-        window.scrollTo(0, 0);
-        const page = $('#app-' + id);
-        if (page) { page.tabIndex = -1; page.focus({ preventScroll:true }); }
-      }
+      if (previous === 'orbit' || id === 'all' || id === 'home') window.scrollTo(0, 0);
+      focusView($('#app-' + id), true);
       const pl = parentOf(id); if (pl && linkOf[pl]) linkOf[pl].setAttribute('aria-current', 'page');
       document.title = (id === 'home' ? 'Home' : id === 'all' ? allTitle : id.startsWith('c-') ? KT(CATS.find((c) => 'c-' + c[0] === id)[1]) : KT(MODULES.find((m) => m.id === id).name)) + ' · ' + APP; if (id === 'home') startTyping();
     }
     function go(id) { if (id === current) return; if (location.hash !== '#/' + id) location.hash = '#/' + id; else render(id); }
     window.addEventListener('hashchange', () => { const r = parse(); if (r) render(r); });
-    for (const box of [nav, ownerBox]) box.addEventListener('click', (e) => { const a = e.target.closest('a[data-route]'); if (!a) return; e.preventDefault(); go(a.dataset.route); const v = $('#app-' + a.dataset.route); const f = v && v.querySelector('[data-focus]'); if (f) f.focus({ preventScroll: true }); });
-    $('#skip').addEventListener('click', (e) => { e.preventDefault(); const v = $('#app-' + current); const f = v && (v.querySelector('[data-focus]') || v.querySelector('main')); if (f) { f.tabIndex = -1; f.focus(); } });
+    for (const box of [nav, ownerBox]) box.addEventListener('click', (e) => { const a = e.target.closest('a[data-route]'); if (!a) return; e.preventDefault(); if (a.dataset.route === current) focusView($('#app-' + current), true); else go(a.dataset.route); });
+    $('#skip').addEventListener('click', (e) => { e.preventDefault(); focusView($('#app-' + current)); });
     /* harf harf yazma animasyonu: yalnizca ilk acilista bir kez; hareket azaltma tercihinde dogrudan gosterilir */
     const tw = $('#tw'); const typed = tw.querySelector('.typed'); let played = false, raf = 0;
     const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14395,7 +14416,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     setCollapsed(LS.get('kovan.collapsed') === '1', false); toggle.addEventListener('click', () => setCollapsed(!app.classList.contains('collapsed'), true));
     function applyName(n) { user = n; GREETING = user + '.'; if (!tw.classList.contains('done')) { played = true; finish(); } $('#home-title').setAttribute('aria-label', KT('Hoş geldin,') + ' ' + GREETING); tw.querySelector('.ghost').textContent = GREETING; typed.textContent = GREETING; tw.dataset.highlight = GREETING; }
     function editName() {
-      go('home'); const slot = $('#name-slot'); const f = mk('form', { class: 'nameform' }, '<label class="sr" for="name-in">Kullanıcı adı</label><input id="name-in" maxlength="24" autocomplete="off" spellcheck="false"><button type="submit" class="primary" data-tone="positive">Kaydet</button><button type="button" id="name-reset">Varsayılan</button><button type="button" id="name-cancel">Vazgeç</button>');
+      go('home');
+      render('home');
+      const existingInput = $('#name-in');
+      if (existingInput) { existingInput.focus(); existingInput.select(); return; }
+      const slot = $('#name-slot'); const f = mk('form', { class: 'nameform' }, '<label class="sr" for="name-in">Kullanıcı adı</label><input id="name-in" maxlength="24" autocomplete="off" spellcheck="false"><button type="submit" class="primary" data-tone="positive">Kaydet</button><button type="button" id="name-reset">Varsayılan</button><button type="button" id="name-cancel">Vazgeç</button>');
       const old = slot.firstChild; slot.replaceChildren(f); const inp = $('#name-in'); inp.value = user; inp.focus(); inp.select();
       const close = (focusBtn) => { slot.replaceChildren(old); if (focusBtn) old.focus(); };
       f.addEventListener('submit', (e) => { e.preventDefault(); const v = inp.value.trim().replace(/\s+/g, ' ').slice(0, 24); if (v && v !== user) { applyName(v); LS.set('kovan.user', v === DEFAULT_USER ? null : v); } close(true); });

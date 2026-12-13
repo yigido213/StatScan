@@ -15,7 +15,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(!got.some((x) => /crdownload/.test(x.name)), 'geçici uzantı yok sayılır');
   fs.closeSync(fd); fs.writeFileSync(path.join(dl, 'big.bin'), Buffer.alloc(2000)); await sleep(300); const bg = w.take().item; ok(bg && bg.tooBig && !bg.bytes, 'büyük dosya taranmaz, not düşer');
   fs.writeFileSync(path.join(out, 'x.exe'), 'MZ'); w._consider(out, 'x.exe'); await sleep(200); ok(w.take().item === null, 'çıktı klasörü dosyaları taranmaz');
-  ok(fs.readFileSync(path.join(dl, 'a.exe'), 'utf8') === 'MZ12', 'orijinal dosya değişmedi'); ok(w.log().length > 0, 'günlük tutulur'); w.stop(); fs.rmSync(root, { recursive: true, force: true });
+  ok(fs.readFileSync(path.join(dl, 'a.exe'), 'utf8') === 'MZ12', 'orijinal dosya değişmedi'); ok(w.log().length > 0, 'günlük tutulur');
+  const other = path.join(root, 'other');
+  fs.mkdirSync(other);
+  w.setFolders([dl, other]);
+  for (const dir of [dl, other]) {
+    fs.writeFileSync(path.join(dir, 'ready.txt'), 'ready');
+    w._consider(dir, 'ready.txt');
+  }
+  for (let i = 0; i < 3; i++) w._tick();
+  fs.writeFileSync(path.join(dl, 'pending.txt'), 'pending');
+  w._consider(dl, 'pending.txt');
+  w.setFolders([other]);
+  for (let i = 0; i < 3; i++) w._tick();
+  ok(w.take().item?.dir === other && !w.take().item, 'izlemeden kaldırılan klasörün bekleyen ve hazır işleri iptal edilir');
+  w.stop(); fs.rmSync(root, { recursive: true, force: true });
 
   /* ---- kalici gecmis + icerik (SHA-256) tekillestirme: ayni dosya tekrar taranmaz / bildirilmez ---- */
   {
@@ -33,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     fs.copyFileSync(path.join(d2, 'tool.exe'), path.join(d2, 'tool (1).exe')); const ren = await next(w2, 'tool (1).exe'); ok(ren && ren.dup === true, 'aynı içerik başka adla gelse de yeniden taranmaz');
     let l = w2.historyList({}); ok(l.total === 1 && l.rows[0].count === 3 && l.rows[0].name === 'tool (1).exe', 'tek satır, görülme sayacı artar, son ad/klasör tutulur');
     fs.writeFileSync(path.join(d2, 'tool.exe'), Buffer.from('MZ-changed-content!!')); const chg = await next(w2, 'tool.exe'); ok(chg && chg.bytes && !chg.dup, 'içerik değişirse yeniden taranır');
-    w2.flush(); ok(fs.existsSync(hp) && (fs.statSync(hp).mode & 0o077) === 0, 'geçmiş diske yazılır (yalnız sahibi okuyabilir)'); w2.stop();
+    w2.flush(); ok(fs.existsSync(hp) && (process.platform === 'win32' || (fs.statSync(hp).mode & 0o077) === 0), 'geçmiş diske yazılır ve POSIX izinleri sınırlıdır'); w2.stop();
     const w3 = mk(); w3.setFolders([d2]); const rb = await next(w3, 'tool (1).exe'); ok(rb && rb.dup === true, 'yeniden başlatma sonrası da aynı dosya tekrar taranmaz (kalıcı)'); l = w3.historyList({}); ok(l.total === 1 && l.rows[0].alert === true && l.rows[0].notified === true, 'yeniden yüklenen kayıt alanları korunur');
     /* sonucu olmayan (taranamadi/atlandi) kayit "taranmis" sayilmaz */
     w3.historyAdd({ src: 'watch', name: 'big.bin', size: 5, sha256: sha(Buffer.from('BIG-bin-x')), score: null, verdict: 'Atlandı' }); fs.writeFileSync(path.join(d2, 'big.bin'), 'BIG-bin-x'); const bb = await next(w3, 'big.bin'); ok(bb && bb.bytes && !bb.dup, 'skoru olmayan kayıt tekilleştirmeyi tetiklemez');
@@ -60,6 +74,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ok(sent.length === 2 && sup.suppressed === true, 'aynı metinli bildirim 10 dk içinde tekrar gösterilmez, farklı dosya gösterilir');
     ok((await H['history:add'](null, { src: 'manual', name: 'q.exe', size: 1, sha256: 'a'.repeat(64), score: 7, verdict: 'Düşük risk' })).ok === true && (await H['history:add'](null, null)).error === 'bad', 'history:add geçerliyi alır, geçersizi reddeder');
     ok((await H['history:list'](null, { filter: 'manual' })).rows.length === 1, 'history:list');
+    const blocked = path.join(r3, 'h.json.tmp');
+    fs.mkdirSync(blocked);
+    const failed = await H['history:clear'](null);
+    ok(failed.error === 'write' && (await H['history:list'](null, {})).total === 1, 'yazma hatasında geçmiş korunur');
+    fs.rmdirSync(blocked);
     confirmAns = false; ok((await H['history:clear'](null)).canceled === true && (await H['history:list'](null, {})).total === 1, 'onaylanmazsa geçmiş silinmez'); confirmAns = true; ok((await H['history:clear'](null)).ok === true && (await H['history:list'](null, {})).total === 0, 'onaylanırsa silinir');
     fs.rmSync(r3, { recursive: true, force: true });
   }

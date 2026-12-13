@@ -3,6 +3,16 @@ import { loadEngine, scan } from './engine.mjs';
 import { zipStore } from './zipw.mjs';
 
 const engine = loadEngine();
+for (const [kind, header] of Object.entries({
+  xz: 'fd377a585a000004e6d6b446', rar: '526172211a0700', '7z': '377abcaf271c', cab: '4d534346'
+})) {
+  for (const mode of ['quick', 'normal', 'deep']) {
+    const bytes = Buffer.alloc(64);
+    bytes.write(header, 'hex');
+    const report = await scan(engine, 'sample.' + kind, bytes, mode);
+    assert.ok(report.partial && report.limits.some(limit => limit.kind === kind), kind + ' ' + mode);
+  }
+}
 const options = { keepArchiveDownloads: true };
 const jar = zipStore([['example/Marker.class', 'test fixture']]);
 const archive = zipStore([

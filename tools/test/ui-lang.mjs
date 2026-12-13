@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'; const require = createRequire(impor
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
 const URL = new globalThis.URL('../../app/StatScan.html', import.meta.url).href; const b = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
-await pg.goto(URL); await pg.waitForTimeout(300);
+await pg.goto(URL + '#/home'); await pg.waitForTimeout(300);
 ok(await pg.evaluate(() => document.documentElement.lang) === 'tr' && /Ayarlar/.test(await pg.textContent('#side-settings')), 'varsayılan: Türkçe');
 ok(await pg.locator('#toolgrid [data-open^="c-"]').count() === 8 && !(await pg.textContent('#home-facts')).includes('Gizlilik'), 'Home kategorileri gösterir, gizlilik kartı kaldırıldı');
 await pg.click('#side-settings'); await pg.waitForTimeout(150); ok(await pg.inputValue('#st-lang') === 'tr', 'dil seçici Türkçe');
