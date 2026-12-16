@@ -108,6 +108,8 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   notesExport: () => call('notes:export'),
   sysProcs: (ext) => call('sys:procs', ext === true),
   sysSigs: () => call('sys:sigs'),
+  startupScan: () => call('startup:scan'),
+  startupReveal: (id) => call('startup:reveal', String(id)),
   sysDetail: (pid) => call('sys:detail', Number(pid)),
   sysList: (k) => call('sys:list', String(k)),
   sysNet: () => call('sys:net'),

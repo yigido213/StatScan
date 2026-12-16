@@ -3234,6 +3234,123 @@ const REPOMOD = (() => {
  * Anahtar adlari UYDURULMAZ: "ogrenen profil" — kullanici oyunda Dusuk/Orta/Yuksek/Ultra secip "kaydet" der, ayar dosyalari arasindaki FARK ogrenilir.
  * Dosya yolunu arayuz GONDEREMEZ (yalniz oyun kimligi + sabit kanallar); ayar dosyasi host tarafinda dialogla secilir. Yalnizca MEVCUT anahtarlar yazilir (yeni anahtar eklenmez).
  * PresentMon GOMULMEZ/INDIRILMEZ: kullanicinin kendi kurulumu bulunur. Windows hedefli; hesaplama kisimlari saf fonksiyon olarak test edilir. */
+/* ================= Baslangic / Kalicilik Denetcisi (STARTMOD) =================
+   SALT OKUNUR: Windows'ta bilgisayar acilirken/oturum acilirken kendiliginden calisan her seyi listeler ve supheli olanlari isaretler:
+   Run/RunOnce anahtarlari, Winlogon (Shell/Userinit), AppInit_DLLs, IFEO Debugger, Baslangic klasorleri, zamanlanmis gorevler, hizmetler, WMI olay abonelikleri.
+   Hicbir sey SILINMEZ, KAPATILMAZ, CALISTIRILMAZ, DEGISTIRILMEZ (yalniz okuma + imza denetimi + "klasorde goster"). Ag istegi yok. */
+const STARTMOD = (() => {
+  const cp = require('child_process');
+  const defaultRun = (cmd, args, timeout) => new Promise((resolve, reject) => { cp.execFile(cmd, args, { timeout: timeout || 40000, windowsHide: true, maxBuffer: 48 * 1024 * 1024, encoding: 'utf8' }, (e, so) => (e && !so ? reject(e) : resolve(String(so || '')))); });
+  const ps = (script, run, timeout) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference="SilentlyContinue";$ErrorActionPreference="SilentlyContinue";' + script], timeout || 40000);
+  const parse = (t) => { t = String(t || '').trim(); if (!t) return []; try { const v = JSON.parse(t.charCodeAt(0) === 0xfeff ? t.slice(1) : t); return (Array.isArray(v) ? v : [v]).filter((x) => x && typeof x === 'object'); } catch (e) { return []; } };
+  const J = (x) => 'ConvertTo-Json -InputObject @(' + x + ') -Compress -Depth 3';
+  const psq = (s) => "'" + String(s).replace(/[\u0000-\u001f]/g, ' ').replace(/['\u2018\u2019\u201a\u201b]/g, (m) => m + m) + "'";
+  const SCRIPT_HOSTS = new Set(['powershell.exe', 'pwsh.exe', 'wscript.exe', 'cscript.exe', 'mshta.exe', 'cmd.exe', 'rundll32.exe', 'regsvr32.exe', 'certutil.exe', 'bitsadmin.exe', 'msbuild.exe', 'installutil.exe', 'wmic.exe', 'forfiles.exe', 'msiexec.exe', 'curl.exe', 'schtasks.exe', 'reg.exe']);
+  const SUSP_ARGS = /(-enc(odedcommand)?\b|-e\s+[A-Za-z0-9+\/=]{30,}|frombase64string|downloadstring|downloadfile|invoke-expression|\biex\b|-w(indowstyle)?\s+hidden|-nop\b|-noni\b|-ep\s+bypass|executionpolicy\s+bypass|net\.webclient|invoke-webrequest|\biwr\b|start-bitstransfer|certutil\S*\s+.*-urlcache|bitsadmin\S*\s+.*\/transfer|mshta\S*\s+(https?:|vbscript:|javascript:)|regsvr32\S*\s+.*(\/i:https?:|scrobj)|rundll32\S*\s+(javascript:|.*\.dll,\s*#?\d+\s+https?:)|https?:\/\/)/i;
+  const BAD_DIRS = [/\\appdata\\local\\temp\\/i, /\\windows\\temp\\/i, /\\users\\public\\/i, /\\downloads\\/i, /\\\$recycle\.bin\\/i, /\\appdata\\roaming\\[^\\]+\.(exe|scr|bat|cmd|vbs|js|ps1)$/i, /\\programdata\\[^\\]+\.(exe|scr|bat|cmd|vbs|js|ps1)$/i, /^\\\\[^\\]/, /\\perflogs\\/i, /\\windows\\tasks\\/i, /\\windows\\debug\\/i, /\\intel\\logs\\/i];
+  const SYS_NAMES = new Set(['svchost.exe', 'lsass.exe', 'csrss.exe', 'winlogon.exe', 'services.exe', 'smss.exe', 'wininit.exe', 'taskhost.exe', 'taskhostw.exe', 'explorer.exe', 'spoolsv.exe', 'conhost.exe', 'dwm.exe', 'userinit.exe', 'rundll32.exe', 'dllhost.exe', 'sihost.exe', 'runtimebroker.exe']);
+  const EXT_RE = /^(.+?\.(?:exe|dll|bat|cmd|ps1|vbs|vbe|js|jse|wsf|scr|com|cpl|msi|hta|lnk|jar|py))(?=$|[\s",;])/i;
+  const SCRIPT_EXT = /\.(bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|jar|py)$/i;
+
+  /* %VAR% acilimi; \SystemRoot\, \??\ ve sistem32 goreli yollar icin Windows dizini */
+  function expand(p, env) { env = env || process.env; const g = (k) => { const key = Object.keys(env).find((x) => x.toLowerCase() === k.toLowerCase()); return key ? env[key] : null; }; return String(p || '').replace(/%([^%]+)%/g, (m, k) => g(k) || m); }
+  /* komut satirindan yurutulecek dosyayi + (kabuk programiysa) yuk dosyasini cikarir */
+  function parseCommand(cmd, env) {
+    let c = expand(String(cmd || '').trim(), env); const win = (expand('%SystemRoot%', env).startsWith('%') ? 'C:\\Windows' : expand('%SystemRoot%', env));
+    c = c.replace(/^\\\?\?\\/, '').replace(/^\\SystemRoot\\/i, win + '\\'); if (/^system32\\/i.test(c)) c = win + '\\' + c;
+    let exe = '', rest = '';
+    if (c[0] === '"') { const i = c.indexOf('"', 1); if (i > 0) { exe = c.slice(1, i); rest = c.slice(i + 1).trim(); } else { exe = c.slice(1); } }
+    else { const m = EXT_RE.exec(c); if (m) { exe = m[1]; rest = c.slice(m[1].length).trim(); } else { const sp = c.search(/\s/); exe = sp < 0 ? c : c.slice(0, sp); rest = sp < 0 ? '' : c.slice(sp).trim(); } }
+    if (exe && !/^[a-z]:\\|^\\\\/i.test(exe) && /\\/.test(exe) === false && /\.(exe|com)$/i.test(exe)) { const base = exe.toLowerCase(); exe = win + '\\System32\\' + exe; if (SCRIPT_HOSTS.has(base) === false && !SYS_NAMES.has(base)) exe = exe; }
+    let name = exe.split(/[\\/]/).pop().toLowerCase(); if (/^[a-z0-9_-]+$/.test(name) && SCRIPT_HOSTS.has(name + '.exe')) name += '.exe'; let payload = '';
+    if (SCRIPT_HOSTS.has(name) && rest) { const q = /(?:"([^"]+\.(?:exe|dll|bat|cmd|ps1|vbs|vbe|js|jse|wsf|scr|hta|jar|py))")|(?:([A-Za-z]:\\[^\s",]+\.(?:exe|dll|bat|cmd|ps1|vbs|vbe|js|jse|wsf|scr|hta|jar|py)))/i.exec(rest); if (q) payload = q[1] || q[2]; }
+    return { exe, args: rest, name, payload: payload ? expand(payload, env) : '' };
+  }
+  function scoreEntry(e, sig) {
+    const why = []; let s = 0; const add = (n, t) => { s += n; why.push({ pts: n, text: t }); };
+    const cmd = String(e.command || ''); const info = e.parsed || parseCommand(cmd, e.env); const exe = info.exe || ''; const low = exe.toLowerCase(); const name = info.name; const valid = sig && sig.status === 'Valid';
+    const inBad = (p) => p && BAD_DIRS.some((r) => r.test(p));
+    if (e.kind === 'winlogon') {
+      if (e.name === 'Shell' && !/^explorer\.exe$/i.test(String(e.command || '').trim())) add(55, 'Winlogon Shell değeri varsayılan (explorer.exe) değil: oturum açılışında bu çalıştırılıyor.');
+      if (e.name === 'Userinit' && !/^(?:[a-z]:\\windows\\system32\\)?userinit\.exe,?\s*$/i.test(String(e.command || '').trim())) add(55, 'Winlogon Userinit değeri varsayılandan farklı: userinit.exe’ye ek program eklenmiş.');
+    } else if (e.kind === 'appinit') add(45, 'AppInit_DLLs dolu: bu DLL’ler kullanıcı arayüzü kullanan her sürece yüklenir (klasik kalıcılık/enjeksiyon yolu).');
+    else if (e.kind === 'ifeo') add(45, 'Image File Execution Options “Debugger” değeri: “' + e.name + '” açıldığında yerine bu program çalışır (kalıcılık ya da koruma yazılımı engelleme yöntemi).');
+    else if (e.kind === 'wmi') add(e.name && /ActiveScript/i.test(e.where) ? 45 : 35, 'WMI olay aboneliği: koşul oluşunca kendiliğinden komut/betik çalıştırır; meşru yazılımda nadirdir ve kalıcılık için sık kullanılır.');
+    if (exe) {
+      if (e.exists === false) add(5, 'Hedef dosya diskte yok (silinmiş yük ya da eski artık kayıt).');
+      if (SYS_NAMES.has(name) && !/^[a-z]:\\windows\\(system32|syswow64)\\|^[a-z]:\\windows\\explorer\.exe$/i.test(exe) && exe.includes('\\')) add(40, 'Sistem programı adını taşıyor (' + name + ') ama Windows klasöründe değil: taklit olabilir.');
+      if (inBad(exe)) add(valid ? 5 : 25, 'Kullanıcının yazabildiği/geçici bir konumdan çalışıyor' + (valid ? ' (imzalı)' : ''));
+      if (info.payload && inBad(info.payload) && !SCRIPT_HOSTS.has(name) === false) add(25, 'Kabuk programı geçici/kullanıcı klasöründeki dosyayı çalıştırıyor: ' + info.payload);
+      if (/\.(pdf|docx?|xlsx?|jpe?g|png|txt|zip|mp[34])\.(exe|scr|com|bat|cmd|js|vbs)$/i.test(name)) add(30, 'Çift uzantılı ad (belge gibi görünen çalıştırılabilir dosya).');
+      if (/^[0-9a-f]{10,}\.(exe|dll|scr)$/i.test(name) || /^[a-z0-9]{14,}\.(exe|scr)$/i.test(name) && !/[aeiou]{1}[bcdfghjklmnpqrstvwxyz]{1}[aeiou]/.test(name.slice(0, 8))) add(15, 'Rastgele görünen dosya adı.');
+      if (/^\\\\/.test(exe)) add(20, 'Ağ paylaşımından (UNC) çalışıyor.');
+      if (e.kind === 'service' && /\s/.test(exe) && !/^"/.test(String(e.command || '').trim()) && !/^[a-z]:\\windows\\/i.test(exe) && /\s/.test(exe.replace(/\.[a-z]+$/i, ''))) add(10, 'Tırnaksız ve boşluklu hizmet yolu (yetki yükseltme zafiyeti kalıbı).');
+    }
+    if (SCRIPT_HOSTS.has(name) && SUSP_ARGS.test(info.args || cmd)) add(35, 'Komut satırında gizleme/kodlama/indirme kalıpları var (-enc, hidden, DownloadString, URL…).');
+    else if (SCRIPT_HOSTS.has(name) && /\.(ps1|vbs|js|jse|hta)\b/i.test(info.args || '') && !info.payload) add(8, 'Kabuk/betik programı başlangıçta betik çalıştırıyor.');
+    if (SCRIPT_EXT.test(e.name || '') && e.kind === 'folder') add(15, 'Başlangıç klasöründe betik/toplu iş dosyası.');
+    if (exe && sig) {
+      if (sig.status === 'HashMismatch') add(40, 'Dijital imza bozuk (dosya imzalandıktan sonra değiştirilmiş).');
+      else if (sig.status === 'NotTrusted') add(25, 'İmza güvenilir bir yayıncıya bağlanmıyor.');
+      else if (sig.status === 'NotSigned' && !/^[a-z]:\\windows\\/i.test(exe)) add(12, 'Dosya imzasız.');
+    }
+    if (e.kind === 'task' && /system/i.test(String(e.user || '')) && inBad(exe)) add(10, 'SYSTEM yetkisiyle geçici/kullanıcı konumundan çalışan görev.');
+    s = Math.max(0, Math.min(100, s)); return { score: s, level: s >= 60 ? 'high' : s >= 25 ? 'mid' : 'low', why };
+  }
+  const KIND_LABEL = { run: 'Run anahtarı', runonce: 'RunOnce anahtarı', folder: 'Başlangıç klasörü', task: 'Zamanlanmış görev', service: 'Hizmet', winlogon: 'Winlogon', appinit: 'AppInit_DLLs', ifeo: 'IFEO Debugger', wmi: 'WMI aboneliği' };
+
+  function createStartupHost(deps) {
+    deps = deps || {}; const plat = () => deps.platform || process.platform; const isWin = () => plat() === 'win32'; const run = deps.run || defaultRun; const env = deps.env || process.env;
+    let last = new Map(); let busy = false;
+    const SCRIPTS = {
+      reg: '#STARTUP:reg\n$o=@();$K=@(@("run","HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),@("runonce","HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce"),@("run","HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"),@("run","HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),@("runonce","HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce"),@("run","HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\Run"),@("run","HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\Run"));foreach($k in $K){$i=Get-Item -LiteralPath $k[1];if($i){foreach($n in $i.GetValueNames()){if($n){$o+=[pscustomobject]@{Kind=$k[0];Where=$k[1] -replace "^HKLM:","HKLM" -replace "^HKCU:","HKCU";Name=[string]$n;Value=[string]$i.GetValue($n)}}}}};$w=Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon";if($w){$o+=[pscustomobject]@{Kind="winlogon";Where="HKLM Winlogon";Name="Shell";Value=[string]$w.Shell};$o+=[pscustomobject]@{Kind="winlogon";Where="HKLM Winlogon";Name="Userinit";Value=[string]$w.Userinit}};$a=(Get-ItemProperty "HKLM:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows").AppInit_DLLs;if($a){$o+=[pscustomobject]@{Kind="appinit";Where="HKLM Windows";Name="AppInit_DLLs";Value=[string]$a}};Get-ChildItem "HKLM:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options" | ForEach-Object{$d=$_.GetValue("Debugger");if($d){$o+=[pscustomobject]@{Kind="ifeo";Where="HKLM IFEO";Name=[string]$_.PSChildName;Value=[string]$d}}};' + J('$o'),
+      folder: '#STARTUP:folder\n$sh=New-Object -ComObject WScript.Shell;$o=@();foreach($d in @([Environment]::GetFolderPath("Startup"),[Environment]::GetFolderPath("CommonStartup"))){if($d){Get-ChildItem -LiteralPath $d -Force | Where-Object{$_.Name -ne "desktop.ini"} | ForEach-Object{$t="";$a="";if($_.Extension -eq ".lnk"){$l=$sh.CreateShortcut($_.FullName);$t=[string]$l.TargetPath;$a=[string]$l.Arguments};$o+=[pscustomobject]@{Where=$d;Name=$_.Name;Path=$_.FullName;Size=[int64]$_.Length;Time=$_.LastWriteTimeUtc.ToString("o");Target=$t;Args=$a}}}};' + J('$o'),
+      task: '#STARTUP:task\n$o=@();Get-ScheduledTask | ForEach-Object{$t=$_;foreach($a in @($t.Actions)){if($a.Execute){$o+=[pscustomobject]@{Where=[string]$t.TaskPath;Name=[string]$t.TaskName;State=[string]$t.State;Author=[string]$t.Author;User=[string]$t.Principal.UserId;Run=[string]$t.Principal.RunLevel;Exec=[string]$a.Execute;Args=[string]$a.Arguments;Trig=((@($t.Triggers | ForEach-Object{[string]$_.CimClass.CimClassName -replace "MSFT_TaskTrigger",""})) -join ",")}}}};' + J('$o'),
+      service: '#STARTUP:service\n' + J('Get-CimInstance Win32_Service | Where-Object{$_.StartMode -in "Auto","Boot","System" -or $_.PathName -match "AppData|\\\\Temp\\\\|ProgramData|\\\\Users\\\\"} | Select-Object Name,DisplayName,PathName,StartMode,State,StartName'),
+      wmi: '#STARTUP:wmi\n$o=@();Get-CimInstance -Namespace root\\subscription -ClassName CommandLineEventConsumer | ForEach-Object{$o+=[pscustomobject]@{Where="CommandLineEventConsumer";Name=[string]$_.Name;Value=([string]$_.CommandLineTemplate+" "+[string]$_.ExecutablePath).Trim()}};Get-CimInstance -Namespace root\\subscription -ClassName ActiveScriptEventConsumer | ForEach-Object{$o+=[pscustomobject]@{Where="ActiveScriptEventConsumer";Name=[string]$_.Name;Value=([string]$_.ScriptingEngine+": "+[string]$_.ScriptText).Trim()}};' + J('$o')
+    };
+    async function sigsFor(paths) {
+      const list = [...new Set(paths.filter(Boolean))].slice(0, 160); const map = new Map(); if (!list.length) return map;
+      const script = '#STARTUP:sig\n$ps=@(' + list.map(psq).join(',') + ');$o=@();foreach($p in $ps){$e=Test-Path -LiteralPath $p -PathType Leaf;$s=$null;if($e){$s=Get-AuthenticodeSignature -LiteralPath $p};$o+=[pscustomobject]@{P=$p;E=[bool]$e;S=$(if($s){[string]$s.Status}else{""});N=$(if($s -and $s.SignerCertificate){[string]$s.SignerCertificate.Subject}else{""})}};' + J('$o');
+      try { for (const r of parse(await ps(script, run, 90000))) map.set(String(r.P), { exists: !!r.E, status: String(r.S || ''), signer: (/CN=([^,]+)/.exec(String(r.N || '')) || [])[1] || '' }); } catch (e) { /* imza okunamadi: dosyalar 'bilinmiyor' kalir */ }
+      return map;
+    }
+    async function scan() {
+      if (!isWin()) return { unsupported: true, platform: plat(), message: 'Başlangıç denetimi yalnızca Windows’ta çalışır.' };
+      const errors = []; const grab = async (k, ms) => { try { return parse(await ps(SCRIPTS[k], run, ms)); } catch (e) { errors.push({ part: k, message: String(e && e.message || e).slice(0, 160) }); return []; } };
+      const [reg, folder, task, service, wmi] = await Promise.all([grab('reg'), grab('folder'), grab('task', 60000), grab('service'), grab('wmi')]);
+      const raw = [];
+      for (const r of reg) raw.push({ kind: r.Kind, where: String(r.Where || ''), name: String(r.Name || ''), command: String(r.Value || '') });
+      for (const r of folder) raw.push({ kind: 'folder', where: String(r.Where || ''), name: String(r.Name || ''), command: r.Target ? (r.Target + (r.Args ? ' ' + r.Args : '')) : String(r.Path || ''), path: String(r.Path || ''), size: Number(r.Size) || 0, time: String(r.Time || '') });
+      for (const r of task) raw.push({ kind: 'task', where: String(r.Where || ''), name: String(r.Name || ''), command: (String(r.Exec || '') + (r.Args ? ' ' + r.Args : '')).trim(), user: String(r.User || ''), state: String(r.State || ''), author: String(r.Author || ''), trig: String(r.Trig || ''), runLevel: String(r.Run || '') });
+      for (const r of service) raw.push({ kind: 'service', where: String(r.StartMode || '') + ' · ' + String(r.State || ''), name: String(r.DisplayName || r.Name || ''), svc: String(r.Name || ''), command: String(r.PathName || ''), user: String(r.StartName || '') });
+      for (const r of wmi) raw.push({ kind: 'wmi', where: String(r.Where || ''), name: String(r.Name || ''), command: String(r.Value || '') });
+      for (const e of raw) { e.env = env; e.parsed = parseCommand(e.command, env); }
+      const sigs = await sigsFor(raw.flatMap((e) => [e.parsed.exe, e.parsed.payload].filter((x) => x && /[\\/]/.test(x))));
+      const entries = []; let collapsed = 0;
+      raw.forEach((e, i) => {
+        const si = e.parsed.exe ? sigs.get(e.parsed.exe) : null; if (si) e.exists = si.exists; const sp = e.parsed.payload ? sigs.get(e.parsed.payload) : null;
+        const sc = scoreEntry(e, si && si.exists ? si : null); if (sp && sp.exists && sp.status && sp.status !== 'Valid' && e.parsed.payload) { sc.score = Math.min(100, sc.score + 10); sc.why.push({ pts: 10, text: 'Çalıştırılan betik/yük dosyası imzasız ya da güvenilmez.' }); sc.level = sc.score >= 60 ? 'high' : sc.score >= 25 ? 'mid' : 'low'; }
+        const winDir = /^[a-z]:\\windows\\/i.test(e.parsed.exe || '') || /^[a-z]:\\program files( \(x86\))?\\/i.test(e.parsed.exe || '');
+        /* Microsoft'un kendi gorev/hizmetleri: puani 0 ve Windows/Program Files altindaysa listeyi bogmasin diye daraltilir (sayilir). */
+        if ((e.kind === 'task' || e.kind === 'service') && sc.score === 0 && winDir && !SCRIPT_HOSTS.has(e.parsed.name)) { collapsed++; return; }
+        const id = 'e' + i; const out = { id, kind: e.kind, kindLabel: KIND_LABEL[e.kind] || e.kind, where: e.where, name: e.name, command: e.command.slice(0, 1200), path: e.parsed.exe, payload: e.parsed.payload || '', exists: e.exists === undefined ? null : e.exists, sig: si && si.exists ? { status: si.status, signer: si.signer } : null, score: sc.score, level: sc.level, why: sc.why };
+        for (const k of ['user', 'state', 'author', 'trig', 'runLevel', 'svc', 'time', 'size']) if (e[k] !== undefined && e[k] !== '') out[k] = e[k];
+        entries.push(out);
+      });
+      entries.sort((a, b) => b.score - a.score || a.kindLabel.localeCompare(b.kindLabel) || a.name.localeCompare(b.name));
+      last = new Map(entries.filter((x) => x.path || x.payload).map((x) => [x.id, x.payload && x.score && !x.path ? x.payload : x.path]));
+      const cnt = { high: 0, mid: 0, low: 0 }; for (const e of entries) cnt[e.level]++;
+      return { entries, collapsed, counts: cnt, total: entries.length + collapsed, errors, at: Date.now(), admin: null };
+    }
+    return { handlers: {
+      'startup:scan': async () => { if (busy) return { error: 'busy', message: 'Tarama sürüyor.' }; busy = true; try { return await scan(); } catch (e) { return { error: 'fail', message: String(e && e.message || e).slice(0, 200) }; } finally { busy = false; } },
+      'startup:reveal': async (_e, id) => { const p = last.get(String(id)); if (!p) return { error: 'nopath', message: 'Dosya yolu yok ya da liste eskidi; yeniden tara.' }; if (deps.showItemInFolder) deps.showItemInFolder(p); return { ok: true }; }
+    } };
+  }
+  return { createStartupHost, parseCommand, scoreEntry, expand, SUSP_ARGS };
+})();
+
 const GAMEMOD = (() => {
   const fs = require('fs'); const fsp = fs.promises; const path = require('path'); const os = require('os'); const cp = require('child_process'); const crypto = require('crypto');
   let platOverride = null; const isWin = () => (platOverride || process.platform) === 'win32';
@@ -4233,6 +4350,8 @@ function createHost(deps) {
   if (deps.compile !== false) { const ch = COMPMOD.createCompileHost({ downloadsDir: deps.downloadsDir, outputBase: deps.compileOutputBase, env: deps.compileEnv, jdkDirs: deps.compileJdkDirs, onlyJdkDirs: deps.compileOnlyJdkDirs, notify: deps.notify, showItemInFolder: deps.showItemInFolder, toolDirs: deps.compileToolDirs, onlyToolDirs: deps.compileOnlyToolDirs }); Object.assign(handlers, ch.handlers); }
   /* Gorev Yoneticisi + Ag Izleyici (salt okunur; bkz. SYSMOD) */
   if (deps.sys !== false) { const sh = SYSMOD.createSysHost(Object.assign({ confirm: deps.confirm, showItemInFolder: deps.showItemInFolder }, deps.sys || {})); Object.assign(handlers, sh.handlers); }
+  /* Baslangic / Kalicilik Denetcisi (salt okunur; bkz. STARTMOD) */
+  if (deps.startup !== false) { const st = STARTMOD.createStartupHost(Object.assign({ showItemInFolder: deps.showItemInFolder }, deps.startup || {})); Object.assign(handlers, st.handlers); }
   /* RAM Analizi: kullanicinin kendi Volatility 3 kurulumu (bkz. MEMMOD); dosya secimi + ag onayi host tarafinda */
   if (deps.mem !== false) { const mh = MEMMOD.createMemHost(Object.assign({ confirm: deps.confirm, notify: deps.notify }, deps.mem || {})); Object.assign(handlers, mh.handlers); }
   /* Uygulama Akisi: sagdaki akan sutun; yalniz kullanicinin sectigi uygulamalar, yol arayuzden gelmez (bkz. FLOWMOD) */
@@ -4275,4 +4394,4 @@ function createHost(deps) {
   return { handlers, obf, access, closeMcServer: () => mc?.shutdown(), closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
 }
 
-module.exports = { createHost, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD };
+module.exports = { createHost, startupModule: STARTMOD, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD };

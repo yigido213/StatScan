@@ -1,0 +1,30 @@
+// PE Inspector + Jar Inspector + Startup Scanner arayüz testi (Playwright). Dosyalar SENTETİK/zararsızdır, çalıştırılmaz.
+import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadEngine } from './engine.mjs';
+let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
+const ROOT = fileURLToPath(new URL('../..', import.meta.url)); const wd = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-insp-')); const E = loadEngine();
+const enc = (s) => new TextEncoder().encode(s);
+const jar = await E.mzWrite([{ name: 'plugin.yml', data: enc('name: Demo\nversion: 1.0\nmain: demo.Main\napi-version: 1.20\ndepend: [Vault]\ncommands:\n  hi:\n    description: x\n') }, { name: 'run.bat', data: enc('@echo off') }]);
+fs.writeFileSync(wd + '/demo.jar', jar instanceof Uint8Array ? jar : new Uint8Array(jar.data || jar));
+const pe = new Uint8Array(512); pe[0] = 0x4d; pe[1] = 0x5a; pe[0x3c] = 0x80; pe.set([0x50, 0x45, 0, 0, 0x4c, 0x01, 0, 0], 0x80); fs.writeFileSync(wd + '/broken.exe', pe);
+const b = await chromium.launch({ args: ['--no-sandbox'] }); const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+const URL0 = pathToFileURL(path.join(ROOT, 'app/StatScan.html')).href;
+await pg.goto(URL0 + '#/jarinspect'); await pg.waitForTimeout(300);
+ok(await pg.isVisible('#app-jarinspect'), 'Jar Inspector paneli açılır'); ok(/Minecraft/.test(await pg.textContent('#app-jarinspect h1, #app-jarinspect .cv-head')), 'başlık Minecraft kategorisinde');
+await pg.setInputFiles('#ji-file', wd + '/demo.jar'); await pg.waitForSelector('#ji-res:not([hidden]) .sc-body', { timeout: 30000 }); const t = await pg.textContent('#ji-res');
+ok(/Demo/.test(t) && /Vault/.test(t) && /plugin\.yml/.test(t), 'jar: tanımlayıcı ve bağımlılık gösterilir'); ok(/run\.bat/.test(t), 'jar: .bat bulgusu'); ok(/\/\s*100|100/.test(t), 'jar: 0-100 StatScan puanı görünür');
+await pg.goto(URL0 + '#/peinspect'); await pg.waitForTimeout(300); ok(await pg.isVisible('#app-peinspect'), 'PE Inspector paneli açılır');
+await pg.setInputFiles('#pei-file', wd + '/demo.jar'); await pg.waitForSelector('#pei-res:not([hidden]) .sc-body', { timeout: 30000 }); ok(/PE\)? değil|not a Windows executable/i.test(await pg.textContent('#pei-res')), 'PE olmayan dosyada açık mesaj');
+await pg.setInputFiles('#pei-file', wd + '/broken.exe'); await pg.waitForTimeout(1200); ok((await pg.textContent('#pei-res')).length > 20, 'bozuk PE çökmeden yanıt verir');
+await pg.goto(URL0 + '#/startup'); await pg.waitForTimeout(300); ok(await pg.isVisible('#app-startup'), 'Startup paneli açılır'); ok(await pg.isDisabled('#app-startup .cv-btn'), 'masaüstü köprüsü yokken Tara devre dışı');
+/* sahte host */
+await pg.addInitScript(() => { const e = [{ id: 'e0', kind: 'task', kindLabel: 'Zamanlanmış görev', where: '\\', name: 'Evil', command: 'powershell -w hidden -enc AAAA', path: 'C:\\Windows\\System32\\powershell.exe', payload: '', exists: true, sig: { status: 'Valid', signer: 'Microsoft' }, score: 62, level: 'high', why: [{ pts: 35, text: 'Komut satırında gizleme' }], user: 'SYSTEM' }, { id: 'e1', kind: 'run', kindLabel: 'Run anahtarı', where: 'HKCU', name: 'Good', command: 'C:\\Program Files\\g.exe', path: 'C:\\Program Files\\g.exe', exists: true, sig: { status: 'Valid', signer: 'Good' }, score: 0, level: 'low', why: [] }]; window.statscanHost = { desktop: true, startupScan: async () => ({ entries: e, collapsed: 3, counts: { high: 1, mid: 0, low: 1 }, errors: [], total: 5 }), startupReveal: async () => ({ ok: true }) }; });
+await pg.goto(URL0 + '#/startup'); await pg.reload(); await pg.waitForTimeout(400);
+await pg.click('#app-startup .cv-btn'); await pg.waitForSelector('#su-res:not([hidden]) table', { timeout: 5000 }); const st = await pg.textContent('#su-res');
+ok(/Evil/.test(st) && /62/.test(st) && /Good/.test(st), 'Startup: kayıtlar ve puan listelenir'); ok(/3/.test(st), 'daraltılan Microsoft kayıtları sayılır');
+await pg.selectOption('#su-filter', 'sus'); await pg.waitForTimeout(100); const rows = await pg.$$eval('#su-res tbody tr', (l) => l.length); ok(rows === 1, 'yalnız şüpheliler süzgeci: ' + rows);
+const ov = await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2); ok(ov, 'yatay taşma yok');
+ok(!errs.length, 'sayfa hatası yok ' + errs.join('|')); fs.rmSync(wd, { recursive: true, force: true }); await b.close();
+console.log(bad ? 'BAŞARISIZ ' + bad : 'TAMAM'); process.exit(bad ? 1 : 0);

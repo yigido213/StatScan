@@ -1677,6 +1677,9 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 <section id="app-exedump" class="kv" aria-label="EXE Dumper" hidden></section>
 <section id="app-malware-sandbox" class="kv kv-wide" aria-label="Malware Sandbox" hidden></section>
 <section id="app-xorcozucu" class="kv" aria-label="XOR Decoder" hidden></section>
+<section id="app-peinspect" class="kv" aria-label="PE Inspector" hidden></section>
+<section id="app-jarinspect" class="kv" aria-label="Jar Inspector" hidden></section>
+<section id="app-startup" class="kv kv-wide" aria-label="Startup / Persistence Scanner" hidden></section>
 <section id="app-ioc" class="kv" aria-label="IOC Extractor" hidden></section>
 <section id="app-taskmgr" class="kv kv-wide" aria-label="Task Manager" hidden></section>
 <section id="app-netmon" class="kv kv-wide" aria-label="Network Monitor" hidden></section>
@@ -5359,6 +5362,342 @@ async function openArchiveTree(entry, depth) {
   return archiveTreeItems({ entries: readZip(bytes), read: readArchiveTreeEntry.bind(null, bytes) });
 }
 /*#endregion archive-tree*/
+/*#region peinspect*/
+/* PE Inspector (peInspect): bir Windows PE dosyasinin (exe/dll/sys) yapisini okur.
+ * Dosya CALISTIRILMAZ, ag istegi YAPILMAZ, dosya degistirilmez. Yeniden yazilan sey yok: mevcut parsePE/peDirs/peResources/peVersion/
+ * peManifest/peTls/peForwarders/peDelayImports/peChecksum/overlayKind/packAudit yardimcilari kullanilir (10-pe-ext.js, 104-sectools.js).
+ * Zararlilik puani BU dosyada hesaplanmaz: arayuz StatScan taramasinin 0-100 puanini gosterir (scanFile). Burada yalnizca
+ * YAPISAL gozlemler ve API YETENEK kumeleri vardir. Yetenek = “bu API'ler import edilmis”; davranis kaniti DEGILDIR (oyunlar, hata ayiklayicilar,
+ * antivirus ve yukleyiciler de ayni API'leri kullanir). */
+const PEI_MACHINE = { 0x14c: 'x86 (i386)', 0x8664: 'x64 (AMD64)', 0x1c0: 'ARM', 0x1c4: 'ARM Thumb-2', 0xaa64: 'ARM64', 0x200: 'IA-64', 0x0: 'Belirtilmemiş' };
+const PEI_SUBSYS = { 1: 'Native (sürücü)', 2: 'Windows GUI', 3: 'Windows konsol', 5: 'OS/2 konsol', 7: 'POSIX konsol', 9: 'Windows CE', 10: 'EFI uygulaması', 11: 'EFI boot sürücüsü', 12: 'EFI runtime sürücüsü', 13: 'EFI ROM', 14: 'Xbox', 16: 'Windows boot uygulaması' };
+const PEI_DLLCHAR = [[0x20, 'HIGH_ENTROPY_VA'], [0x40, 'DYNAMIC_BASE (ASLR)'], [0x80, 'FORCE_INTEGRITY'], [0x100, 'NX_COMPAT (DEP)'], [0x200, 'NO_ISOLATION'], [0x400, 'NO_SEH'], [0x800, 'NO_BIND'], [0x1000, 'APPCONTAINER'], [0x2000, 'WDM_DRIVER'], [0x4000, 'GUARD_CF (CFG)'], [0x8000, 'TERMINAL_SERVER_AWARE']];
+const PEI_FILECHAR = [[0x1, 'RELOCS_STRIPPED'], [0x2, 'EXECUTABLE_IMAGE'], [0x20, 'LARGE_ADDRESS_AWARE'], [0x100, '32BIT_MACHINE'], [0x200, 'DEBUG_STRIPPED'], [0x1000, 'SYSTEM'], [0x2000, 'DLL']];
+const PEI_DIRS = ['Export', 'Import', 'Resource', 'Exception', 'Security (imza)', 'BaseReloc', 'Debug', 'Architecture', 'GlobalPtr', 'TLS', 'LoadConfig', 'BoundImport', 'IAT', 'DelayImport', 'CLR (.NET)', 'Ayrılmış'];
+/* API kategorileri (yalnizca gosterim); adlar A/W soneksiz yazilir, her ikisi de eslesir */
+const PEI_CATS = [
+  { id: 'inject', label: 'Süreç / bellek müdahalesi', apis: ['OpenProcess', 'VirtualAllocEx', 'VirtualProtectEx', 'WriteProcessMemory', 'ReadProcessMemory', 'CreateRemoteThread', 'CreateRemoteThreadEx', 'NtCreateThreadEx', 'RtlCreateUserThread', 'QueueUserAPC', 'NtQueueApcThread', 'SetThreadContext', 'GetThreadContext', 'NtSetContextThread', 'NtUnmapViewOfSection', 'ZwUnmapViewOfSection', 'NtWriteVirtualMemory', 'NtReadVirtualMemory', 'NtAllocateVirtualMemory', 'NtMapViewOfSection', 'SuspendThread', 'ResumeThread', 'NtResumeThread'] },
+  { id: 'shell', label: 'Program / komut çalıştırma', apis: ['CreateProcess', 'CreateProcessAsUser', 'CreateProcessWithLogon', 'CreateProcessWithToken', 'ShellExecute', 'ShellExecuteEx', 'WinExec', 'system', '_wsystem', '_spawnl', '_execl'] },
+  { id: 'dyn', label: 'Dinamik API çözme', apis: ['LoadLibrary', 'LoadLibraryEx', 'GetProcAddress', 'LdrLoadDll', 'LdrGetProcedureAddress', 'GetModuleHandle', 'GetModuleHandleEx', 'VirtualAlloc', 'VirtualProtect'] },
+  { id: 'net', label: 'Ağ / internet', apis: ['InternetOpen', 'InternetOpenUrl', 'InternetConnect', 'InternetReadFile', 'InternetWriteFile', 'HttpOpenRequest', 'HttpSendRequest', 'URLDownloadToFile', 'URLDownloadToCacheFile', 'WinHttpOpen', 'WinHttpConnect', 'WinHttpSendRequest', 'WinHttpReadData', 'WSAStartup', 'WSASocket', 'socket', 'connect', 'WSAConnect', 'bind', 'listen', 'accept', 'send', 'recv', 'sendto', 'recvfrom', 'gethostbyname', 'getaddrinfo', 'DnsQuery', 'URLOpenStream', 'FtpPutFile'] },
+  { id: 'reg', label: 'Kayıt defteri', apis: ['RegOpenKeyEx', 'RegCreateKeyEx', 'RegSetValueEx', 'RegDeleteKey', 'RegDeleteValue', 'RegQueryValueEx', 'RegSetKeyValue', 'RegCreateKey', 'RegSaveKey', 'NtSetValueKey'] },
+  { id: 'svc', label: 'Servis / zamanlama', apis: ['OpenSCManager', 'CreateService', 'StartService', 'ChangeServiceConfig', 'ControlService', 'DeleteService', 'StartServiceCtrlDispatcher', 'RegisterServiceCtrlHandler', 'NetScheduleJobAdd'] },
+  { id: 'hook', label: 'Klavye / fare / pano dinleme', apis: ['SetWindowsHookEx', 'CallNextHookEx', 'GetAsyncKeyState', 'GetKeyState', 'GetKeyboardState', 'RegisterRawInputDevices', 'GetRawInputData', 'GetForegroundWindow', 'GetWindowText', 'OpenClipboard', 'GetClipboardData', 'SetClipboardData', 'AddClipboardFormatListener', 'SetClipboardViewer', 'keybd_event', 'mouse_event', 'SendInput'] },
+  { id: 'screen', label: 'Ekran görüntüsü', apis: ['BitBlt', 'StretchBlt', 'PrintWindow', 'GetDC', 'GetWindowDC', 'CreateCompatibleDC', 'CreateCompatibleBitmap', 'GetDesktopWindow'] },
+  { id: 'crypto', label: 'Şifreleme / DPAPI', apis: ['CryptEncrypt', 'CryptDecrypt', 'CryptAcquireContext', 'CryptCreateHash', 'CryptGenKey', 'CryptImportKey', 'CryptGenRandom', 'BCryptEncrypt', 'BCryptDecrypt', 'BCryptGenerateSymmetricKey', 'BCryptOpenAlgorithmProvider', 'CryptUnprotectData', 'CryptProtectData', 'CryptUnprotectMemory'] },
+  { id: 'dbg', label: 'Hata ayıklama / analiz algılama', apis: ['IsDebuggerPresent', 'CheckRemoteDebuggerPresent', 'NtQueryInformationProcess', 'ZwQueryInformationProcess', 'NtSetInformationThread', 'OutputDebugString', 'DebugActiveProcess', 'NtQuerySystemInformation', 'IsProcessorFeaturePresent', 'GetCursorPos'] },
+  { id: 'priv', label: 'Yetki / token', apis: ['OpenProcessToken', 'AdjustTokenPrivileges', 'LookupPrivilegeValue', 'DuplicateTokenEx', 'ImpersonateLoggedOnUser', 'SetTokenInformation', 'RtlAdjustPrivilege', 'NtAdjustPrivilegesToken', 'LogonUser'] },
+  { id: 'recon', label: 'Sistem bilgisi toplama', apis: ['GetComputerName', 'GetUserName', 'GetSystemInfo', 'GlobalMemoryStatusEx', 'GetVolumeInformation', 'GetAdaptersInfo', 'GetAdaptersAddresses', 'GetLogicalDriveStrings', 'GetKeyboardLayout', 'GetSystemDefaultLangID', 'IsWow64Process', 'RtlGetVersion', 'GetVersionEx'] },
+  { id: 'file', label: 'Dosya sistemi (silme / taşıma / gezinme)', apis: ['FindFirstFile', 'FindNextFile', 'MoveFileEx', 'MoveFile', 'DeleteFile', 'SetFileAttributes', 'RemoveDirectory', 'CopyFile', 'CreateDirectory', 'SetFileTime', 'NtDeleteFile'] }
+];
+/* yetenek kumeleri: her grup icin EN AZ BIR API gerekir (A/W sonekleri otomatik) */
+const PEI_CAPS = [
+  { id: 'inject', sev: 'high', cat: 'inject', title: 'Başka bir sürece kod yazıp çalıştırabilecek API kümesi', groups: [['VirtualAllocEx', 'NtAllocateVirtualMemory'], ['WriteProcessMemory', 'NtWriteVirtualMemory'], ['CreateRemoteThread', 'CreateRemoteThreadEx', 'NtCreateThreadEx', 'RtlCreateUserThread', 'QueueUserAPC', 'NtQueueApcThread', 'SetThreadContext']], why: 'Uzak sürece bellek ayırma + yazma + iş parçacığı başlatma birlikte import edilmiş: kod enjeksiyonunun klasik üçlüsü. Hata ayıklayıcılar, antivirüsler, oyun yardımcıları ve hileler de bunu kullanır; tek başına kanıt değil, yetenektir.', act: 'Dosyanın kaynağını doğrula; dinamik analizde hedef süreç ve yazılan veriyi izle.' },
+  { id: 'hollow', sev: 'high', cat: 'inject', title: 'Süreç oyma (process hollowing) API kalıbı', groups: [['CreateProcess', 'CreateProcessInternal'], ['NtUnmapViewOfSection', 'ZwUnmapViewOfSection'], ['WriteProcessMemory', 'NtWriteVirtualMemory'], ['SetThreadContext', 'NtSetContextThread'], ['ResumeThread', 'NtResumeThread']], why: 'Süreç oluştur → bellekten ayır → yaz → bağlamı değiştir → sürdür dizisinin tüm API’leri import edilmiş (zararlıların meşru bir sürecin içine saklanma tekniği).', act: 'Sandbox’ta çalıştırıp oluşan alt süreci ve bellek içeriğini dök (EXE Dumper).' },
+  { id: 'keylog', sev: 'med', cat: 'hook', title: 'Klavye dinleme API kümesi', groups: [['SetWindowsHookEx'], ['GetAsyncKeyState', 'GetKeyboardState', 'GetRawInputData', 'RegisterRawInputDevices']], why: 'Küresel klavye kancası ve tuş durumu okuma birlikte var. Makro/erişilebilirlik araçları, oyun bindirmeleri ve kısayol yöneticileri de böyledir.', act: 'Program adı ve kaynağı bu işlevi gerektiriyor mu diye bak.' },
+  { id: 'dlexec', sev: 'med', cat: 'net', title: 'İndir ve çalıştır API kalıbı', groups: [['URLDownloadToFile', 'URLDownloadToCacheFile'], ['ShellExecute', 'ShellExecuteEx', 'WinExec', 'CreateProcess']], why: 'İnternetten dosya indiren ve program başlatan API’ler birlikte var. Güncelleyiciler ve yükleyiciler meşru olarak yapar; indirici (downloader) zararlıların da temel kalıbıdır.', act: 'IOC Extractor ile gömülü adresleri çıkar; neyin indirildiğini sandbox’ta gözle.' },
+  { id: 'dpapi', sev: 'low', cat: 'crypto', title: 'Tarayıcı/parola kasası verisini çözebilecek API (DPAPI) + ağ', groups: [['CryptUnprotectData'], ['InternetOpen', 'InternetConnect', 'HttpSendRequest', 'WinHttpOpen', 'WinHttpSendRequest', 'send', 'WSASend', 'connect', 'WSAConnect']], why: 'Windows DPAPI çözümü ve ağ erişimi birlikte. Tarayıcılar ve parola yöneticileri meşru kullanır; bilgi çalıcıların da yöntemidir.', act: 'Dosya bir tarayıcı/parola yöneticisi değilse şüpheli say.' },
+  { id: 'ransom', sev: 'low', cat: 'crypto', title: 'Dosya gezip şifreleyebilecek API kalıbı', groups: [['CryptEncrypt', 'BCryptEncrypt', 'CryptGenKey', 'CryptImportKey', 'BCryptGenerateSymmetricKey'], ['FindFirstFile', 'FindNextFile'], ['MoveFileEx', 'MoveFile', 'DeleteFile', 'SetFileAttributes']], why: 'Şifreleme + dosya gezintisi + taşıma/silme birlikte import edilmiş (fidye yazılımı kalıbı). Yedekleme, sıkıştırma ve güvenlik araçları da benzer görünür.', act: 'Şüphe varsa yalnızca yalıtılmış ortamda çalıştır.' },
+  { id: 'clip', sev: 'low', cat: 'hook', title: 'Pano izleme ve değiştirme API kümesi', groups: [['OpenClipboard'], ['GetClipboardData'], ['SetClipboardData'], ['AddClipboardFormatListener', 'SetClipboardViewer']], why: 'Pano değişikliğini dinleyip içeriği değiştirebilecek API’ler var (kripto cüzdan adresi değiştiren “clipper” kalıbı; pano yöneticileri de böyledir).', act: 'Pano yöneticisi değilse dikkat et.' },
+  { id: 'persist', sev: 'info', cat: 'svc', title: 'Kalıcılık kurabilecek API’ler (kayıt defteri yazma + servis)', groups: [['RegSetValueEx', 'RegCreateKeyEx', 'RegSetKeyValue'], ['CreateService', 'ChangeServiceConfig']], why: 'Kayıt defterine yazma ve servis oluşturma API’leri birlikte var. Yükleyiciler ve yönetim araçları için olağandır.', act: 'Startup / Persistence Scanner ile kurulum sonrası yeni girişleri karşılaştır.' },
+  { id: 'screen', sev: 'info', cat: 'screen', title: 'Ekran görüntüsü alabilecek API kümesi', groups: [['BitBlt', 'StretchBlt', 'PrintWindow'], ['GetDC', 'GetWindowDC', 'CreateCompatibleDC'], ['GetDesktopWindow', 'CreateCompatibleBitmap']], why: 'Ekranı bit eşlem olarak yakalayan API’ler var; ekran kaydediciler, oyunlar ve uzaktan yardım araçlarında yaygın.', act: '' },
+  { id: 'priv', sev: 'info', cat: 'priv', title: 'Yetki yükseltme / token API’leri', groups: [['OpenProcessToken'], ['AdjustTokenPrivileges', 'RtlAdjustPrivilege'], ['LookupPrivilegeValue']], why: 'Süreç jeton ayrıcalıklarını değiştirebilen API’ler var (ör. SeDebugPrivilege alma). Sistem araçlarında olağandır.', act: '' }
+];
+const PEI_SIDELOAD = typeof SIDELOAD !== 'undefined' ? SIDELOAD : new Set();
+const PEI_BADPDB = /(?:stealer|keylog|ransom|botnet|crypter|grabber|rat[-_ ]?client|backdoor|exploit|inject(?:or)?|miner|ddos|payload|trojan|clipper|spyware|dropper)/i;
+function peiRol32(v, n) { n &= 31; return ((v << n) | (v >>> ((32 - n) & 31))) >>> 0; }
+/* Rich header: derleyici/baglayici kunyesi. Doner null | { entries, key, hash, ok } (ok: sagalama toplami tutarli mi) */
+function peiRich(u8, p) {
+  const lim = Math.min(p.peOff, u8.length); if (lim < 0x90) return null; const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let r = -1; for (let i = 0x80; i + 8 <= lim; i += 4) if (dv.getUint32(i, true) === 0x68636952) r = i; if (r < 0) return null;
+  const key = dv.getUint32(r + 4, true); let d = -1; for (let i = r - 4; i >= 0x40; i -= 4) if (((dv.getUint32(i, true) ^ key) >>> 0) === 0x536e6144) { d = i; break; }
+  if (d < 0 || (r - d - 16) % 8 !== 0 || r - d - 16 > 8 * 400) return null;
+  const entries = []; let ck = d >>> 0; for (let i = 0; i < d; i++) { if (i >= 0x3c && i < 0x40) continue; ck = (ck + peiRol32(u8[i], i)) >>> 0; }
+  for (let i = d + 16; i + 8 <= r; i += 8) { const cid = (dv.getUint32(i, true) ^ key) >>> 0, cnt = (dv.getUint32(i + 4, true) ^ key) >>> 0; entries.push({ prod: cid >>> 16, build: cid & 0xffff, count: cnt }); ck = (ck + peiRol32(cid, cnt)) >>> 0; }
+  const clear = new Uint8Array(r - d); const cd = new DataView(clear.buffer); for (let i = 0; i < clear.length; i += 4) cd.setUint32(i, (dv.getUint32(d + i, true) ^ key) >>> 0, true);
+  return { entries, key: '0x' + key.toString(16), hash: md5(clear), ok: ck === key };
+}
+/* CodeView (PDB) yolu: Debug dizini girdileri (28 bayt) */
+function peiPdb(u8, p, D) {
+  const dd = D.dd(6); if (!dd.rva || !dd.size) return null; let o = peRva2Off(p, u8, dd.rva); if (o < 0) return null;
+  for (let i = 0; i < Math.min(16, Math.floor(dd.size / 28)) && o + 28 <= u8.length; i++, o += 28) {
+    const type = D.dv.getUint32(o + 12, true), size = D.dv.getUint32(o + 16, true), raw = D.dv.getUint32(o + 24, true); if (type !== 2 || size < 24) continue;
+    if (raw + 24 > u8.length || u8[raw] !== 0x52 || u8[raw + 1] !== 0x53 || u8[raw + 2] !== 0x44 || u8[raw + 3] !== 0x53) continue;
+    let e = raw + 24; while (e < u8.length && u8[e] && e - raw < 400) e++; return { path: td8.decode(u8.subarray(raw + 24, e)), age: D.dv.getUint32(raw + 20, true), guid: hex(u8.subarray(raw + 4, raw + 20)) };
+  }
+  return null;
+}
+function peiSniff(u8, o, n) {
+  if (o < 0 || o + 4 > u8.length) return ''; const A = (s) => ascii(u8, o, o + s.length) === s;
+  if (u8[o] === 0x4d && u8[o + 1] === 0x5a) return 'PE'; if (A('PK\x03\x04')) return 'ZIP'; if (A('Rar!')) return 'RAR'; if (A('7z\xbc\xaf')) return '7z'; if (A('\x89PNG')) return 'PNG'; if (A('GIF8')) return 'GIF';
+  if (u8[o] === 0xff && u8[o + 1] === 0xd8) return 'JPEG'; if (A('MSCF')) return 'CAB'; if (u8[o] === 0x1f && u8[o + 1] === 0x8b) return 'GZIP'; if (A('\x7fELF')) return 'ELF'; if (A('%PDF')) return 'PDF'; if (A('RIFF')) return 'RIFF';
+  if (u8[o] === 0 && u8[o + 1] === 0 && u8[o + 2] === 1 && u8[o + 3] === 0) return 'ICO'; if (A('BM') && n > 20) return 'BMP'; return '';
+}
+async function peInspect(u8, name, opts) {
+  opts = opts || {}; const now = opts.now || Date.now(); const out = { name, kind: 'notpe', size: u8.length, findings: [], limits: [] };
+  const F = (id, sev, title, why, act) => out.findings.push({ id, sev, title, why: why || '', act: act || '' });
+  let p = null; if (u8.length > 64 && u8[0] === 0x4d && u8[1] === 0x5a) { try { p = parsePE(u8); } catch (e) { p = null; } }
+  if (!p) return out;
+  let D; try { D = peDirs(u8, p); } catch (e) { out.kind = 'broken'; out.limits.push('Veri dizinleri okunamadı: ' + String(e && e.message || e).slice(0, 80)); return out; }
+  out.kind = p.clr ? 'dotnet' : 'pe'; const dv = D.dv; const oh = p.peOff + 24; const base = baseName(name || ''); const bnl = base.replace(/\.[^.]*$/, '').toLowerCase();
+  const fch = dv.getUint16(p.peOff + 22, true); const fmtSz = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : n + ' B';
+  /* ---- ozet ---- */
+  const secOf = (rva) => p.sections.find((s) => rva >= s.va && rva < s.va + Math.max(s.vsize, s.rsize));
+  const epSec = p.ep ? secOf(p.ep) : null; const epOff = p.ep ? peRva2Off(p, u8, p.ep) : -1;
+  out.header = {
+    machine: PEI_MACHINE[p.machine] || '0x' + p.machine.toString(16), is64: p.is64, dll: p.dll, subsystem: PEI_SUBSYS[p.subsystem] || String(p.subsystem), kindLabel: p.clr ? '.NET (yönetilen) derleme' : p.is64 ? 'PE32+ (64 bit)' : 'PE32 (32 bit)',
+    time: p.ts, timeIso: p.ts ? new Date(p.ts * 1000).toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : '', entryRva: p.ep, entrySection: epSec ? epSec.name : '', entryOffset: epOff >= 0 ? epOff : null,
+    entryBytes: epOff >= 0 ? hex(u8.subarray(epOff, Math.min(u8.length, epOff + 16))).replace(/(..)(?=.)/g, '$1 ') : '', imageBase: '0x' + D.base.toString(16), sizeOfImage: D.sizeOfImage, sizeOfHeaders: p.sizeOfHeaders,
+    linker: dv.getUint8(oh + 2) + '.' + dv.getUint8(oh + 3), os: dv.getUint16(oh + 40, true) + '.' + dv.getUint16(oh + 42, true), subsys: dv.getUint16(oh + 48, true) + '.' + dv.getUint16(oh + 50, true),
+    checksum: dv.getUint32(p.chkOff, true), fileChar: PEI_FILECHAR.filter((x) => fch & x[0]).map((x) => x[1]), dllChar: PEI_DLLCHAR.filter((x) => p.dllChar & x[0]).map((x) => x[1]), signed: !!p.signed, signSize: p.certSize || 0
+  };
+  /* ---- ozetler ---- */
+  out.hashes = { sha256: await digest('SHA-256', u8), sha1: await digest('SHA-1', u8) }; if (u8.length <= 64e6) out.hashes.md5 = md5(u8);
+  const parts = []; for (const [dll, fns] of p.imports) { const b = dll.replace(/\.(dll|ocx|sys)$/i, ''); for (const f of fns) parts.push(b + '.' + (f[0] === '#' ? 'ord' + f.slice(1) : f.toLowerCase())); }
+  out.hashes.imphash = parts.length ? md5(strBytes(parts.join(','))) : '';
+  /* ---- bolumler ---- */
+  out.sections = p.sections.map((s) => { const x = !!(s.ch & 0x20000000), w = !!(s.ch & 0x80000000), r = !!(s.ch & 0x40000000); const pk = typeof PACKER_SEC !== 'undefined' ? PACKER_SEC.find((q) => q[0].test(s.name)) : null; return { name: s.name, va: s.va, vsize: s.vsize, rptr: s.rptr, rsize: s.rsize, ent: +s.ent.toFixed(2), perms: (r ? 'R' : '-') + (w ? 'W' : '-') + (x ? 'X' : '-'), x, w, std: PK_STD_SEC.test(s.name), packer: pk ? pk[1] : '', discard: !!(s.ch & 0x02000000), shared: !!(s.ch & 0x10000000) }; });
+  out.dirs = []; for (let i = 0; i < 16; i++) { const d = D.dd(i); if (d.rva || d.size) out.dirs.push({ idx: i, name: PEI_DIRS[i], rva: d.rva, size: d.size }); }
+  /* ---- importlar ---- */
+  const apis = new Set(); const imp = []; let nImp = 0, nOrd = 0;
+  for (const [dll, fns] of p.imports) { imp.push({ dll, count: fns.length, fns: fns.slice(0, 600), delay: false }); nImp += fns.length; for (const f of fns) { apis.add(f.toLowerCase()); if (f[0] === '#') nOrd++; } }
+  let dly = new Map(); try { peDelayImports(u8, p, D, dly); } catch (e) { dly = new Map(); }
+  for (const [dll, fns] of dly) { imp.push({ dll, count: fns.length, fns: fns.slice(0, 600), delay: true }); for (const f of fns) apis.add(f.toLowerCase()); }
+  out.imports = imp; out.importCount = nImp; out.ordinalCount = nOrd; out.delayCount = [...dly.values()].reduce((a, v) => a + v.length, 0);
+  const has = (n) => { n = n.toLowerCase(); return apis.has(n) || apis.has(n + 'a') || apis.has(n + 'w'); };
+  out.apiCats = []; for (const c of PEI_CATS) { const hit = c.apis.filter(has); if (hit.length) out.apiCats.push({ id: c.id, label: c.label, apis: hit }); }
+  /* ---- exportlar ---- */
+  let fw = { n: 0, fw: [] }; try { fw = peForwarders(u8, p, D); } catch (e) { fw = { n: 0, fw: [] }; }
+  out.exports = { count: Math.max(fw.n, p.exports.length), names: p.exports.slice(0, 300), forwarders: fw.fw.slice(0, 40), forwarderCount: fw.fw.length };
+  /* ---- kaynaklar ---- */
+  let res = null; try { res = peResources(u8, p, D); } catch (e) { res = null; }
+  out.resources = null;
+  if (res) {
+    const byType = {}; for (const r of res) { const k = typeof r.type === 'number' ? (RT_NAMES[r.type] || 'TYPE_' + r.type) : String(r.type); byType[k] = (byType[k] || 0) + 1; }
+    const big = res.filter((r) => r.off >= 0 && r.size >= 512).sort((a, b) => b.size - a.size).slice(0, 8).map((r) => ({ type: typeof r.type === 'number' ? (RT_NAMES[r.type] || 'TYPE_' + r.type) : String(r.type), name: String(r.name), size: r.size, ent: r.off + r.size <= u8.length ? +entropy(u8, r.off, Math.min(u8.length, r.off + Math.min(r.size, 4e6))).toFixed(2) : 0, magic: peiSniff(u8, r.off, r.size) }));
+    out.resources = { count: res.length, types: byType, big, version: null, manifest: null };
+    try { out.resources.version = peVersion(u8, res); } catch (e) { /* yoksay */ } try { out.resources.manifest = peManifest(u8, res); } catch (e) { /* yoksay */ }
+  }
+  /* ---- TLS / PDB / Rich / overlay ---- */
+  let tls = []; try { tls = peTls(u8, p, D); } catch (e) { tls = []; } out.tls = tls.map((x) => '0x' + x.toString(16));
+  try { out.pdb = peiPdb(u8, p, D); } catch (e) { out.pdb = null; }
+  try { out.rich = peiRich(u8, p); } catch (e) { out.rich = null; }
+  if (p.overlay > 0) { const ov = overlayKind(u8, u8.length - p.overlay, p.certOff, p.certSize); out.overlay = { size: p.overlay, kind: ov.kind, label: ov.label || '' }; } else out.overlay = null;
+  /* ---- paketleme (mevcut denetim) ---- */
+  try { const pk = await packAudit(u8, name, {}); out.pack = { level: pk.level, score: pk.score, tools: pk.tools.map((t) => ({ name: t.name, cat: t.cat, evidence: t.evidence, hint: t.hint || '' })), evidence: pk.evidence.map((e) => ({ title: e.title, why: e.why, kind: e.kind })) }; } catch (e) { out.pack = null; out.limits.push('Paketleme denetimi çalışmadı'); }
+  /* ======== bulgular ======== */
+  const now1 = Math.floor(now / 1000);
+  if (p.ts === 0) F('pei_ts_zero', 'info', 'Derleme zamanı boş (0)', 'Zaman damgası sıfır: tekrarlanabilir (reproducible) derlemelerde ya da elle temizlenmiş dosyalarda görülür.', '');
+  else if (p.ts > now1 + 86400) F('pei_ts_future', 'med', 'Derleme zamanı gelecekte (' + out.header.timeIso + ')', 'Başlıktaki tarih bugünden ileri: elle değiştirilmiş (zaman damgası sahteciliği) ya da saati bozuk bir derleme olabilir.', 'Dosyanın başka kaynaklardan görülme tarihiyle karşılaştır.');
+  else if (p.ts < 694224000) F('pei_ts_old', 'low', 'Derleme zamanı 1992’den önce', 'Tarih Windows NT öncesine denk geliyor: damga elle ayarlanmış olabilir.', '');
+  if (out.header.checksum) { try { if (u8.length < 400e6) { const real = peChecksum(u8, p.chkOff); out.header.checksumReal = real; if (real !== out.header.checksum) F('pei_chk', 'low', 'PE sağlama toplamı dosyayla uyuşmuyor', 'Başlıkta 0x' + out.header.checksum.toString(16) + ', hesaplanan 0x' + real.toString(16) + '. Bağlayıcı sonrası yama, imza ekleme ya da elle düzenleme sonucu olabilir; birçok meşru dosyada da yoktur.', ''); } } catch (e) { /* yoksay */ } }
+  if (p.ep && !epSec) { if (p.ep < p.sizeOfHeaders) F('pei_ep_hdr', 'med', 'Giriş noktası PE başlığının içinde', 'Program başlangıcı bölümlerin değil başlıkların içinde: özel hazırlanmış/bozulmuş PE belirtisi.', 'PE editörde AddressOfEntryPoint’i incele.'); else F('pei_ep_out', 'med', 'Giriş noktası hiçbir bölümde değil', 'EntryPoint RVA 0x' + p.ep.toString(16) + ' bölümlerin dışında: paketleyici/koruyucu ya da bozuk dosya.', 'Paketleme göstergelerine bak.'); }
+  else if (epSec && !p.clr) { const i = p.sections.indexOf(epSec); if (!(epSec.ch & 0x20000000)) F('pei_ep_nx', 'med', 'Giriş noktası çalıştırılabilir olmayan bölümde (' + epSec.name + ')', 'Normal derleyiciler giriş noktasını bir kod bölümüne koyar.', 'Dosya paketli olabilir; paketleme göstergelerine bak.'); else if (i === p.sections.length - 1 && p.sections.length > 2) F('pei_ep_last', 'low', 'Giriş noktası SON bölümde (' + epSec.name + ')', 'Programın başlangıcı son bölümde: paketleyici kalıbı (kendi kendini açan kod sona eklenir).', ''); else if (!/^(?:\.text|CODE|\.code|\.itext|\.textbss|INIT|PAGE)$/i.test(epSec.name) && i > 0) F('pei_ep_odd', 'low', 'Giriş noktası olağandışı bölümde (' + epSec.name + ')', 'Normalde .text/CODE gibi bir kod bölümünde olur.', ''); }
+  const rwx = out.sections.filter((s) => s.x && s.w); if (rwx.length) F('pei_rwx', 'low', 'Hem yazılabilir hem çalıştırılabilir bölüm', rwx.map((s) => s.name).join(', ') + ' — kendini açan/değiştiren kod bu izni ister; bazı eski derleyiciler de böyle üretir.', '');
+  const hi = out.sections.filter((s) => s.ent >= 7.2 && s.rsize > 4096); if (hi.length) F('pei_entropy', 'low', 'Yüksek entropili bölüm', hi.map((s) => s.name + ' (' + s.ent + ')').join(', ') + ' — sıkıştırılmış/şifrelenmiş veri ya da kod (kaynak, kurulum verisi de olabilir).', 'Paketleme göstergelerine ve kaynak listesine bak.');
+  const bn = p.sections.filter((s) => /[^\x20-\x7e]/.test(s.name) || !s.name); if (bn.length) F('pei_secname', 'low', 'Bölüm adlarında yazdırılamayan karakter ya da boş ad', bn.map((s) => JSON.stringify(s.name)).join(', '), '');
+  const rs = p.sections.filter((s) => s.rsize).slice().sort((a, b) => a.rptr - b.rptr); const ov = []; for (let i = 1; i < rs.length; i++) if (rs[i].rptr < rs[i - 1].rptr + rs[i - 1].rsize) ov.push(rs[i - 1].name + ' ∩ ' + rs[i].name); if (ov.length) F('pei_secoverlap', 'low', 'Üst üste binen bölüm verileri', ov.join(', ') + ' — ayrıştırıcıları şaşırtmak için kullanılan bir bozma tekniği olabilir.', '');
+  const tr = p.sections.filter((s) => s.rsize && s.rptr + s.rsize > u8.length + 0x200); if (tr.length) F('pei_trunc', 'low', 'Bölümler dosya sonunu aşıyor', tr.map((s) => s.name).join(', ') + ' — kesilmiş indirme ya da bilerek bozulmuş başlık.', 'Dosyanın eksiksiz indiğini doğrula.');
+  if (p.sections.length > 14) F('pei_nsec', 'info', p.sections.length + ' bölüm', 'Bölüm sayısı olağandan fazla (paketleyici/koruyucular çok bölüm ekleyebilir).', '');
+  if (!p.clr && !p.dll && p.machine === 0x8664 && !(p.dllChar & 0x40)) F('pei_noaslr', 'info', 'ASLR (DYNAMIC_BASE) kapalı', 'Modern 64 bit programlar genellikle ASLR ile derlenir; kapalıysa eski ya da özel bir derleyici/koruyucu olabilir.', '');
+  if (!p.clr && !(p.dllChar & 0x100) && p.subsystem !== 1) F('pei_nodep', 'info', 'DEP (NX_COMPAT) işaretli değil', 'Veri bölgelerinde kod çalıştırmayı engelleyen bayrak kapalı; eski derleyicilerde yaygındır.', '');
+  const odd = tls.filter((r) => { const s = secOf(r); return !s || !(s.ch & 0x20000000); }); if (odd.length) F('pei_tls_odd', 'med', 'TLS geri çağırımı çalıştırılabilir olmayan bölgede', 'En az bir TLS geri çağırım adresi (' + odd.map((x) => '0x' + x.toString(16)).join(', ') + ') kod bölgesinin dışında: giriş noktasından önce çalışan gizli kod olabilir.', 'Hata ayıklayıcıda TLS geri çağırımlarına gir.');
+  else if (tls.length) F('pei_tls', 'info', tls.length + ' TLS geri çağırımı var', 'Giriş noktasından önce çalışan kod. Normal derleyiciler de üretir; analiz karşıtı kodlar da buraya yerleşir.', 'Hata ayıklayıcıda bunlara da kesme noktası koy.');
+  const refl = p.exports.find((x) => /^_?reflectiveloader/i.test(x)); if (refl) F('pei_reflective', 'high', 'Yansıtmalı yükleyici (ReflectiveLoader) export’u', '“' + refl + '” export’u: DLL’in belleğe kendini yükleyebilmesi için kullanılan, sızma araçlarında (Metasploit/Cobalt Strike türevleri) tipik bir işlev.', 'DLL’i yalnızca yalıtılmış ortamda incele.');
+  if (p.dll && PEI_SIDELOAD.has(bnl) && !p.signed) { const proxy = fw.fw.length >= 3 && fw.fw.length >= fw.n * 0.6; F('pei_sideload', proxy ? 'high' : 'med', proxy ? 'Sistem DLL’ini taklit eden vekil (proxy) DLL' : 'Sistem DLL adını taşıyan imzasız DLL', '“' + base + '” sık kötüye kullanılan bir sistem DLL adı ve imzası yok' + (proxy ? '; ayrıca ' + fw.fw.length + ' export gerçek DLL’e yönlendiriliyor.' : '.') + ' Oyun/araç eklentileri de aynı adı meşru kullanabilir.', 'DLL’in hangi uygulamanın klasöründe durduğuna bak.'); }
+  if (out.rich) { if (!out.rich.ok) F('pei_rich_bad', 'low', 'Rich header sağlama toplamı tutarsız', 'Rich header’ın şifreleme anahtarı dosyanın DOS başlığı + kayıtlarıyla uyuşmuyor: başlık sonradan değiştirilmiş (yama, sahte Rich header ya da paketleyici) olabilir.', ''); }
+  if (out.pdb && PEI_BADPDB.test(out.pdb.path)) F('pei_pdb', 'low', 'PDB yolunda dikkat çekici sözcük', 'Derleme yolu: ' + out.pdb.path + ' — geliştiricinin proje/klasör adı programın amacını ele veriyor olabilir (aynı zamanda meşru bir araştırma/güvenlik projesi de olabilir).', '');
+  const rsx = out.resources; if (rsx) {
+    const emb = rsx.big.filter((r) => r.magic === 'PE'); if (emb.length) F('pei_res_pe', 'med', 'Kaynaklarda gömülü PE dosyası', emb.map((r) => r.type + '/' + r.name + ' (' + fmtSz(r.size) + ')').join(', ') + ' — yükleyici/dropper ya da paketli program bunu kaynakta saklar.', 'Kaynağı çıkarıp ayrıca tara (StatScan derin mod PE’yi bulur).');
+    const enc = rsx.big.filter((r) => !r.magic && r.ent >= 7.4 && r.size >= 20000 && !/^(?:ICON|BITMAP|CURSOR|GROUP_|MANIFEST|VERSION|HTML|STRING|MENU|DIALOG)/.test(r.type)); if (enc.length) F('pei_res_enc', 'med', 'Kaynaklarda yüksek entropili veri', enc.map((r) => r.type + '/' + r.name + ' (' + fmtSz(r.size) + ', entropi ' + r.ent + ')').join(', ') + ' — şifreli/sıkıştırılmış bir yük (payload) olabilir; veri dosyaları ve lisans blokları da böyle görünür.', 'XOR Decoder veya paketleme göstergeleriyle devam et.');
+    const v = rsx.version; if (v && v.OriginalFilename) { const on = String(v.OriginalFilename).replace(/\.[^.]*$/, '').toLowerCase(); if (on && bnl && on !== bnl && !/^[0-9a-f]{8,}$/.test(bnl)) F('pei_rename', 'low', 'Dosya adı sürüm bilgisindeki özgün adla uyuşmuyor', 'Sürüm bilgisi bunun “' + v.OriginalFilename + '” olduğunu söylüyor ama adı “' + base + '” (yeniden adlandırılmış sistem aracı ya da taklit olabilir; meşru yeniden adlandırmalar da olur).', ''); }
+    const m = rsx.manifest; if (m && m.autoElevate) F('pei_autoelev', 'med', 'Manifest autoElevate=true', 'UAC istemi göstermeden yükselme talebi yalnızca Microsoft’un kendi sistem dosyaları için anlamlıdır; üçüncü taraf dosyada UAC atlatma düzeneği olabilir.', '');
+    else if (m && /requireAdministrator/i.test(m.level || '')) F('pei_admin', 'info', 'Yönetici yetkisi istiyor (manifest)', 'Her açılışta UAC ile yükselme ister: yükleyiciler ve sistem araçları için olağan.', '');
+  } else if (p.hasRes === false && u8.length > 300000 && !p.dll) F('pei_nores', 'info', 'Kaynak (sürüm/simge) bölümü yok', 'Büyük bir programda sürüm bilgisi ve simge bulunmaması, elle/özel derlenmiş ya da temizlenmiş olabilir.', '');
+  if (p.clr) F('pei_net', 'info', '.NET yönetilen derleme', 'Bu dosya IL kodu içerir; native import tablosu yalnızca mscoree’yi gösterir. Ayrıntı için StatScan’in .NET denetimini ve dnSpy/ILSpy kullan.', '');
+  if (out.overlay && out.overlay.size > 4096) { if (out.overlay.kind === 'pe') F('pei_overlay_pe', 'med', 'Dosya sonuna eklenmiş başka bir PE', fmtSz(out.overlay.size) + ' boyutunda eklenmiş PE: dropper kalıbı olabilir.', 'Ek veriyi çıkarıp ayrıca tara.'); else F('pei_overlay', 'info', 'Bölümlerin dışında ek veri (overlay): ' + fmtSz(out.overlay.size), (out.overlay.label || 'Tanımsız ek veri') + (out.overlay.kind === 'data' ? ' — yükleyici/kurulum verisi, imza dışı ek ya da gizli yük olabilir.' : '.'), ''); }
+  /* yetenek kumeleri */
+  for (const c of PEI_CAPS) { const picked = []; let okAll = true; for (const g of c.groups) { const hit = g.filter(has); if (!hit.length) { okAll = false; break; } picked.push(hit[0]); } if (okAll) F('pei_cap_' + c.id, c.sev, c.title, 'Import edilen API’ler: ' + picked.join(', ') + '. ' + c.why, c.act); }
+  const dbg = PEI_CATS.find((c) => c.id === 'dbg').apis.filter((a) => a !== 'GetCursorPos' && a !== 'IsProcessorFeaturePresent' && has(a)); if (dbg.length >= 3) F('pei_cap_dbg', 'low', 'Hata ayıklayıcı / analiz algılama API’leri (' + dbg.length + ')', dbg.join(', ') + ' — analizden kaçan zararlılar kullanır; hata ayıklayıcılar, DRM/anti-cheat ve bazı oyunlar da kullanır.', 'Dinamik analizde bu çağrıları atlat (ScyllaHide vb.).');
+  if (!p.clr && out.importCount > 0 && out.importCount <= 12 && has('GetProcAddress') && (has('LoadLibrary') || has('LoadLibraryEx')) && u8.length > 30000) F('pei_fewimp', 'low', 'Az import + LoadLibrary/GetProcAddress', 'Yalnızca ' + out.importCount + ' import var ve diğer API’ler çalışma anında çözülüyor olabilir: paketleyici/yükleyici kalıbı.', 'Paketleme göstergelerine bak.');
+  out.counts = { high: 0, med: 0, low: 0, info: 0 }; for (const f of out.findings) out.counts[f.sev] = (out.counts[f.sev] || 0) + 1;
+  return out;
+}
+/*#endregion peinspect*/
+/*#region jarinspect*/
+/* Jar Inspector: Minecraft mod/eklenti .jar dosyasini CALISTIRMADAN acar: tanimlayici (plugin.yml, fabric.mod.json, quilt.mod.json,
+   mods.toml, mcmod.info ...), bagimliliklar, sinif/paket listesi, manifest, gomulu jar'lar ve supheli API kullanimi.
+   Zararlilik puani burada HESAPLANMAZ: arayuz StatScan taramasinin 0-100 puanini gosterir. Yalnizca yerel; dosya yazilmaz/gonderilmez. */
+const JI_DESC = [['plugin.yml', 'bukkit'], ['paper-plugin.yml', 'paper'], ['bungee.yml', 'bungee'], ['velocity-plugin.json', 'velocity'], ['fabric.mod.json', 'fabric'], ['quilt.mod.json', 'quilt'], ['META-INF/mods.toml', 'forge'], ['META-INF/neoforge.mods.toml', 'neoforge'], ['mcmod.info', 'forge-legacy'], ['META-INF/sponge_plugins.json', 'sponge']];
+const JI_LOADER = { bukkit: 'Bukkit / Spigot / Paper eklentisi', paper: 'Paper eklentisi (paper-plugin.yml)', bungee: 'BungeeCord eklentisi', velocity: 'Velocity eklentisi', fabric: 'Fabric modu', quilt: 'Quilt modu', forge: 'Forge modu', neoforge: 'NeoForge modu', 'forge-legacy': 'Eski Forge modu (mcmod.info)', sponge: 'Sponge eklentisi' };
+function jiYaml(text) {
+  /* YAML alt kumesi: girintili haritalar, '- x' listeleri, [a, b] satir ici listeler, tirnakli degerler. Karmasik YAML'da kismi sonuc verir. */
+  const root = {}; const stack = [{ ind: -1, node: root, key: null }];
+  const val = (v) => { v = v.trim(); if (/^(['"])[\s\S]*\1$/.test(v)) return v.slice(1, -1); if (v === 'true') return true; if (v === 'false') return false; if (/^\[.*\]$/.test(v)) return v.slice(1, -1).split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean); return v; };
+  const lines = text.replace(/\r/g, '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    let ln = lines[i]; if (!ln.trim() || /^\s*#/.test(ln)) continue; ln = ln.replace(/\s+#.*$/, '');
+    const ind = ln.match(/^ */)[0].length; const t = ln.trim();
+    while (stack.length > 1 && ind <= stack[stack.length - 1].ind) stack.pop();
+    const top = stack[stack.length - 1];
+    if (t[0] === '-' && (t.length === 1 || t[1] === ' ')) {
+      const item = t.slice(1).trim(); const holder = top.holder; if (!holder) continue;
+      const arr = Array.isArray(holder.obj[holder.key]) ? holder.obj[holder.key] : (holder.obj[holder.key] = []);
+      const m = item.match(/^([^:\s][^:]*):\s*(.*)$/);
+      if (m && !/^['"]/.test(item)) { const o = {}; o[m[1]] = m[2] === '' ? {} : val(m[2]); arr.push(o); }
+      else if (item) arr.push(val(item));
+      continue;
+    }
+    const m = t.match(/^((?:'[^']*'|"[^"]*"|[^:\s][^:]*?)):\s*(.*)$/); if (!m) continue;
+    const key = m[1].replace(/^['"]|['"]$/g, ''); const rest = m[2];
+    if (rest === '' || rest === '|' || rest === '>') {
+      top.node[key] = {}; const child = { ind, node: top.node[key], key, holder: { obj: top.node, key } }; stack.push(child);
+    } else { top.node[key] = val(rest); stack.push({ ind, node: {}, key, holder: null }); }
+  }
+  return root;
+}
+function jiToml(text) {
+  const out = { mods: [], deps: [], top: {} }; let cur = out.top, curTag = 'top'; const val = (v) => { v = v.trim().replace(/\s+#.*$/, ''); if (/^"""/.test(v)) return v.replace(/"""/g, '').trim(); if (/^(['"])[\s\S]*\1$/.test(v)) return v.slice(1, -1); if (v === 'true') return true; if (v === 'false') return false; return v; };
+  let multi = null;
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    if (multi) { multi.buf += '\n' + raw; if (raw.includes('"""') || raw.includes("'''")) { cur[multi.k] = multi.buf.replace(/"""|'''/g, '').trim(); multi = null; } continue; }
+    const ln = raw.trim(); if (!ln || ln[0] === '#') continue;
+    let m = ln.match(/^\[\[(.+?)\]\]$/);
+    if (m) { const n = m[1].trim(); cur = {}; if (n === 'mods') out.mods.push(cur); else if (/^dependencies\./.test(n)) { cur.__for = n.slice(13).replace(/^['"]|['"]$/g, ''); out.deps.push(cur); } curTag = n; continue; }
+    m = ln.match(/^\[(.+?)\]$/); if (m) { cur = {}; curTag = m[1]; continue; }
+    m = ln.match(/^([\w.\-"']+)\s*=\s*(.*)$/); if (!m) continue;
+    const k = m[1].replace(/^['"]|['"]$/g, ''); const v = m[2];
+    if (/^("""|''')/.test(v) && !(v.length > 5 && /("""|''')$/.test(v.slice(3)))) { multi = { k, buf: v.slice(3) }; continue; }
+    cur[k] = val(v);
+  }
+  return out;
+}
+const JI_PLUG = [['net/milkbowl/vault/', 'Vault'], ['me/clip/placeholderapi/', 'PlaceholderAPI'], ['com/sk89q/worldguard/', 'WorldGuard'], ['com/sk89q/worldedit/', 'WorldEdit'], ['com/comphenix/protocol/', 'ProtocolLib'], ['net/luckperms/', 'LuckPerms'], ['org/geysermc/', 'Geyser'], ['com/earth2me/essentials/', 'Essentials'], ['com/github/retrooper/packetevents/', 'packetevents'], ['de/tr7zw/', 'NBTAPI'], ['com/mojang/brigadier/', null]];
+const JI_BAD = {
+  exec: [/^java\/lang\/(Runtime\.exec|ProcessBuilder\.(start|<init>))$/, 'med', 'Dış program çalıştırma (Runtime.exec / ProcessBuilder)', 'Mod/eklenti işletim sistemi komutu çalıştırabiliyor. Meşru eklentiler çok nadiren buna ihtiyaç duyar; zararlılar indirdiklerini bununla başlatır.', 'Çalıştırılan komutu (dizeleri) kodda bul.'],
+  loader: [/(ClassLoader\.defineClass|MethodHandles\$Lookup\.defineClass|sun\/misc\/Unsafe\.(defineClass|defineAnonymousClass|allocateInstance)|java\/net\/URLClassLoader\.<init>)/, 'med', 'Çalışma anında sınıf yükleme (defineClass / URLClassLoader)', 'Kod, çalışma sırasında dışarıdan ya da şifreli veriden yeni sınıf yükleyebiliyor: ikinci aşama (stage-2) yükleyicilerin tipik davranışı. Bazı eklenti yükleyicileri ve kütüphaneler de yapar.', 'Hangi baytların yüklendiğine bak (kaynak, ağ ya da şifreli dize).'],
+  net: [/^java\/net\/(URL\.(openStream|openConnection)|Socket\.<init>|HttpURLConnection\.|URLConnection\.getInputStream)|^java\/net\/http\/HttpClient|^org\/apache\/http\/impl\/client/, 'low', 'Ağ erişimi', 'Mod/eklenti internete bağlanabiliyor (sürüm denetimi, istatistik, indirme ya da veri sızdırma amaçlı olabilir).', 'Bağlandığı adresleri aşağıdaki dizelerde kontrol et.'],
+  exit: [/^java\/lang\/(System\.exit|Runtime\.(halt|exit))$/, 'low', 'JVM’yi kapatma (System.exit)', 'Sunucuyu/oyunu doğrudan kapatabilir; zamanlanmış kapatma ya da sabotaj olabilir, normal bir hata yönetimi de olabilir.', ''],
+  env: [/^java\/lang\/System\.getenv$/, 'info', 'Ortam değişkeni okuma', 'Ortam değişkenleri (kullanıcı adı, anahtarlar) okunuyor.', ''],
+  op: [/^org\/bukkit\/(entity\/Player|OfflinePlayer|permissions\/ServerOperator)\.setOp$/, 'med', 'Oyuncuya op yetkisi verebiliyor (setOp)', 'Eklentiler arasında “arka kapı” kalıbı: belirli bir oyuncuya/komuta gizlice operatör yetkisi verir. Yönetim eklentileri de meşru olarak kullanır.', 'Hangi koşulda setOp çağrıldığını incele.'],
+  dispatch: [/^org\/bukkit\/(Bukkit|Server)\.dispatchCommand$/, 'info', 'Konsol komutu çalıştırma (dispatchCommand)', 'Sunucu konsolundan komut gönderebiliyor; çoğu eklenti normal kullanır.', ''],
+  session: [/(net\/minecraft\/client\/User\.getAccessToken|Session\.(getToken|method_1674)|class_320\.method_1674|MinecraftClient\.getSession|Minecraft\.getSession|method_1548)/, 'high', 'Oyuncu oturum belirtecine (access token) erişim', 'Mod, oyuncunun Minecraft hesap belirtecine ulaşabiliyor. Hesap çalan modların temel davranışıdır; çok az meşru mod buna ihtiyaç duyar.', 'Belirtecin nereye gönderildiğini (ağ çağrılarını) kontrol et.'],
+  b64: [/^java\/util\/Base64(\$Decoder)?\.decode/, 'info', 'Base64 çözme', 'Gizlenmiş dizeleri çözmek için kullanılabilir; ayar/kimlik verisi için de yaygındır.', '']
+};
+const JI_STR = [
+  ['jar_webhook', 'high', /discord(?:app)?\.com\/api\/webhooks\/\d+|api\.telegram\.org\/bot|hooks\.slack\.com\/services/i, 'Webhook / bot adresi (veri sızdırma kanalı)', 'Discord webhook, Telegram bot ya da Slack webhook adresi gömülü: zararlılar çaldıkları veriyi buraya yollar. Bazı eklentiler yönetici bildirimi için de kullanır.', 'Adresi kimin yönettiğini doğrula; mümkünse webhook’u iptal ettir.'],
+  ['jar_stealer', 'high', /Local Storage[\\/]+leveldb|[\\/]Login Data|launcher_accounts\.json|launcher_profiles\.json|discordcanary|discordptb|[\\/]Cookies\b|Web Data\b|logins\.json|key[34]\.db/i, 'Tarayıcı/Discord/launcher kimlik verisi yolları', 'Dizeler tarayıcı şifre/çerez dosyalarını, Discord belirteç klasörünü ya da Minecraft hesap dosyalarını gösteriyor: bilgi çalıcı (stealer) kalıbı.', 'Bu jar’ı çalıştırma; yalıtılmış ortamda incele.'],
+  ['jar_shellstr', 'med', /\bcmd(?:\.exe)?\s*\/c\b|powershell(?:\.exe)?\s+-|\/bin\/(?:ba)?sh\b|\bcurl\s+-|\bwget\s+|certutil(?:\.exe)?\s+-|bitsadmin|schtasks|reg\s+add\s|-EncodedCommand|mshta|rundll32/i, 'İşletim sistemi komut dizeleri', 'cmd/PowerShell/sh/curl/certutil gibi komut dizeleri gömülü: indirme-çalıştırma ya da kalıcılık komutları olabilir.', 'Dizenin tamamını okuyup nereye bağlandığına bak.'],
+  ['jar_ipurl', 'med', /https?:\/\/(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\//, 'Çıplak IP adresine bağlantı', 'Alan adı yerine doğrudan IP adresine giden bağlantı: kontrol/dağıtım sunucuları sık böyle yazılır. Yerel test adresleri (127.0.0.1) hariç tutuldu.', ''],
+  ['jar_pastehost', 'med', /pastebin\.com\/raw|hastebin\.com|paste\.ee\/r|ngrok(?:-free)?\.(?:io|app)|\.onion\b|iplogger|grabify|raw\.githubusercontent\.com|transfer\.sh|anonfiles|gofile\.io|cdn\.discordapp\.com\/attachments/i, 'Paste / geçici barındırma / dosya paylaşım adresi', 'Zararlılar ikinci aşamayı ya da yapılandırmayı bu tür servislerden çeker. GitHub raw adresleri meşru güncelleyicilerde de görülür.', '']
+];
+async function jarInspect(u8, name, opts) {
+  opts = opts || {}; const out = { name, kind: 'jar', size: u8.length, findings: [], limits: [], descriptors: [], manifest: null, entries: 0, classes: [], classCount: 0, packages: [], resources: [], javaMajor: null, nested: [], signed: false, apis: [], deps: [], counts: null };
+  const F = (id, sev, title, why, act) => out.findings.push({ id, sev, title, why: why || '', act: act || '' });
+  let ents; try { ents = readZip(u8); } catch (e) { out.kind = (u8.length > 3 && u8[0] === 0x50 && u8[1] === 0x4b) ? 'broken' : 'notzip'; return out; }
+  const files = ents.filter((e) => !e.dir); out.entries = files.length; const byName = new Map(); const dup = new Set();
+  for (const e of files) { if (byName.has(e.name)) dup.add(e.name); byName.set(e.name, e); }
+  const rd = async (n, cap) => { const e = byName.get(n); if (!e) return null; try { return await readEntry(u8, e, cap || 2e6); } catch (x) { return null; } };
+  const txt = (b) => (b ? td8.decode(b) : '');
+  const total = files.reduce((a, e) => a + e.size, 0); if (total > 1e9) out.limits.push('Açılmış boyut ' + Math.round(total / 1e6) + ' MB: yalnızca küçük girdiler okundu.');
+  /* --- yol sorunlari --- */
+  const slip = files.filter((e) => /(^|\/)\.\.(\/|$)|^\/|^[A-Za-z]:|\\/.test(e.name)); if (slip.length) F('jar_zipslip', 'med', 'Tehlikeli yol içeren girdiler', slip.slice(0, 5).map((e) => e.name).join(', ') + ' — “..” ya da mutlak yol: bazı çıkarıcılar bu yolla jar dışına dosya yazar (Zip Slip).', 'Jar’ı elle açma; yalnızca bu araçla incele.');
+  if (dup.size) F('jar_dup', 'med', 'Aynı adlı yinelenen girdiler', [...dup].slice(0, 5).join(', ') + ' — farklı ayrıştırıcılar farklı kopyayı görür; tarayıcıları şaşırtmak için kullanılan bir gizleme tekniğidir.', 'Her iki kopyayı da çıkarıp karşılaştır.');
+  if (files.some((e) => e.enc)) F('jar_enc', 'med', 'Parola korumalı girdiler', 'Bazı girdiler şifreli: içeriği incelenemedi (yükleyici/dropper kalıbı olabilir).', '');
+  /* --- tanimlayicilar --- */
+  for (const [file, loader] of JI_DESC) {
+    if (!byName.has(file)) continue; const raw = txt(await rd(file, 1e6)); const d = { file, loader, label: JI_LOADER[loader], id: '', name: '', version: '', main: '', mc: '', authors: [], desc: '', deps: [], entry: [], commands: [], permissions: 0, loadOrder: '' };
+    const arr = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? x.name || x.id || '' : String(x))).filter(Boolean) : v ? [String(v)] : []);
+    const pushDep = (id, type, range, side) => { if (id && !/^(minecraft|java|fabricloader|fabric-loader|forge|neoforge|quilt_loader|fabric)$/i.test(id) || type === 'platform') d.deps.push({ id, type, range: range || '', side: side || '' }); };
+    try {
+      if (loader === 'bukkit' || loader === 'bungee' || loader === 'paper') {
+        const y = jiYaml(raw); d.id = String(y.name || ''); d.name = d.id; d.version = String(y.version == null ? '' : y.version); d.main = String(y.main || ''); d.mc = String(y['api-version'] || ''); d.desc = String(y.description || ''); d.authors = arr(y.authors || y.author); d.loadOrder = String(y.load || '');
+        for (const k of ['depend', 'dependencies']) if (Array.isArray(y[k])) y[k].forEach((x) => pushDep(String(x), 'zorunlu'));
+        if (typeof y.depend === 'string') pushDep(y.depend, 'zorunlu'); if (Array.isArray(y.softdepend)) y.softdepend.forEach((x) => pushDep(String(x), 'isteğe bağlı')); if (Array.isArray(y.loadbefore)) y.loadbefore.forEach((x) => pushDep(String(x), 'önce yükle'));
+        if (y.dependencies && typeof y.dependencies === 'object' && !Array.isArray(y.dependencies)) for (const grp of Object.keys(y.dependencies)) { const g = y.dependencies[grp]; if (g && typeof g === 'object') for (const k of Object.keys(g)) pushDep(k, g[k] && g[k].required === false ? 'isteğe bağlı' : 'zorunlu', '', grp); }
+        if (y.commands && typeof y.commands === 'object') d.commands = Object.keys(y.commands).slice(0, 80); if (y.permissions && typeof y.permissions === 'object') d.permissions = Object.keys(y.permissions).length;
+        if (y.permissions && typeof y.permissions === 'object') { const open = Object.keys(y.permissions).filter((k) => y.permissions[k] && (y.permissions[k].default === true || y.permissions[k].default === 'true') && /^\*$|\.\*$|admin|op\b/i.test(k)); if (open.length) F('jar_perm_open', 'med', 'Yönetici izni herkese açık (default: true)', open.slice(0, 4).join(', ') + ' — varsayılan olarak tüm oyunculara verilen yönetici izni.', 'plugin.yml içindeki izin tanımlarını kontrol et.'); }
+      } else if (loader === 'fabric') {
+        const j = JSON.parse(raw.replace(/^﻿/, '')); d.id = String(j.id || ''); d.name = String(j.name || j.id || ''); d.version = String(j.version || ''); d.desc = String(j.description || ''); d.authors = arr(j.authors);
+        for (const [k, t] of [['depends', 'zorunlu'], ['recommends', 'önerilen'], ['suggests', 'önerilen'], ['conflicts', 'çakışır'], ['breaks', 'bozar']]) if (j[k] && typeof j[k] === 'object') for (const id of Object.keys(j[k])) { if (id === 'minecraft') { if (t === 'zorunlu') d.mc = String(Array.isArray(j[k][id]) ? j[k][id].join(' || ') : j[k][id]); continue; } pushDep(id, t, Array.isArray(j[k][id]) ? j[k][id].join(' || ') : String(j[k][id])); }
+        if (j.entrypoints && typeof j.entrypoints === 'object') for (const k of Object.keys(j.entrypoints)) for (const x of [].concat(j.entrypoints[k])) d.entry.push(k + ': ' + (typeof x === 'string' ? x : x && x.value || ''));
+        if (Array.isArray(j.jars)) for (const x of j.jars) if (x && x.file) out.nested.push(String(x.file));
+      } else if (loader === 'quilt') {
+        const j = JSON.parse(raw.replace(/^﻿/, '')); const q = j.quilt_loader || {}; d.id = String(q.id || ''); d.version = String(q.version || ''); const md = q.metadata || {}; d.name = String(md.name || q.id || ''); d.desc = String(md.description || ''); d.authors = arr(md.contributors ? Object.keys(md.contributors) : []);
+        for (const x of q.depends || []) { const id = typeof x === 'string' ? x : x && x.id; const v = x && x.versions; if (id === 'minecraft') { d.mc = String(Array.isArray(v) ? v.join(' || ') : v || ''); continue; } pushDep(id, x && x.optional ? 'isteğe bağlı' : 'zorunlu', Array.isArray(v) ? v.join(' || ') : v ? String(v) : ''); }
+        if (q.entrypoints && typeof q.entrypoints === 'object') for (const k of Object.keys(q.entrypoints)) for (const x of [].concat(q.entrypoints[k])) d.entry.push(k + ': ' + (typeof x === 'string' ? x : x && x.value || ''));
+      } else if (loader === 'forge' || loader === 'neoforge') {
+        const t = jiToml(raw); const m = t.mods[0] || {}; d.id = String(m.modId || ''); d.name = String(m.displayName || m.modId || ''); d.version = String(m.version || ''); d.desc = String(m.description || ''); d.authors = arr(m.authors || t.top.authors || m.author); if (t.top.modLoader) d.loader2 = String(t.top.modLoader);
+        for (const x of t.deps) { if (x.modId === 'minecraft') { d.mc = String(x.versionRange || ''); continue; } if (x.modId === 'forge' || x.modId === 'neoforge') continue; const man = x.mandatory === true || /required/i.test(String(x.type || '')); pushDep(String(x.modId || ''), man ? 'zorunlu' : String(x.type || '').toLowerCase() === 'incompatible' ? 'çakışır' : 'isteğe bağlı', String(x.versionRange || ''), String(x.side || '')); }
+        if (t.mods.length > 1) d.extraMods = t.mods.slice(1).map((x) => x.modId).filter(Boolean);
+      } else if (loader === 'forge-legacy') {
+        let j = JSON.parse(raw.replace(/^﻿/, '')); if (j && j.modList) j = j.modList; const m = Array.isArray(j) ? j[0] || {} : j; d.id = String(m.modid || ''); d.name = String(m.name || m.modid || ''); d.version = String(m.version || ''); d.mc = String(m.mcversion || ''); d.desc = String(m.description || ''); d.authors = arr(m.authorList || m.authors);
+        for (const x of [].concat(m.requiredMods || [], m.dependencies || [])) pushDep(String(x), 'zorunlu');
+      } else if (loader === 'velocity') {
+        const j = JSON.parse(raw.replace(/^﻿/, '')); d.id = String(j.id || ''); d.name = String(j.name || j.id || ''); d.version = String(j.version || ''); d.main = String(j.main || ''); d.desc = String(j.description || ''); d.authors = arr(j.authors);
+        for (const x of j.dependencies || []) pushDep(String(x.id || x), x.optional ? 'isteğe bağlı' : 'zorunlu');
+      } else if (loader === 'sponge') {
+        const j = JSON.parse(raw.replace(/^﻿/, '')); const p = (j.plugins || [])[0] || {}; d.id = String(p.id || ''); d.name = String(p.name || p.id || ''); d.version = String(p.version || ''); d.main = String(p.entrypoint || ''); d.desc = String(p.description || '');
+        for (const x of p.dependencies || []) pushDep(String(x.id || ''), x.optional ? 'isteğe bağlı' : 'zorunlu', String(x.version || ''));
+      }
+    } catch (e) { d.error = 'Ayrıştırılamadı: ' + (e && e.message || e); F('jar_desc_bad', 'low', file + ' ayrıştırılamadı', d.error + ' — bozuk ya da bilerek şaşırtmalı yazılmış bir tanımlayıcı olabilir.', ''); }
+    out.descriptors.push(d);
+  }
+  out.deps = []; const seen = new Set(); for (const d of out.descriptors) for (const x of d.deps) { const k = x.id + '|' + x.type; if (!seen.has(k)) { seen.add(k); out.deps.push(Object.assign({ from: d.file }, x)); } }
+  /* --- manifest --- */
+  if (byName.has('META-INF/MANIFEST.MF')) {
+    const mf = txt(await rd('META-INF/MANIFEST.MF', 300000)).replace(/\r?\n /g, ''); const m = {}; for (const l of mf.split(/\r?\n/)) { const i = l.indexOf(':'); if (i > 0) m[l.slice(0, i).trim()] = l.slice(i + 1).trim(); } out.manifest = m;
+    const ag = ['Premain-Class', 'Agent-Class', 'Launcher-Agent-Class'].filter((k) => m[k]); if (ag.length) F('jar_agent', 'med', 'Java agent girdisi (' + ag.join(', ') + ')', ag.map((k) => k + ': ' + m[k]).join(' · ') + ' — JVM’e eklenip tüm sınıfları izleyebilen/değiştirebilen kod. Mod/eklenti için olağandışıdır.', 'Agent sınıfını incele.');
+    if (m['Class-Path'] && /https?:/i.test(m['Class-Path'])) F('jar_cp_url', 'high', 'Manifest Class-Path içinde uzak adres', m['Class-Path'], '');
+  }
+  out.signed = files.some((e) => /^META-INF\/[^/]+\.(SF|RSA|DSA|EC)$/i.test(e.name));
+  /* --- dosya turleri --- */
+  const classes = files.filter((e) => /\.class$/i.test(e.name) && !/^META-INF\/versions\//.test(e.name)); out.classCount = files.filter((e) => /\.class$/i.test(e.name)).length;
+  const exe = files.filter((e) => /\.(exe|bat|cmd|ps1|vbs|js|jse|wsf|scr|msi|hta|lnk|com|sh|py)$/i.test(e.name) && !/^(assets|data)\/.*\.js$/i.test(e.name)); if (exe.length) F('jar_exefile', exe.some((e) => /\.(exe|scr|msi|hta|lnk|com)$/i.test(e.name)) ? 'high' : 'med', 'Jar içinde çalıştırılabilir dosya/betik', exe.slice(0, 6).map((e) => e.name + ' (' + e.size + ' B)').join(', ') + ' — Minecraft mod/eklentilerinde olağan değildir; açılıp çalıştırılan dropper olabilir.', 'Dosyayı çıkarıp ayrıca tara (StatScan).');
+  const nat = files.filter((e) => /\.(dll|so|dylib|jnilib)$/i.test(e.name)); if (nat.length) F('jar_native', 'info', 'Yerel kütüphane (' + nat.length + ')', nat.slice(0, 6).map((e) => e.name).join(', ') + ' — SQLite, LWJGL gibi kütüphaneler de içerir; adı tanıdık değilse ayrıca tara.', '');
+  const nj = files.filter((e) => /\.jar$/i.test(e.name)); for (const e of nj) if (!out.nested.includes(e.name)) out.nested.push(e.name);
+  if (out.nested.length) { const odd = nj.filter((e) => !/^(META-INF\/(jars|jarjar|libraries)\/|libs?\/|lib\/)/i.test(e.name)); out.nestedOdd = odd.map((e) => e.name); if (odd.length) F('jar_nested', 'low', 'Beklenmedik konumda gömülü jar', odd.slice(0, 5).map((e) => e.name).join(', ') + ' — Fabric/Forge “jar içinde jar” klasörleri dışında gömülü jar: gizli yük olabilir.', 'Gömülü jar’ı çıkarıp ayrıca tara.'); else F('jar_nested_ok', 'info', 'Gömülü jar (' + out.nested.length + ')', out.nested.slice(0, 6).join(', '), ''); }
+  /* sinif dosyasi gizleme: sinif olmayan uzantida CAFEBABE */
+  const hid = []; let probed = 0; for (const e of files) { if (probed > 500) { out.limits.push('Uzantı gizleme denetimi ilk 500 dosyayla sınırlı.'); break; } if (/\.class$/i.test(e.name) || e.size < 64 || e.size > 4e6 || e.enc) continue; if (!/\.(png|jpg|gif|dat|bin|txt|json|properties|ogg|mcmeta|lang|cfg|xml|yml|toml|ico|ttf|so)$/i.test(e.name)) continue; probed++; const b = await rd(e.name, 4e6); if (b && b.length > 4 && b[0] === 0xca && b[1] === 0xfe && b[2] === 0xba && b[3] === 0xbe) hid.push(e.name); }
+  if (hid.length) F('jar_hidclass', 'high', 'Sınıf dosyası başka uzantıyla gizlenmiş', hid.slice(0, 6).join(', ') + ' — .class imzası taşıyan ama başka uzantılı dosyalar: kod, jar içinde saklanıp çalışma anında yükleniyor olabilir.', 'Bu dosyaları çıkarıp sınıf olarak incele.');
+  /* --- siniflar --- */
+  const pk = new Map(); const apiHit = {}; const strHit = {}; const refOwners = new Set(); let minMaj = 999, maxMaj = 0; let parsed = 0; const names = []; const classSet = new Set(classes.map((e) => e.name.replace(/\.class$/i, '')));
+  const lim = Math.min(classes.length, 4000); if (classes.length > lim) out.limits.push('Yalnızca ilk ' + lim + ' sınıf bayt koduyla incelendi (toplam ' + classes.length + ').');
+  const perClass = new Map(); let budget = 160e6;
+  for (let i = 0; i < lim; i++) {
+    const e = classes[i]; const cn = e.name.replace(/\.class$/i, ''); const pkg = cn.includes('/') ? cn.slice(0, cn.lastIndexOf('/')) : ''; pk.set(pkg, (pk.get(pkg) || 0) + 1); names.push(cn.slice(cn.lastIndexOf('/') + 1));
+    if (e.size > 3e6 || budget < 0 || e.enc) continue; let b; try { b = await readEntry(u8, e, 3e6); } catch (x) { continue; } budget -= b.length;
+    let c; try { c = parseClass(b, false); } catch (x) { c = null; } if (!c) { if (b.length > 4) out.limits.push('Geçersiz sınıf dosyası: ' + e.name); continue; } parsed++;
+    if (c.major) { minMaj = Math.min(minMaj, c.major); maxMaj = Math.max(maxMaj, c.major); }
+    const mine = { apis: new Set(), strs: new Set() };
+    for (const r of c.refs) { if (r.startsWith('C:')) { refOwners.add(r.slice(2)); continue; } const o = r.slice(0, r.lastIndexOf('.')); refOwners.add(o); for (const k in JI_BAD) if (JI_BAD[k][0].test(r)) { mine.apis.add(k); (apiHit[k] = apiHit[k] || new Set()).add(cn); } }
+    for (const s of c.strings) { if (s.length < 6 || s.length > 600) continue; for (const [id, , re] of JI_STR) if (re.test(s)) { if (id === 'jar_ipurl' && /\/\/(?:127\.|0\.0\.0\.0|10\.|192\.168\.)/.test(s)) continue; const a = (strHit[id] = strHit[id] || []); if (a.length < 12 && !a.some((x) => x.s === s)) a.push({ s: s.length > 140 ? s.slice(0, 140) + '…' : s, c: cn }); mine.strs.add(id); } }
+    perClass.set(cn, mine);
+  }
+  out.javaMajor = maxMaj ? { min: minMaj, max: maxMaj, javaMin: minMaj - 44, javaMax: maxMaj - 44 } : null;
+  out.classes = names.length ? classes.slice(0, 400).map((e) => e.name.replace(/\.class$/i, '')) : []; out.packages = [...pk.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([n, c]) => ({ name: n || '(kök)', count: c }));
+  out.parsedClasses = parsed;
+  /* --- kullanilan API'ler --- */
+  for (const k in JI_BAD) if (apiHit[k]) { const L = [...apiHit[k]]; out.apis.push({ id: k, title: JI_BAD[k][2], sev: JI_BAD[k][1], classes: L.slice(0, 8), count: L.length }); }
+  let dl = 0; for (const [cn, m] of perClass) { if (m.apis.has('net') && (m.apis.has('exec') || m.apis.has('loader'))) { dl++; (apiHit.__dl = apiHit.__dl || new Set()).add(cn); } }
+  if (dl) F('jar_dlexec', 'high', 'Aynı sınıfta ağ + program çalıştırma/sınıf yükleme', [...apiHit.__dl].slice(0, 5).join(', ') + ' — indirip çalıştırma (downloader/dropper) kalıbı: sınıf hem internete bağlanabiliyor hem de bir şey çalıştırıyor/yüklüyor.', 'İlgili sınıfı bayt koduyla incele; adresleri sağlayıcıya bildir.');
+  for (const k of ['exec', 'loader', 'session', 'op', 'exit']) if (apiHit[k]) F('jar_api_' + k, JI_BAD[k][1], JI_BAD[k][2], JI_BAD[k][3] + ' Sınıflar: ' + [...apiHit[k]].slice(0, 5).join(', ') + (apiHit[k].size > 5 ? ' …' : ''), JI_BAD[k][4]);
+  if (apiHit.net && !apiHit.__dl) F('jar_api_net', 'info', 'Ağ erişimi kullanıyor', 'Sınıflar: ' + [...apiHit.net].slice(0, 5).join(', ') + ' — güncelleme denetimi, istatistik ya da web arayüzü olabilir; adresleri aşağıdaki dizelerde ara.', '');
+  for (const [id, sev, , title, why, act] of JI_STR) if (strHit[id]) F(id, sev, title, why + ' Örnek: ' + strHit[id].slice(0, 3).map((x) => x.s).join(' | '), act);
+  out.strings = {}; for (const id in strHit) out.strings[id] = strHit[id];
+  /* --- ad karistirma --- */
+  const own = names.filter((n) => !/^(package-info|module-info)$/.test(n)); if (own.length >= 30) { const sh = own.filter((n) => n.replace(/\$.*/, '').length <= 2).length; const odd = own.filter((n) => /^[Il1O0_]{4,}$/.test(n)).length; out.nameStats = { total: own.length, shortPct: Math.round(sh * 100 / own.length), lookalikePct: Math.round(odd * 100 / own.length) }; if (sh / own.length >= 0.6 || odd / own.length >= 0.3) F('jar_obf', 'low', 'Sınıf adları karıştırılmış', 'Sınıfların %' + out.nameStats.shortPct + '’i 1–2 harfli' + (odd ? ', %' + out.nameStats.lookalikePct + '’i I/l/1/O/0 karışımı' : '') + ': obfuscator kullanılmış. Ticari/korumalı modlar da böyledir; ama zararlılar analizi zorlaştırmak için kullanır.', 'Obfuscate Detector aracıyla hangi aracın kullanıldığına bak.'); }
+  /* --- tanimlayici tutarliligi --- */
+  const main = out.descriptors.find((d) => d.main); if (main && main.main) { const cn = main.main.replace(/\./g, '/'); if (!classSet.has(cn)) F('jar_nomain', 'med', 'Ana sınıf jar içinde yok', main.main + ' (' + main.file + ') jar’da bulunamadı: yükleyici başka bir yerden sınıf yüklüyor, jar bozuk ya da tanımlayıcı yanıltıcı olabilir.', ''); }
+  for (const d of out.descriptors) if (d.entry.length) for (const x of d.entry) { const v = x.split(': ')[1] || ''; const cn = v.split('::')[0].replace(/\./g, '/'); if (cn && !classSet.has(cn) && classSet.size) { F('jar_noentry', 'low', 'Giriş noktası sınıfı jar içinde yok', x + ' (' + d.file + ')', ''); break; } }
+  if (!out.descriptors.length) F('jar_nodesc', out.classCount ? 'low' : 'info', 'Mod/eklenti tanımlayıcısı yok', 'plugin.yml, fabric.mod.json, mods.toml vb. bulunamadı. Kütüphane/yükleyici ya da tanımlayıcısı silinmiş bir dosya olabilir; Minecraft’ın yüklemeyeceği bir jar’dır.', '');
+  if (out.descriptors.length > 1) F('jar_multi', 'info', 'Birden çok yükleyici için tanımlayıcı', out.descriptors.map((d) => d.label).join(' + ') + ' — çoklu platform (hibrit) jar.', '');
+  const bk = out.descriptors.find((d) => d.loader === 'bukkit' || d.loader === 'paper'); if (bk) { const declared = new Set(bk.deps.map((d) => d.id.toLowerCase())); const miss = []; for (const [pre, nm] of JI_PLUG) { if (!nm || declared.has(nm.toLowerCase())) continue; if ([...refOwners].some((o) => o.startsWith(pre)) && ![...classSet].some((c) => c.startsWith(pre))) miss.push(nm); } if (miss.length) F('jar_undeclared', 'info', 'Bildirilmemiş eklenti bağımlılığı', miss.join(', ') + ' API’sini kullanıyor ama plugin.yml’de depend/softdepend olarak yazmıyor: bu eklenti yoksa hata verebilir.', 'Bağımlılıkları plugin.yml’e ekle ya da bu eklentileri kur.'); }
+  if (out.signed) F('jar_signed', 'info', 'Jar imzalı', 'META-INF içinde imza dosyaları var (imza geçerliliği bu araçta doğrulanmaz).', '');
+  out.counts = { high: 0, med: 0, low: 0, info: 0 }; for (const f of out.findings) out.counts[f.sev] = (out.counts[f.sev] || 0) + 1;
+  return out;
+}
+/*#endregion jarinspect*/
 /*#region dotnet*/
 /* ---------- v3.6: .NET meta veri (ECMA-335) ayristirma ----------
    Gercek tablo ayristirmasi: TypeRef/MemberRef/P-Invoke (ImplMap)/AssemblyRef/ManifestResource.
@@ -7515,7 +7854,7 @@ function mmReportText(r, srcName) {
   return L.join('\n');
 }
 /*#endregion modconv*/
-const api = { qrRead, qrMake, qrPayload, mcReadCrashReport, mcCheckCompatibility, xorRecover, x86Decode, nativeAnalyze: natAnalyze, mzRead, mzWrite, mzData, mzCrc, MzError, javaScan, javaPlan, srcScan, srcPlan, srcLangOf, srcLangName, SRC_LANGS, srcObf, srcObfSupport, sigAudit, packAudit, sigBrandMatch, ramScan, ramReportText, mcConvertPack, mcDetectPack, mcReportText, MC_VERS, MC_TEX_PREFIX, mcVer, mmAnalyze, mmConvert, mmReportText, methodMatrix, familyGroups, fuzzyCompare, ctph, confusableName, pdbPaths, trustSnapshot, trustNameKey, iocTree: collectIocTree, iocExport, SRC, REFS, DETECT, SKIP_LABELS, loadRulePack, scanFile, scanBuffer, archiveDownload: (result) => archiveDownloads.get(result), archiveTreeOf, openArchiveTree, hasArchiveTree: (result) => archiveTreeSources.has(result) || archiveSfxSources.has(result), diffResults, compareModes, flatTree, verdict, parsePE, parseClass, readZip, STR_RULES, MODES, AXES, version: '5.0.0', md5, EXT, obf: (u8, name, o) => obfRun(u8, name, o), obfKind, OBF_TOOLS };
+const api = { qrRead, qrMake, qrPayload, mcReadCrashReport, mcCheckCompatibility, xorRecover, x86Decode, nativeAnalyze: natAnalyze, mzRead, mzWrite, mzData, mzCrc, MzError, javaScan, javaPlan, srcScan, srcPlan, srcLangOf, srcLangName, SRC_LANGS, srcObf, srcObfSupport, sigAudit, packAudit, peInspect, jarInspect, sigBrandMatch, ramScan, ramReportText, mcConvertPack, mcDetectPack, mcReportText, MC_VERS, MC_TEX_PREFIX, mcVer, mmAnalyze, mmConvert, mmReportText, methodMatrix, familyGroups, fuzzyCompare, ctph, confusableName, pdbPaths, trustSnapshot, trustNameKey, iocTree: collectIocTree, iocExport, SRC, REFS, DETECT, SKIP_LABELS, loadRulePack, scanFile, scanBuffer, archiveDownload: (result) => archiveDownloads.get(result), archiveTreeOf, openArchiveTree, hasArchiveTree: (result) => archiveTreeSources.has(result) || archiveSfxSources.has(result), diffResults, compareModes, flatTree, verdict, parsePE, parseClass, readZip, STR_RULES, MODES, AXES, version: '5.0.0', md5, EXT, obf: (u8, name, o) => obfRun(u8, name, o), obfKind, OBF_TOOLS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StatScan = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -8205,6 +8544,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "JAR, {0} MiB sınırını aşıyor.": "The JAR exceeds the {0} MiB limit.",
       "JAR açılamadı veya arşiv biçimi desteklenmiyor.": "The JAR could not be opened or uses an unsupported archive format.",
       "Denetim tamamlanamadı.": "The check could not be completed.",
+      'API kategorileri': 'API categories', 'Ad': 'Name', 'Araç YALNIZCA OKUR: hiçbir kaydı silmez, kapatmaz, çalıştırmaz ya da değiştirmez. Şüpheli kayıtları sen elle değerlendirirsin (ör. Autoruns ile).': 'The tool ONLY READS: it never deletes, disables, runs or changes any entry. You judge suspicious entries yourself (e.g. with Autoruns).', 'Bağımlılıklar': 'Dependencies', 'Başlangıç kayıtları okunuyor… (yarım dakika sürebilir)': 'Reading startup entries… (may take half a minute)', 'Başlangıç klasörü': 'Startup folder', 'Belirgin bir şüpheli davranış görülmedi': 'No clearly suspicious behavior found', 'Belirgin şüpheli kayıt görülmedi': 'No clearly suspicious entries found', 'Bir Minecraft mod/eklenti .jar dosyasını çalıştırmadan açar: plugin.yml, fabric.mod.json, quilt.mod.json, mods.toml gibi tanımlayıcıları, bağımlılıkları, sınıf/paket listesini, manifesti ve şüpheli API/dize kullanımını gösterir.': 'Opens a Minecraft mod/plugin .jar without running it: shows descriptors such as plugin.yml, fabric.mod.json, quilt.mod.json and mods.toml, dependencies, the class/package list, the manifest and suspicious API/string usage.', 'Bir Windows çalıştırılabilir dosyasının (PE) başlığını, bölümlerini (entropi, izinler), import/export tablolarını, kaynaklarını, TLS geri çağırımlarını, PDB yolunu ve paketleme izlerini gösterir.': 'Shows the header, sections (entropy, permissions), import/export tables, resources, TLS callbacks, PDB path and packing traces of a Windows executable (PE).', 'Bitti. Hiçbir şey değiştirilmedi.': 'Done. Nothing was changed.', 'Bu araç yalnızca Windows masaüstü uygulamasında çalışır.': 'This tool only works in the Windows desktop app.', 'Bu dosya bir JAR/ZIP arşivi değil.': 'This file is not a JAR/ZIP archive.', 'Bu dosya bir Windows çalıştırılabilir dosyası (PE) değil.': 'This file is not a Windows executable (PE).', 'Bu süzgeçte kayıt yok.': 'No entries under this filter.', 'Bulgular': 'Findings', 'Bulunan şüpheli dizeler': 'Suspicious strings found', 'Bölüm': 'Section', 'Bölümler': 'Sections', 'Ciddi şüpheli davranış var': 'Seriously suspicious behavior found', 'Ciddi şüpheli kayıt var': 'Seriously suspicious entries found', 'Dikkat edilmesi gereken kayıtlar var': 'Entries worth a closer look', 'Dikkat edilmesi gereken noktalar var': 'Points worth a closer look', 'Dikkat çeken bir bulgu yok. Bu, dosyanın temiz olduğunu KANITLAMAZ.': 'Nothing stands out. This does NOT prove the file is clean.', 'Dikkat çeken bir yapı bulgusu yok. Bu, dosyanın temiz olduğunu KANITLAMAZ.': 'No notable structural findings. This does NOT prove the file is clean.', 'Disk / bellek boyutu': 'Disk / memory size', 'Dosya ÇALIŞTIRILMAZ, hiçbir yere gönderilmez; ağ isteği yapılmaz. Bulgular ipucudur: meşru yazılımlar da aynı API’leri ve paketleyicileri kullanabilir.': 'The file is NOT executed or sent anywhere; no network requests are made. Findings are hints: legitimate software can use the same APIs and packers.', 'Dosya ÇALIŞTIRILMAZ, hiçbir yere gönderilmez; ağ isteği yapılmaz. Şüpheli API, meşru eklentilerde de bulunabilir: bulgular kanıt değil ipucudur.': 'The file is NOT executed or sent anywhere; no network requests are made. Suspicious APIs also appear in legitimate plugins: findings are hints, not proof.', 'Entropi (0–8)': 'Entropy (0–8)', 'Export tablosu': 'Export table', 'Gömülü jar’lar': 'Embedded jars', 'Görevler': 'Tasks', 'Göster': 'Show', 'Hepsi': 'All', 'Hizmetler': 'Services', 'Import tablosu': 'Import table', 'Jar içeriği inceleniyor…': 'Inspecting jar contents…', 'Kaynak': 'Source', 'Kaynaklar': 'Resources', 'Kimlik': 'ID', 'Klasörde göster': 'Show in folder', 'Komut / gerekçe': 'Command / reason', 'Kullanılan şüpheli API’ler': 'Suspicious APIs used', 'Not': 'Note', 'Okunamayan bölümler': 'Sections that could not be read', 'PE başlığı bozuk ya da kesik; ayrıştırılamadı.': 'The PE header is corrupt or truncated; it could not be parsed.', 'PE yapısı ayrıştırılıyor…': 'Parsing PE structure…', 'Paketleme göstergesi': 'Packing indicator', 'Paketler': 'Packages', 'Puan': 'Score', 'Puan bir sezgisel işarettir: konum, imza durumu ve komut kalıplarına bakar. Meşru yazılımlar da işaretlenebilir; temiz görünen bir kayıt zararsız olduğunu KANITLAMAZ.': 'The score is a heuristic: it looks at location, signature status and command patterns. Legitimate software can be flagged too; a clean-looking entry does NOT prove it is harmless.', 'Run / Winlogon': 'Run / Winlogon', 'Sanal adres': 'Virtual address', 'Sürüm aralığı': 'Version range', 'Sınıf sayısı': 'Class count', 'Sınıflar': 'Classes', 'TLS geri çağırımları': 'TLS callbacks', 'Tara': 'Scan', 'Tarama başarısız.': 'Scan failed.', 'Tarama başarısız: {0}': 'Scan failed: {0}', 'Tür': 'Type', 'Veri dizinleri': 'Data directories', 'Windows açılırken ya da oturum açılırken kendiliğinden çalışan her şeyi listeler: Run/RunOnce anahtarları, Winlogon, AppInit_DLLs, IFEO Debugger, başlangıç klasörleri, zamanlanmış görevler, hizmetler ve WMI abonelikleri.': 'Lists everything that runs by itself at boot or sign-in: Run/RunOnce keys, Winlogon, AppInit_DLLs, IFEO Debugger, startup folders, scheduled tasks, services and WMI subscriptions.', 'Yalnız şüpheliler': 'Suspicious only', 'ZIP yapısı bozuk; jar açılamadı.': 'The ZIP structure is corrupt; the jar could not be opened.', 'dosya yok': 'file missing', 'düşük': 'low', 'gecikmeli': 'delay-loaded', 'imzalı': 'signed', 'imzasız': 'unsigned', 'orta': 'medium', 'standart dışı ad': 'non-standard name', 'temiz Windows kaydı gizlendi': 'clean Windows entries hidden', 'var': 'present', 'yok': 'none', 'yönetici olarak açmak gerekebilir': 'may need to run as administrator', 'yönlendirme': 'forwarders', 'yüksek': 'high', 'Önem': 'Severity', 'Örnek sınıflar': 'Example classes', 'İmza': 'Signature', 'İzin': 'Permission', 'zorunlu': 'required', 'isteğe bağlı': 'optional', 'önerilen': 'recommended', 'çakışır': 'conflicts', 'bozar': 'breaks', 'önce yükle': 'load before', 'Startup / Persistence Scanner': 'Startup / Persistence Scanner',
       'Birden fazla dosya seçilebilir': 'Multiple files supported', 'Kapsam': 'Scope', 'Hoş geldin,': 'Welcome,', 'Ana sayfa': 'Home', 'Komut ara': 'Find a command',
       'Uygulama': 'Application', 'ayarları.': 'settings.', 'Çalışma alanı': 'Workspace',
       'çalışma alanı': 'workspace', 'Ara…': 'Search…', 'Araçlar': 'Tools', 'Güvenlik': 'Security', 'Kodlama': 'Coding', 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.': 'Basic: plain, like the Windows Task Manager. Extended: shows everything that is running in detail (process tree, signature, SHA-256, command line, DLLs, connections, services, drivers, startup, scheduled tasks) and gives a suspicion score. Works only in the desktop app.', 'Hangi süreç nereye bağlanıyor? Her bağlantıyı sürece ve imzasına bağlar; şüpheli port, imzasız/geçici klasör süreçlerinin internete çıkışı ve düzenli aralıklı (beacon benzeri) trafiği işaretler. Yalnızca masaüstü uygulamasında çalışır.': 'Which process connects where? Ties every connection to its process and signature; flags suspicious ports, unsigned or temp-folder processes reaching the internet, and regularly timed (beacon-like) traffic. Works only in the desktop app.', 'Task Manager: Extended modu': 'Task Manager: Extended mode', 'Bu araç sistem bilgisini okumak için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.': 'This tool needs the desktop app to read system information; it does not work in a browser page.', 'Ayarlar': 'Settings', 'Tema': 'Theme',
@@ -9270,7 +9610,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-peinspect, #app-jarinspect, #app-startup, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -9298,7 +9638,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.1.7';
+  const KOVAN_VER = '1.1.8';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -11439,7 +11779,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
        Uc arac da tarayicida/masaustunde calisir: dosya CALISTIRILMAZ, hicbir yere GONDERILMEZ, ag istegi yapilmaz.
        Motor: src/engine/104-sectools.js (sigAudit, packAudit) + 90-ioc.js (iocTree, iocExport). Zararlilik puani StatScan taramasindan gelir. ---- */
     (function secToolsUI() {
-      const { sigAudit, packAudit, scanFile, iocTree, iocExport } = StatScan; const MAXB = 256e6;
+      const { sigAudit, packAudit, peInspect, jarInspect, scanFile, iocTree, iocExport } = StatScan; const MAXB = 256e6;
       const SEVN = { high: 'Yüksek', med: 'Orta', low: 'Düşük', info: 'Bilgi', ok: 'Normal' }; const SEVO = { high: 0, med: 1, low: 2, info: 3, ok: 4 };
       const pill = (sev) => h('span', { class: 'sc-pill sc-' + sev }, KT(SEVN[sev] || sev));
       const kv = (k, v) => (v == null || v === '' ? null : h('div', { class: 'sc-kv' }, h('span', {}, KT(k)), h('b', {}, v)));
@@ -11457,7 +11797,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const pick = h('button', { type: 'button', class: 'cv-btn' }, KT('Dosya seç'));
         const zone = h('div', { class: 'cv-drop', tabindex: '0', role: 'button', 'aria-label': KT('Dosya seç') }, h('div', {}, h('strong', {}, KT('Dosyayı buraya bırak'))), pick);
         const res = h('div', { class: 'sc-res', hidden: true, id: cfg.resId });
-        root.append(h('header', { class: 'cv-head' }, pageHeading(cfg.title, 'Güvenlik')),
+        root.append(h('header', { class: 'cv-head' }, pageHeading(cfg.title, cfg.cat || 'Güvenlik')),
           h('details', { class: 'cover tool-scope' }, h('summary', {}, KT('Kapsam')), h('ul', {}, cfg.notes.map((x) => h('li', {}, KT(x))))), zone, input, live, res);
         async function load(f) {
           if (!f || st.busy) return; if (f.size > MAXB) { setLive(KT('{0}: çok büyük (sınır {1})', f.name, fmt(MAXB)), true); return; }
@@ -11532,6 +11872,80 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           return box;
         }
       });
+      /* ---------- PE Inspector ---------- */
+      shell('peinspect', {
+        inputId: 'pei-file', resId: 'pei-res', title: 'PE Inspector', accept: '.exe,.dll,.sys,.ocx,.scr,.cpl,.drv,.efi',
+        notes: ['Bir Windows çalıştırılabilir dosyasının (PE) başlığını, bölümlerini (entropi, izinler), import/export tablolarını, kaynaklarını, TLS geri çağırımlarını, PDB yolunu ve paketleme izlerini gösterir.', 'Dosya ÇALIŞTIRILMAZ, hiçbir yere gönderilmez; ağ isteği yapılmaz. Bulgular ipucudur: meşru yazılımlar da aynı API’leri ve paketleyicileri kullanabilir.'],
+        async run(f, u8, setLive) {
+          const r = await scan(f, u8, 'normal'); setLive(KT('PE yapısı ayrıştırılıyor…')); const a = await peInspect(u8, f.name, {});
+          const box = h('div', { class: 'sc-body' }); box.append(head(f, r), scoreBox(r));
+          if (a.kind === 'notpe' || a.kind === 'broken') { box.append(h('p', { class: 'sc-empty' }, a.kind === 'notpe' ? KT('Bu dosya bir Windows çalıştırılabilir dosyası (PE) değil.') : KT('PE başlığı bozuk ya da kesik; ayrıştırılamadı.'))); return box; }
+          const H = a.header;
+          box.append(h('div', { class: 'sc-grid' }, kv('Tür', KT(H.kindLabel) + (H.dll ? ' · DLL' : '')), kv('Makine', H.machine), kv('Alt sistem', H.subsystem), kv('Derleme zamanı', H.timeIso), kv('Giriş noktası', '0x' + H.entryRva.toString(16) + (H.entrySection ? ' (' + H.entrySection + ')' : '')), kv('Giriş baytları', H.entryBytes), kv('Image base', H.imageBase), kv('Bağlayıcı sürümü', H.linker), kv('Dijital imza', H.signed ? KT('var') + ' (' + fmt(H.signSize) + ')' : KT('yok')), kv('Özellikler', H.dllChar.concat(H.fileChar).join(', ')),
+            kv('SHA-256', a.hashes.sha256), kv('SHA-1', a.hashes.sha1), kv('MD5', a.hashes.md5), kv('Imphash', a.hashes.imphash), a.pdb ? kv('PDB yolu', a.pdb.path) : null, a.rich ? kv('Rich header', (a.rich.ok ? '✓ ' : '✗ ') + (a.rich.md5 || '')) : null));
+          if (a.pack && (a.pack.tools.length || a.pack.score >= 25)) box.append(h('p', { class: 'sc-fine' }, KT('Paketleme göstergesi') + ': ' + a.pack.score + '/100' + (a.pack.tools.length ? ' · ' + a.pack.tools.map((t) => t.name).join(', ') : '')));
+          box.append(h('h2', {}, KT('Bulgular')), a.findings.length ? findingList(a.findings) : h('p', { class: 'sc-empty' }, KT('Dikkat çeken bir yapı bulgusu yok. Bu, dosyanın temiz olduğunu KANITLAMAZ.')));
+          box.append(h('h2', {}, KT('Bölümler')));
+          const sb = h('tbody'); for (const s of a.sections) sb.append(h('tr', { class: s.packer || s.ent >= 7.2 ? 'sc-hot' : '' }, h('td', {}, s.name || '—'), h('td', {}, '0x' + s.va.toString(16)), h('td', {}, fmt(s.rsize) + ' / ' + fmt(s.vsize)), h('td', {}, h('span', { class: 'sc-ent' }, h('i', { style: 'width:' + Math.round(s.ent / 8 * 100) + '%' }), String(s.ent))), h('td', {}, s.perms), h('td', {}, s.packer ? s.packer : s.std ? '' : KT('standart dışı ad'))));
+          box.append(h('div', { class: 'cmpwrap' }, h('table', { class: 'mtable' }, h('thead', {}, h('tr', {}, ['Bölüm', 'Sanal adres', 'Disk / bellek boyutu', 'Entropi (0–8)', 'İzin', 'Not'].map((x) => h('th', {}, KT(x))))), sb)));
+          if (a.apiCats.length) { box.append(h('h2', {}, KT('API kategorileri')), h('ul', { class: 'sc-list' }, a.apiCats.map((c) => h('li', { class: 'sc-f sc-info' }, h('div', {}, h('strong', {}, KT(c.label)), h('p', {}, c.apis.join(', ')))))));
+          }
+          if (a.imports.length) {
+            box.append(h('h2', {}, KT('Import tablosu') + ' (' + a.importCount + (a.delayCount ? ' + ' + a.delayCount + ' ' + KT('gecikmeli') : '') + ')'));
+            for (const d of a.imports) box.append(h('details', { class: 'cv-sec' }, h('summary', {}, d.dll + ' (' + d.count + ')' + (d.delay ? ' · ' + KT('gecikmeli') : '')), h('p', { class: 'sc-fine' }, d.fns.join(', '))));
+          }
+          if (a.exports && a.exports.count) box.append(h('details', { class: 'cv-sec' }, h('summary', {}, KT('Export tablosu') + ' (' + a.exports.count + (a.exports.forwarderCount ? ' · ' + a.exports.forwarderCount + ' ' + KT('yönlendirme') : '') + ')'), h('p', { class: 'sc-fine' }, a.exports.names.join(', ')), a.exports.forwarders.length ? h('p', { class: 'sc-fine' }, a.exports.forwarders.join(' · ')) : null));
+          if (a.resources) { const R = a.resources; box.append(h('details', { class: 'cv-sec' }, h('summary', {}, KT('Kaynaklar') + ' (' + R.count + ')'), h('p', { class: 'sc-fine' }, Object.keys(R.types).map((k) => k + ' ×' + R.types[k]).join(' · ')), R.version ? h('div', { class: 'sc-grid' }, Object.keys(R.version).slice(0, 12).map((k) => kv(k, String(R.version[k])))) : null, R.big.length ? h('p', { class: 'sc-fine' }, R.big.map((b) => b.type + '/' + b.name + ' ' + fmt(b.size) + (b.magic ? ' [' + b.magic + ']' : '') + ' ent ' + b.ent).join(' · ')) : null)); }
+          if (a.dirs.length) box.append(h('details', { class: 'cv-sec' }, h('summary', {}, KT('Veri dizinleri')), h('p', { class: 'sc-fine' }, a.dirs.map((d) => d.name + ' @0x' + d.rva.toString(16) + ' (' + d.size + ')').join(' · '))));
+          if (a.tls.length) box.append(h('p', { class: 'sc-fine' }, KT('TLS geri çağırımları') + ': ' + a.tls.join(', ')));
+          if (a.limits && a.limits.length) box.append(h('p', { class: 'sc-fine' }, a.limits.join(' · ')));
+          return box;
+        }
+      });
+      /* ---------- Jar Inspector (Minecraft) ---------- */
+      shell('jarinspect', {
+        inputId: 'ji-file', resId: 'ji-res', title: 'Jar Inspector', cat: 'Minecraft', accept: '.jar,.zip',
+        notes: ['Bir Minecraft mod/eklenti .jar dosyasını çalıştırmadan açar: plugin.yml, fabric.mod.json, quilt.mod.json, mods.toml gibi tanımlayıcıları, bağımlılıkları, sınıf/paket listesini, manifesti ve şüpheli API/dize kullanımını gösterir.', 'Dosya ÇALIŞTIRILMAZ, hiçbir yere gönderilmez; ağ isteği yapılmaz. Şüpheli API, meşru eklentilerde de bulunabilir: bulgular kanıt değil ipucudur.'],
+        async run(f, u8, setLive) {
+          const r = await scan(f, u8, 'deep'); setLive(KT('Jar içeriği inceleniyor…')); const a = await jarInspect(u8, f.name, {});
+          const box = h('div', { class: 'sc-body' }); box.append(head(f, r), scoreBox(r));
+          if (a.kind !== 'jar') { box.append(h('p', { class: 'sc-empty' }, a.kind === 'broken' ? KT('ZIP yapısı bozuk; jar açılamadı.') : KT('Bu dosya bir JAR/ZIP arşivi değil.'))); return box; }
+          const sev = a.counts.high ? 'high' : a.counts.med ? 'med' : a.counts.low ? 'low' : 'ok';
+          box.append(h('div', { class: 'sc-verdict sc-v-' + (sev === 'high' ? 'bad' : sev === 'med' ? 'warn' : 'ok') }, h('strong', {}, sev === 'high' ? KT('Ciddi şüpheli davranış var') : sev === 'med' ? KT('Dikkat edilmesi gereken noktalar var') : KT('Belirgin bir şüpheli davranış görülmedi')), h('span', {}, a.counts.high + ' ' + KT('yüksek') + ' · ' + a.counts.med + ' ' + KT('orta') + ' · ' + a.counts.low + ' ' + KT('düşük'))));
+          for (const d of a.descriptors) box.append(h('div', { class: 'sc-grid' }, kv('Tür', KT(d.label)), kv('Ad', d.name), kv('Kimlik', d.id), kv('Sürüm', d.version), kv('Hedef Minecraft', d.mc), kv('Yazar', d.authors.join(', ')), kv('Ana sınıf', d.main), kv('Açıklama', d.desc ? d.desc.slice(0, 240) : ''), kv('Tanımlayıcı', d.file), d.commands.length ? kv('Komutlar', d.commands.join(', ')) : null, d.permissions ? kv('İzin sayısı', String(d.permissions)) : null, d.entry.length ? kv('Giriş noktaları', d.entry.join(' · ')) : null));
+          box.append(h('div', { class: 'sc-grid' }, kv('Girdi sayısı', String(a.entries)), kv('Sınıf sayısı', String(a.classCount)), a.javaMajor ? kv('Java sürümü', 'Java ' + a.javaMajor.javaMin + (a.javaMajor.javaMax !== a.javaMajor.javaMin ? '–' + a.javaMajor.javaMax : '') + ' (class ' + a.javaMajor.min + (a.javaMajor.max !== a.javaMajor.min ? '–' + a.javaMajor.max : '') + ')') : null, kv('İmza', a.signed ? KT('var') : KT('yok')), a.manifest && a.manifest['Main-Class'] ? kv('Main-Class', a.manifest['Main-Class']) : null, a.manifest && a.manifest['Created-By'] ? kv('Oluşturan', a.manifest['Created-By']) : null));
+          box.append(h('h2', {}, KT('Bulgular')), a.findings.length ? findingList(a.findings) : h('p', { class: 'sc-empty' }, KT('Dikkat çeken bir bulgu yok. Bu, dosyanın temiz olduğunu KANITLAMAZ.')));
+          if (a.deps.length) { const tb = h('tbody'); for (const d of a.deps) tb.append(h('tr', {}, h('td', {}, d.id), h('td', {}, KT(d.type)), h('td', {}, d.range || '—'), h('td', {}, d.from))); box.append(h('h2', {}, KT('Bağımlılıklar') + ' (' + a.deps.length + ')'), h('div', { class: 'cmpwrap' }, h('table', { class: 'mtable' }, h('thead', {}, h('tr', {}, ['Kimlik', 'Tür', 'Sürüm aralığı', 'Kaynak'].map((x) => h('th', {}, KT(x))))), tb))); }
+          if (a.apis.length) { const tb = h('tbody'); for (const x of a.apis) tb.append(h('tr', {}, h('td', {}, pill(x.sev)), h('td', {}, KT(x.title)), h('td', {}, String(x.count)), h('td', {}, x.classes.slice(0, 4).join(', ')))); box.append(h('h2', {}, KT('Kullanılan şüpheli API’ler')), h('div', { class: 'cmpwrap' }, h('table', { class: 'mtable' }, h('thead', {}, h('tr', {}, ['Önem', 'API', 'Sınıf sayısı', 'Örnek sınıflar'].map((x) => h('th', {}, KT(x))))), tb))); }
+          const sk = Object.keys(a.strings || {}); if (sk.length) box.append(h('details', { class: 'cv-sec' }, h('summary', {}, KT('Bulunan şüpheli dizeler')), h('ul', {}, sk.flatMap((k) => a.strings[k].map((x) => h('li', {}, x.s + '  — ' + x.c))))));
+          if (a.packages.length) box.append(h('details', { class: 'cv-sec' }, h('summary', {}, KT('Paketler') + ' (' + a.packages.length + ')'), h('p', { class: 'sc-fine' }, a.packages.map((p) => p.name + ' (' + p.count + ')').join(' · '))));
+          if (a.classes.length) box.append(h('details', { class: 'cv-sec' }, h('summary', {}, KT('Sınıflar') + ' (' + a.classCount + ')'), h('p', { class: 'sc-fine' }, a.classes.join(', ') + (a.classCount > a.classes.length ? ' …' : ''))));
+          if (a.nested.length) box.append(h('details', { class: 'cv-sec' }, h('summary', {}, KT('Gömülü jar’lar') + ' (' + a.nested.length + ')'), h('p', { class: 'sc-fine' }, a.nested.join(', '))));
+          if (a.limits.length) box.append(h('p', { class: 'sc-fine' }, a.limits.slice(0, 6).join(' · ')));
+          return box;
+        }
+      });
+      /* ---------- Startup / Persistence Scanner (Windows, yalniz masaustu, SALT OKUNUR) ---------- */
+      (function startupUI() {
+        const root = $('#app-startup'); if (!root) return; const H = window.statscanHost && window.statscanHost.startupScan ? window.statscanHost : null; const st = { busy: false, only: 'all', data: null };
+        const live = h('p', { class: 'cv-live', role: 'status', 'aria-live': 'polite' }); const setLive = (x, warn) => { live.textContent = x || ''; live.classList.toggle('warn', !!warn); };
+        const btn = h('button', { type: 'button', class: 'cv-btn' }, KT('Tara')); const res = h('div', { class: 'sc-res', hidden: true, id: 'su-res' });
+        const sel = h('select', { id: 'su-filter', 'aria-label': KT('Göster') }, [['all', 'Hepsi'], ['sus', 'Yalnız şüpheliler'], ['run', 'Run / Winlogon'], ['task', 'Görevler'], ['service', 'Hizmetler'], ['folder', 'Başlangıç klasörü']].map(([v, t]) => h('option', { value: v }, KT(t))));
+        root.append(h('header', { class: 'cv-head' }, pageHeading('Startup / Persistence Scanner', 'Windows')), h('details', { class: 'cover tool-scope' }, h('summary', {}, KT('Kapsam')), h('ul', {}, ['Windows açılırken ya da oturum açılırken kendiliğinden çalışan her şeyi listeler: Run/RunOnce anahtarları, Winlogon, AppInit_DLLs, IFEO Debugger, başlangıç klasörleri, zamanlanmış görevler, hizmetler ve WMI abonelikleri.', 'Araç YALNIZCA OKUR: hiçbir kaydı silmez, kapatmaz, çalıştırmaz ya da değiştirmez. Şüpheli kayıtları sen elle değerlendirirsin (ör. Autoruns ile).', 'Puan bir sezgisel işarettir: konum, imza durumu ve komut kalıplarına bakar. Meşru yazılımlar da işaretlenebilir; temiz görünen bir kayıt zararsız olduğunu KANITLAMAZ.'].map((x) => h('li', {}, KT(x))))), h('div', { class: 'cv-row' }, btn, sel), live, res);
+        if (!H) { btn.disabled = true; setLive(KT('Bu araç yalnızca Windows masaüstü uygulamasında çalışır.'), true); }
+        const row = (e) => { const tr = h('tr', { class: e.level === 'high' ? 'sc-hot' : '' }, h('td', {}, h('span', { class: 'sc-pill sc-' + (e.level === 'high' ? 'high' : e.level === 'mid' ? 'med' : 'ok') }, String(e.score))), h('td', {}, KT(e.kindLabel), h('small', {}, e.where)), h('td', {}, e.name, e.user ? h('small', {}, e.user) : null), h('td', { class: 'su-cmd' }, e.command || e.path || '—', e.why.length ? h('small', {}, e.why.map((w) => w.text).join(' · ')) : null), h('td', {}, e.sig ? (e.sig.status === 'Valid' ? '✓ ' + (e.sig.signer || KT('imzalı')) : e.sig.status === 'NotSigned' ? KT('imzasız') : e.sig.status) : e.exists === false ? KT('dosya yok') : '—'));
+          if (e.path) { const b = h('button', { type: 'button', class: 'cv-btn' }, KT('Klasörde göster')); b.addEventListener('click', async () => { const r = await H.startupReveal(e.id); if (r && r.error) setLive(r.message, true); }); tr.append(h('td', {}, b)); } else tr.append(h('td')); return tr; };
+        function draw() {
+          const d = st.data; if (!d) return; const f = st.only; const list = d.entries.filter((e) => f === 'all' ? true : f === 'sus' ? e.level !== 'low' : f === 'run' ? ['run', 'runonce', 'winlogon', 'appinit', 'ifeo', 'wmi'].includes(e.kind) : e.kind === f);
+          const tb = h('tbody'); list.forEach((e) => tb.append(row(e)));
+          res.replaceChildren(h('div', { class: 'sc-verdict sc-v-' + (d.counts.high ? 'bad' : d.counts.mid ? 'warn' : 'ok') }, h('strong', {}, d.counts.high ? KT('Ciddi şüpheli kayıt var') : d.counts.mid ? KT('Dikkat edilmesi gereken kayıtlar var') : KT('Belirgin şüpheli kayıt görülmedi')), h('span', {}, d.counts.high + ' ' + KT('yüksek') + ' · ' + d.counts.mid + ' ' + KT('orta') + ' · ' + d.counts.low + ' ' + KT('düşük') + ' · ' + d.collapsed + ' ' + KT('temiz Windows kaydı gizlendi'))),
+            d.errors.length ? h('p', { class: 'sc-fine' }, KT('Okunamayan bölümler') + ': ' + d.errors.map((x) => x.part).join(', ') + ' (' + KT('yönetici olarak açmak gerekebilir') + ')') : null,
+            list.length ? h('div', { class: 'cmpwrap' }, h('table', { class: 'mtable' }, h('thead', {}, h('tr', {}, ['Puan', 'Tür', 'Ad', 'Komut / gerekçe', 'İmza', ''].map((x) => h('th', {}, KT(x))))), tb)) : h('p', { class: 'sc-empty' }, KT('Bu süzgeçte kayıt yok.')));
+          res.hidden = false;
+        }
+        sel.addEventListener('change', () => { st.only = sel.value; draw(); });
+        btn.addEventListener('click', async () => { if (!H || st.busy) return; st.busy = true; btn.disabled = true; setLive(KT('Başlangıç kayıtları okunuyor… (yarım dakika sürebilir)')); try { const r = await H.startupScan(); if (r && (r.error || r.unsupported)) setLive(r.message || KT('Tarama başarısız.'), true); else { st.data = r; draw(); setLive(KT('Bitti. Hiçbir şey değiştirilmedi.')); } } catch (e) { setLive(KT('Tarama başarısız: {0}', e && e.message || e), true); } st.busy = false; btn.disabled = false; });
+      })();
       /* ---------- IOC Çıkarıcı ---------- */
       shell('exedump', {
         title: 'EXE Dumper', inputId: 'dump-file', resId: 'dump-result', accept: '.exe',
@@ -14045,6 +14459,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'ioc', cat: 'guvenlik', name: 'IOC Extractor', icon: 'note', beta: true, desc: 'Dosyadaki URL, IP, alan adı, Discord webhook, Telegram bot, e-posta, cüzdan, kayıt defteri ve yol göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır. Token’lar maskelenir. Hiçbir adrese bağlanılmaz. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
       { id: 'exedump', cat: 'guvenlik', name: 'EXE Dumper', icon: 'key', beta: true, desc: 'Paketleyici izlerini incele ve çalışan EXE’nin ana modülünü kaydet.', actions: [] },
       { id: 'xorcozucu', cat: 'guvenlik', name: 'XOR Decoder', icon: 'key', beta: true, desc: 'XOR ile gizlenen veriyi yerel olarak çöz ve tara.', actions: [] },
+      { id: 'peinspect', cat: 'guvenlik', name: 'PE Inspector', icon: 'chip', beta: true, desc: 'EXE/DLL’in başlığını, bölümlerini, import/export tablolarını, kaynaklarını ve paketleme izlerini çalıştırmadan gösterir; şüpheli yapıları işaretler.', actions: [] },
+      { id: 'jarinspect', cat: 'minecraft', name: 'Jar Inspector', icon: 'puzzle', beta: true, desc: 'Mod/eklenti jar’ını çalıştırmadan açar: tanımlayıcı, bağımlılıklar, sınıflar ve şüpheli API kullanımı.', actions: [] },
       { id: 'texpack', cat: 'minecraft', name: 'Texture Pack Converter', icon: 'cube', beta: true, desc: 'Minecraft Java kaynak paketinin pack.mcmeta biçimini ve vanilla doku adlarını seçtiğin sürüme göre günceller. Yeniden çizilen dokuları çevirmez; rapor açıkça listeler.', actions: [] },
       { id: 'modconv', cat: 'minecraft', name: 'Mod Version Editor', icon: 'puzzle', beta: true, desc: 'Mod/eklenti bildirimindeki hedef Minecraft sürümünü günceller ve kırılma riskini raporlar. Derlenmiş kodu çevirmez; çalışacağını garanti etmez.', actions: [] },
       { id: "mccompat", cat: "minecraft", name: "Mod & Plugin Compatibility Checker", icon: "puzzle", beta: true, desc: "Minecraft modlarını ve sunucu eklentilerini topluca kontrol eder. Eksik bağımlılıkları, çift yüklemeleri ve sürüm uyuşmazlıklarını gösterir.", actions: [] },
@@ -14052,6 +14468,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'mccreator', cat: 'minecraft', name: 'Mod & Plugin Creator', icon: 'puzzle', beta: true, desc: 'Hazır özelliklerden Minecraft modu veya eklentisi oluştur ve JAR olarak derle.', actions: [] },
       { id: 'compiler', cat: 'kodlama', name: 'Compiler', icon: 'hammer', beta: true, desc: 'Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran ve D kaynak dosyalarını otomatik algılar, bilgisayarındaki derleyiciyle derler ve çıktıyı İndirilenler klasörüne kaydeder. Derleyicileri kendin kurarsın; yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'obfuscate', cat: 'kodlama', name: 'Obfuscate', icon: 'mask', beta: true, desc: 'Kaynak kodunu (Java, C, C++, Rust, C#, Go, Zig, Kotlin, Pascal, Fortran, D) yorumlardan/gereksiz boşluktan arındırır ve desteklenen dillerde yalnızca güvenli olduğu kanıtlanabilen yerel (fonksiyon içi) değişken adlarını anlamsız adlarla değiştirir. Dosyalar hiçbir yere gönderilmez; her şey bu cihazda, tarayıcıda çalışır. Tarayıcıda ve masaüstünde çalışır.', actions: [] },
+      { id: 'startup', cat: 'windows', name: 'Startup / Persistence Scanner', icon: 'radar', beta: true, desc: 'Açılışta kendiliğinden çalışan her şeyi (Run anahtarları, görevler, hizmetler, başlangıç klasörü) listeler ve şüphelileri işaretler. Yalnızca okur.', actions: [] },
       { id: 'taskmgr', cat: 'windows', name: 'Task Manager', icon: 'monitor', beta: true, ver: '0.0.1', desc: 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.', actions: [{ label: 'Task Manager: Extended modu', run: () => { LS.set('kovan.tm.mode', 'ext'); if (location.hash === '#/taskmgr') location.reload(); else location.hash = '#/taskmgr'; } }] },
       { id: 'netmon', cat: 'windows', name: 'Network Monitor', icon: 'radar', beta: true, ver: '0.0.1', desc: 'Hangi süreç nereye bağlanıyor? Her bağlantıyı sürece ve imzasına bağlar; şüpheli port, imzasız/geçici klasör süreçlerinin internete çıkışı ve düzenli aralıklı (beacon benzeri) trafiği işaretler. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'ramanaliz', cat: 'windows', name: 'Memory Analysis', icon: 'chip', beta: true, ver: '0.0.1', desc: 'Windows bellek dökümünü (.raw .mem .dmp .vmem .lime) kendi Volatility 3 kurulumunla çözer; gizli süreç, enjekte kod, silinmiş modül, taklit sistem süreci ve şüpheli komut/bağlantıları sezgisel olarak işaretler ve 0-100 şüphe puanı verir. “Temiz” hükmü vermez. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
