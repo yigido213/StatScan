@@ -15,6 +15,16 @@ await pg.goto(URL0 + '#/jarinspect'); await pg.waitForTimeout(300);
 ok(await pg.isVisible('#app-jarinspect'), 'Jar Inspector paneli açılır'); ok(/Minecraft/.test(await pg.textContent('#app-jarinspect h1, #app-jarinspect .cv-head')), 'başlık Minecraft kategorisinde');
 await pg.setInputFiles('#ji-file', wd + '/demo.jar'); await pg.waitForSelector('#ji-res:not([hidden]) .sc-body', { timeout: 30000 }); const t = await pg.textContent('#ji-res');
 ok(/Demo/.test(t) && /Vault/.test(t) && /plugin\.yml/.test(t), 'jar: tanımlayıcı ve bağımlılık gösterilir'); ok(/run\.bat/.test(t), 'jar: .bat bulgusu'); ok(/\/\s*100|100/.test(t), 'jar: 0-100 StatScan puanı görünür');
+/* toplu klasör taraması */
+fs.mkdirSync(wd + '/mods'); const mk = async (n, yml, extra) => { const j = await E.mzWrite([{ name: 'plugin.yml', data: enc(yml) }].concat(extra || [])); fs.writeFileSync(wd + '/mods/' + n, j instanceof Uint8Array ? j : new Uint8Array(j.data || j)); };
+await mk('a.jar', 'name: Alpha\nversion: 1.0\nmain: a.Main\ndepend: [Vault, Ghost]\n'); await mk('b.jar', 'name: Vault\nversion: 2.0\nmain: v.Main\n'); await mk('c.jar', 'name: Vault\nversion: 2.1\nmain: v.Main\n'); await mk('d.jar', 'name: Dropper\nversion: 1\nmain: d.Main\n', [{ name: 'run.bat', data: enc('@echo off\r\npowershell -enc AAAA\r\n') }]); fs.writeFileSync(wd + '/mods/readme.txt', 'x');
+await pg.setInputFiles('#ji-batch-dir', wd + '/mods'); await pg.waitForSelector('#ji-batch-res:not([hidden]) table', { timeout: 60000 });
+const bt = await pg.textContent('#ji-batch-res'); const brows = await pg.$$eval('#ji-batch-res tbody tr', (l) => l.map((x) => x.textContent));
+ok(brows.length === 4, 'toplu: 4 jar tarandı, txt atlandı (' + brows.length + ')'); ok(brows.some((r) => /a\.jar/.test(r) && /Ghost/.test(r) && !/Vault,/.test(r.replace(/Yinelenen.*/, ''))), 'toplu: Alpha için eksik bağımlılık Ghost (Vault sağlanmış)');
+ok(/Vault ×2/.test(bt) || /vault ×2/.test(bt), 'toplu: yinelenen Vault bulunur'); ok(/4 jar tarandı/.test(bt), 'toplu: özet satırı'); ok(await pg.isVisible('#ji-batch-sort'), 'toplu: sıralama seçici');
+ok(brows.every((r) => /\d/.test(r)), 'toplu: her satırda 0-100 puan'); await pg.selectOption('#ji-batch-sort', 'name'); await pg.waitForTimeout(100); const first = await pg.$eval('#ji-batch-res tbody tr td:nth-child(2)', (x) => x.textContent); ok(/^mods\/a\.jar|^a\.jar/.test(first), 'toplu: ada göre sıralama (' + first + ')');
+await pg.click('#ji-batch-res tbody tr:first-child button'); await pg.waitForSelector('#ji-res:not([hidden]) .sc-body', { timeout: 30000 }); ok(/Alpha/.test(await pg.textContent('#ji-res')), 'toplu: Ayrıntı düğmesi tek jar incelemesini açar');
+const ov0 = await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2); ok(ov0, 'toplu: yatay taşma yok');
 await pg.goto(URL0 + '#/peinspect'); await pg.waitForTimeout(300); ok(await pg.isVisible('#app-peinspect'), 'PE Inspector paneli açılır');
 await pg.setInputFiles('#pei-file', wd + '/demo.jar'); await pg.waitForSelector('#pei-res:not([hidden]) .sc-body', { timeout: 30000 }); ok(/PE\)? değil|not a Windows executable/i.test(await pg.textContent('#pei-res')), 'PE olmayan dosyada açık mesaj');
 await pg.setInputFiles('#pei-file', wd + '/broken.exe'); await pg.waitForTimeout(1200); ok((await pg.textContent('#pei-res')).length > 20, 'bozuk PE çökmeden yanıt verir');

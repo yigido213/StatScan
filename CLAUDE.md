@@ -33,6 +33,7 @@ Bu proje 3 ayrı Claude hesabıyla aynı anda geliştirilir. Hafızalar ortak DE
 - Testleri çalıştır (`tools/test/`), günlüğe "bitti" yaz, kısa commit mesajı ver.
 
 ## Çalışma günlüğü (en yeni üstte)
+- 2026-12-17 — claude-a: bitti (Kovan 1.1.9). Jar Inspector'a toplu klasör taraması eklendi: mods/plugins klasörü seçilince her jar için StatScan puanı, eksik zorunlu bağımlılık, yinelenen mod kimliği, sıralama, CSV, tek jar ayrıntısı. Salt okunur, yeni host/motor kodu yok. Testler: ui-inspectors (+9 toplu kontrol), jarinspect, ui-lang, ui-shell, ui-sectools, repoupd-* geçti. DENENMEDİ: gerçek Windows/Electron klasör seçimi, yüzlerce gerçek mod jar'ı (performans, yanlış-pozitif), 'provides' ile kimlik sağlayan modlar.
 - 2026-12-17 — claude-a: bitti (Kovan 1.1.8). PE Inspector (Güvenlik), Jar Inspector (Minecraft) ve Startup / Persistence Scanner (Windows, salt okunur) eklendi. Testler: peinspect, jarinspect, startup-host, ui-inspectors, ui-shell, ui-sectools, ui-lang, repoupd-*, sys-host, mem-host geçti; ui-conv taban sürümde de düşüyor. DENENMEDİ: gerçek Windows/PowerShell/Electron, gerçek PE ve gerçek mod jar örnekleri, büyük temiz yazılım kümesinde yanlış-pozitif. Dal: claude-a-pe-jar-startup.
 - 2026-12-13 — Kovan 1.1.6. Veyra sayaç geçişleri ve arka planda sürdürülen 30 ölçümlük sistem geçmişi.
 - 2026-12-13 — Kovan 1.1.5. Orbit giriş ekranına aksiyonlar ve iki eksende sürüklenebilen halkalı gezegen eklendi. Doku, yüzey normalleri ve yıldızlar önbelleğe alındı.
