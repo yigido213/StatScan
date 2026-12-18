@@ -1,4 +1,4 @@
-// Photo Cropper arayüz testi (Playwright): fareyle seçim, kırpma, geri alma, panoya kopyalama.
+// Photo Cropper arayüz testi (Playwright): serbest çizim (yamuk şekil) ve kare seçim, kırpma, geri alma, panoya kopyalama.
 import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
@@ -14,13 +14,30 @@ await pg.waitForSelector('#app-fotokirp canvas:not([hidden])'); await pg.waitFor
 const size = () => pg.evaluate(() => { const c = document.querySelector('#app-fotokirp canvas'); return c.width + 'x' + c.height; });
 ok((await size()) === '400x200', 'görsel yüklendi (400x200)');
 const box = await pg.locator('#app-fotokirp canvas').boundingBox(); const sx = box.width / 400, sy = box.height / 200;
+const at = (x, y) => [box.x + x * sx, box.y + y * sy];
+const px = (x, y) => pg.evaluate(([x, y]) => { const c = document.querySelector('#app-fotokirp canvas'); const d = c.getContext('2d').getImageData(x, y, 1, 1).data; return Array.from(d).join(','); }, [x, y]);
+/* serbest çizim (varsayılan): mavi yarıda yamuk üçgen */
+ok(await pg.getByRole('button', { name: 'Serbest çiz' }).getAttribute('aria-pressed') === 'true', 'varsayılan mod serbest çizim');
+await pg.mouse.move(...at(300, 20)); await pg.mouse.down(); await pg.mouse.move(...at(380, 180), { steps: 6 }); await pg.mouse.move(...at(220, 180), { steps: 6 }); await pg.mouse.move(...at(300, 22), { steps: 6 }); await pg.mouse.up();
+ok(/Seçim: 1[56]\d × 1[56]\d px/.test(await pg.textContent('#app-fotokirp .cv-live')), 'serbest seçimin sınır kutusu: ' + await pg.textContent('#app-fotokirp .cv-live'));
+await pg.getByRole('button', { name: 'Seçimi kırp' }).click(); await pg.waitForTimeout(200);
+const fs0 = await size(); ok(/^1[56]\dx1[56]\d$/.test(fs0), 'serbest kırpma sınır kutusu boyutunda: ' + fs0);
+const [fw, fh] = fs0.split('x').map(Number);
+ok((await px(2, 2)).endsWith(',0'), 'şeklin dışındaki köşe saydam (' + await px(2, 2) + ')');
+ok(await px(Math.round(fw / 2), Math.round(fh / 2)) === '0,0,255,255', 'şeklin içi mavi ve opak (' + await px(Math.round(fw / 2), Math.round(fh / 2)) + ')');
+await pg.keyboard.press('Control+z'); await pg.waitForTimeout(150); ok((await size()) === '400x200', 'Ctrl+Z serbest kırpmayı geri alır');
+await pg.mouse.move(...at(300, 20)); await pg.mouse.down(); await pg.mouse.move(...at(380, 180), { steps: 4 }); await pg.mouse.move(...at(220, 180), { steps: 4 }); await pg.mouse.up();
+await pg.keyboard.press('Control+c'); await pg.waitForTimeout(200);
+ok(await pg.evaluate(() => window.__copied.length) === 1, 'serbest seçim Ctrl+C ile panoya yazılır');
+/* kare mod */
+await pg.getByRole('button', { name: 'Kare' }).click(); await pg.evaluate(() => { window.__copied = []; });
 await pg.mouse.move(box.x + 200 * sx, box.y + 20 * sy); await pg.mouse.down(); await pg.mouse.move(box.x + 380 * sx, box.y + 120 * sy, { steps: 4 }); await pg.mouse.up();
 ok(/Seçim: 1[78]\d × 1\d\d px/.test(await pg.textContent('#app-fotokirp .cv-live')), 'fareyle seçim boyutu gösterilir: ' + await pg.textContent('#app-fotokirp .cv-live'));
 await pg.keyboard.press('Control+c'); await pg.waitForTimeout(200);
-ok(await pg.evaluate(() => window.__copied.length) === 1, 'Ctrl+C seçimi panoya yazar (köprü çağrıldı)');
+ok(await pg.evaluate(() => window.__copied.length) === 1, 'kare seçim Ctrl+C ile panoya yazılır (köprü çağrıldı)');
 await pg.getByRole('button', { name: 'Seçimi kırp' }).click(); await pg.waitForTimeout(200);
 ok(/^1[78]\dx1\d\d$/.test(await size()), 'kırpma sonrası tuval seçim boyutunda: ' + await size());
-const px = await pg.evaluate(() => { const c = document.querySelector('#app-fotokirp canvas'); const d = c.getContext('2d').getImageData(5, 5, 1, 1).data; return [d[0], d[1], d[2]].join(','); }); ok(px === '0,0,255', 'kırpılan piksel mavi bölgeden (' + px + ')');
+const rp = await px(5, 5); ok(rp === '0,0,255,255', 'kare kırpılan piksel mavi bölgeden (' + rp + ')');
 await pg.getByRole('button', { name: 'Geri al' }).click(); await pg.waitForTimeout(150); ok((await size()) === '400x200', 'Geri al özgün görseli döndürür');
 await pg.mouse.click(box.x + 10, box.y + 10); ok(await pg.getByRole('button', { name: 'Seçimi kırp' }).isDisabled(), 'tek tıklama seçimi temizler');
 ok(errs.length === 0, 'sayfa hatası yok ' + errs.join('|'));

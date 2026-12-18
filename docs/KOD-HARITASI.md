@@ -272,8 +272,10 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 
 ## Belgeler / Photo Cropper
 
-- `#/fotokirp` (Belgeler kategorisi) PNG, JPG, WebP veya BMP dosyasını seçim, bırakma veya Ctrl+V ile alır. Görselde fareyle sürüklenen alan seçilir (dışı karartılır, boyut px olarak yazılır).
-- Ctrl+C veya "Panoya kopyala" seçili alanı (seçim yoksa tüm görseli) PNG olarak panoya yazar. Enter / "Seçimi kırp" görseli seçime kırpar; "Geri al" / Ctrl+Z önceki kırpmaya döner. Esc seçimi kaldırır. "PNG indir" aynı parçayı dosyaya kaydeder.
+- `#/fotokirp` (Belgeler kategorisi) PNG, JPG, WebP veya BMP dosyasını seçim, bırakma veya Ctrl+V ile alır.
+- İki seçim modu: **Serbest çiz** (varsayılan; fareyi basılı tutup bir şeyin etrafını çizersin, bırakınca şekil kapanır) ve **Kare** (dikdörtgen). Serbest seçimde dışı karartılır, çizgi kesikli çerçevedir; fare noktaları ≥2 px aralıkla toplanır (en çok 20000). Seçim geçerli olması için sınır kutusu ≥3 px ve çokgen alanı ≥16 px² olmalı; tek tıklama seçimi temizler.
+- Çıktı parçası `pieceCanvas()` ile üretilir: serbest seçimde sınır kutusu boyutunda tuvale çokgen `clip()` ile çizilir, şeklin DIŞI SAYDAM kalır (PNG alfa). Önizleme tuvali damalı zemin gösterir.
+- Ctrl+C veya "Panoya kopyala" seçili parçayı (seçim yoksa tüm görseli) PNG olarak panoya yazar. Enter / "Seçimi kırp" görseli seçime indirger (serbestte saydam dış); "Geri al" / Ctrl+Z önceki kırpmaya döner. Esc seçimi kaldırır. "PNG indir" aynı parçayı dosyaya kaydeder.
 - Düzenleme yerel canvas'ta yapılır, ağ isteği yok. Electron'da pano yazımı Sansürleyici'nin `redact:copy` kanalını kullanır; `app.js` bu kanalda hem `#/redact` hem `#/fotokirp` rotasını kabul eder. Yeni host kodu yok.
 - Sınırlar Sansürleyici ile aynı: 30 MB dosya, 8192 px kenar, 24 MP. Test: `node tools/test/ui-fotokirp.mjs`.
 

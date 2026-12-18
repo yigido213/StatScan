@@ -725,7 +725,7 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
   }
 }
 .crop-workspace { display: grid; min-width: 0; }
-.crop-canvas { max-width: 100%; height: auto; cursor: crosshair; touch-action: none; border-radius: 8px; }
+.crop-canvas { max-width: 100%; height: auto; cursor: crosshair; touch-action: none; border-radius: 8px; background: repeating-conic-gradient(#8885 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
 #app-screenshot-archive { container-type: inline-size; }
 #app-mc-server { container-type:inline-size; }
 @container (min-width:850px) { .mcserver-workspace { grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr); } }
@@ -8475,7 +8475,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Seçimi kırp": "Crop selection",
       "Geri al": "Undo",
       "Kırpma önizlemesi": "Crop preview",
-      "Ctrl+V ile yapıştır veya bir görsel seç. Fareyle bir alan seç, Ctrl+C ile panoya kopyala.": "Paste with Ctrl+V or choose an image. Select an area with the mouse and copy it with Ctrl+C.",
+      "Ctrl+V ile yapıştır veya bir görsel seç. Bir şeyin etrafını fareyle çizerek seç, Ctrl+C ile panoya kopyala.": "Paste with Ctrl+V or choose an image. Draw around something with the mouse to select it, then copy it with Ctrl+C.",
+      "Serbest çiz": "Freehand",
+      "Kare": "Rectangle",
       "Görsel açılıyor…": "Opening image…",
       "Görsel açılamadı veya boyutu desteklenen sınırı aşıyor.": "The image could not be opened or exceeds the supported size.",
       "Kırpma yapılamadı.": "Could not crop.",
@@ -8483,7 +8485,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       "Görsel kopyalanamadı. PNG olarak indirebilirsin.": "Could not copy the image. You can download it as PNG.",
       "PNG hazır.": "PNG ready.",
       "PNG oluşturulamadı.": "Could not create the PNG.",
-      "Görselde fareyle alan seçip kırpar veya seçimi doğrudan panoya kopyalar.": "Select an area of an image with the mouse, then crop it or copy it straight to the clipboard.",
+      "Görselde bir şeyin etrafını fareyle çizerek (veya kareyle) seçip kırpar ya da doğrudan panoya kopyalar.": "Select something in an image by drawing around it with the mouse (or a rectangle), then crop it or copy it straight to the clipboard.",
       "Ekran görüntüsünü buraya bırak": "Drop your screenshot here",
       "PNG, JPG, WebP veya BMP · Ctrl+V ile yapıştırabilirsin": "PNG, JPG, WebP or BMP · Paste with Ctrl+V",
       "Türkçe ve İngilizce": "Turkish and English",
@@ -9653,7 +9655,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.2.0';
+  const KOVAN_VER = '1.2.1';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -10010,6 +10012,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const root = $('#app-fotokirp');
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', 'aria-label': 'Görsel seç' });
     const button = (label, attrs) => h('button', { type: 'button', class: 'cv-btn', ...attrs }, label);
+    const modeFree = button('Serbest çiz');
+    const modeRect = button('Kare');
     const crop = button('Seçimi kırp', { 'data-tone': 'positive' });
     const undo = button('Geri al');
     const copyImage = button('Panoya kopyala');
@@ -10018,8 +10022,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const canvas = h('canvas', { class: 'crop-canvas', 'aria-label': 'Kırpma önizlemesi', hidden: true });
     const ctx = canvas.getContext('2d');
     root.append(h('header', { class: 'cv-head' }, pageHeading('Photo Cropper', 'Belgeler'),
-      h('p', { class: 'cv-lead' }, 'Ctrl+V ile yapıştır veya bir görsel seç. Fareyle bir alan seç, Ctrl+C ile panoya kopyala.')),
-      h('div', { class: 'cv-actions' }, file, crop, undo, copyImage, download), status,
+      h('p', { class: 'cv-lead' }, 'Ctrl+V ile yapıştır veya bir görsel seç. Bir şeyin etrafını fareyle çizerek seç, Ctrl+C ile panoya kopyala.')),
+      h('div', { class: 'cv-actions' }, file, modeFree, modeRect, crop, undo, copyImage, download), status,
       h('div', { class: 'crop-workspace' }, canvas));
     let image;
     let history = [];
@@ -10027,38 +10031,88 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let drag;
     let revision = 0;
     let busy = false;
+    let mode = 'free';
+    function setMode(next) {
+      mode = next;
+      for (const [btn, id] of [[modeFree, 'free'], [modeRect, 'rect']]) {
+        if (id === mode) btn.dataset.tone = 'positive'; else btn.removeAttribute('data-tone');
+        btn.setAttribute('aria-pressed', String(id === mode));
+      }
+    }
+    setMode('free');
     function area(a, b) {
       const x = Math.floor(Math.min(a[0], b[0]));
       const y = Math.floor(Math.min(a[1], b[1]));
       return [x, y, Math.ceil(Math.max(a[0], b[0])) - x, Math.ceil(Math.max(a[1], b[1])) - y];
     }
-    function current() { return drag ? area(drag.start, drag.end) : sel; }
+    function boxOf(pts) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of pts) {
+        if (p[0] < x0) x0 = p[0];
+        if (p[1] < y0) y0 = p[1];
+        if (p[0] > x1) x1 = p[0];
+        if (p[1] > y1) y1 = p[1];
+      }
+      const x = Math.floor(x0);
+      const y = Math.floor(y0);
+      return [x, y, Math.ceil(x1) - x, Math.ceil(y1) - y];
+    }
+    function polyArea(pts) {
+      let sum = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        sum += a[0] * b[1] - b[0] * a[1];
+      }
+      return Math.abs(sum) / 2;
+    }
+    function shapeOf(d) {
+      if (!d) return null;
+      if (d.mode === 'rect') return { box: area(d.start, d.end), pts: null };
+      return d.pts.length > 1 ? { box: boxOf(d.pts), pts: d.pts } : null;
+    }
+    function current() { return drag ? shapeOf(drag) : sel; }
+    function addPath(c, shape, dx, dy) {
+      if (shape.pts) {
+        shape.pts.forEach((p, i) => { if (i) c.lineTo(p[0] - dx, p[1] - dy); else c.moveTo(p[0] - dx, p[1] - dy); });
+        c.closePath();
+      } else {
+        c.rect(shape.box[0] - dx, shape.box[1] - dy, shape.box[2], shape.box[3]);
+      }
+    }
     function render() {
       crop.disabled = !sel || busy || Boolean(drag);
       undo.disabled = !history.length || busy || Boolean(drag);
       copyImage.disabled = download.disabled = !image || busy || Boolean(drag);
+      modeFree.disabled = modeRect.disabled = busy;
       if (!image) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0);
-      const box = current();
-      if (box && box[2] > 0 && box[3] > 0) {
-        const [x, y, w, hgt] = box;
-        ctx.fillStyle = 'rgba(0,0,0,.55)';
-        ctx.fillRect(0, 0, canvas.width, y);
-        ctx.fillRect(0, y + hgt, canvas.width, canvas.height - y - hgt);
-        ctx.fillRect(0, y, x, hgt);
-        ctx.fillRect(x + w, y, canvas.width - x - w, hgt);
+      const shape = current();
+      if (shape && shape.box[2] > 0 && shape.box[3] > 0) {
         const line = Math.max(1, Math.round(canvas.width / 800));
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, canvas.width, canvas.height);
+        addPath(ctx, shape, 0, 0);
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        ctx.fill('evenodd');
+        ctx.beginPath();
+        addPath(ctx, shape, 0, 0);
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = line * 2;
+        ctx.strokeStyle = 'rgba(0,0,0,.6)';
+        ctx.stroke();
         ctx.lineWidth = line;
         ctx.strokeStyle = '#fff';
         ctx.setLineDash([line * 6, line * 4]);
-        ctx.strokeRect(x + line / 2, y + line / 2, Math.max(0, w - line), Math.max(0, hgt - line));
-        ctx.setLineDash([]);
+        ctx.stroke();
+        ctx.restore();
       }
     }
     function say() {
-      const box = current();
-      if (box && box[2] > 0 && box[3] > 0) status.textContent = 'Seçim: ' + box[2] + ' × ' + box[3] + ' px';
+      const shape = current();
+      if (shape && shape.box[2] > 0 && shape.box[3] > 0) status.textContent = 'Seçim: ' + shape.box[2] + ' × ' + shape.box[3] + ' px';
     }
     function point(event) {
       const r = canvas.getBoundingClientRect();
@@ -10086,17 +10140,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         if (ticket !== revision) { next.close(); return; }
         if (next.width * next.height > 24_000_000 || Math.max(next.width, next.height) > 8192) { next.close(); throw Error(); }
         setImage(next, false);
-        status.textContent = image.width + ' × ' + image.height + ' px. Kırpmak için görselin üzerinde sürükle.';
+        status.textContent = image.width + ' × ' + image.height + ' px. Kesmek istediğin şeyin etrafını fareyle çiz.';
       } catch {
         if (ticket === revision) status.textContent = 'Görsel açılamadı veya boyutu desteklenen sınırı aşıyor.';
       }
     }
     function pieceCanvas() {
-      const [x, y, w, hgt] = sel || [0, 0, image.width, image.height];
+      const [x, y, w, hgt] = sel ? sel.box : [0, 0, image.width, image.height];
       const out = document.createElement('canvas');
       out.width = w;
       out.height = hgt;
-      out.getContext('2d').drawImage(image, x, y, w, hgt, 0, 0, w, hgt);
+      const c = out.getContext('2d');
+      if (sel?.pts) { c.beginPath(); addPath(c, sel, x, y); c.clip(); }
+      c.drawImage(image, -x, -y);
       return out;
     }
     async function applyCrop() {
@@ -10104,8 +10160,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       busy = true;
       render();
       try {
-        const [x, y, w, hgt] = sel;
-        const next = await createImageBitmap(image, x, y, w, hgt);
+        const [, , w, hgt] = sel.box;
+        const next = await createImageBitmap(pieceCanvas());
         setImage(next, true);
         status.textContent = 'Kırpıldı: ' + w + ' × ' + hgt + ' px.';
       } catch {
@@ -10143,6 +10199,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (file.files[0]) void load(file.files[0]);
       file.value = '';
     };
+    modeFree.onclick = () => { setMode('free'); sel = null; render(); };
+    modeRect.onclick = () => { setMode('rect'); sel = null; render(); };
     document.addEventListener('paste', (event) => {
       if (root.hidden || document.querySelector('dialog[open]')) return;
       const pasted = Array.from(event.clipboardData?.files || []).find((entry) => entry.type.startsWith('image/'));
@@ -10163,22 +10221,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     canvas.onpointerdown = (event) => {
       if (event.button !== 0 || drag || !image || busy) return;
       const start = point(event);
-      drag = { id: event.pointerId, start, end: start };
+      drag = { id: event.pointerId, mode, start, end: start, pts: [start] };
       canvas.setPointerCapture(event.pointerId);
       render();
     };
     canvas.onpointermove = (event) => {
       if (drag?.id !== event.pointerId) return;
       drag.end = point(event);
+      if (drag.mode === 'free' && drag.pts.length < 20000) {
+        const last = drag.pts[drag.pts.length - 1];
+        if (Math.hypot(drag.end[0] - last[0], drag.end[1] - last[1]) >= 2) drag.pts.push(drag.end);
+      }
       render();
       say();
     };
     canvas.onpointerup = (event) => {
       if (drag?.id !== event.pointerId) return;
-      const box = area(drag.start, point(event));
-      sel = box[2] >= 2 && box[3] >= 2 ? box : null;
+      drag.end = point(event);
+      if (drag.mode === 'free') drag.pts.push(drag.end);
+      const shape = shapeOf(drag);
+      const good = shape && shape.box[2] >= 3 && shape.box[3] >= 3 && (!shape.pts || (shape.pts.length >= 3 && polyArea(shape.pts) >= 16));
+      sel = good ? shape : null;
       drag = null;
-      status.textContent = sel ? 'Seçim: ' + sel[2] + ' × ' + sel[3] + ' px. Ctrl+C kopyalar, Enter kırpar.' : '';
+      status.textContent = sel ? 'Seçim: ' + sel.box[2] + ' × ' + sel.box[3] + ' px. Ctrl+C kopyalar, Enter kırpar.' : '';
       render();
     };
     canvas.onlostpointercapture = () => { if (drag) { drag = null; render(); } };
@@ -14737,7 +14802,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'screenshot-archive', cat: 'utility', name: 'Screenshot Archive', icon: 'monitor', beta: true, desc: 'Windows’un kaydettiği ekran görüntülerini görüntüler ve yönetir.', actions: [] },
       { id: 'translater', cat: 'utility', name: 'Translater', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki metni Türkçeye veya İngilizceye çevirir.', actions: [] },
       { id: 'redact', cat: 'utility', name: 'Screenshot Redactor', icon: 'mask', beta: true, desc: 'Özel alanları opak kutularla kapatıp yeni bir PNG oluşturur.', actions: [] },
-      { id: 'fotokirp', cat: 'belgeler', name: 'Photo Cropper', icon: 'mask', beta: true, desc: 'Görselde fareyle alan seçip kırpar veya seçimi doğrudan panoya kopyalar.', actions: [] },
+      { id: 'fotokirp', cat: 'belgeler', name: 'Photo Cropper', icon: 'mask', beta: true, desc: 'Görselde bir şeyin etrafını fareyle çizerek (veya kareyle) seçip kırpar ya da doğrudan panoya kopyalar.', actions: [] },
       { id: 'ocr', cat: 'belgeler', name: 'Screenshot OCR', icon: 'note', beta: true, desc: 'Ekran görüntülerindeki Türkçe ve İngilizce metni çevrimdışı çıkarır.', actions: [] },
       { id: 'admin', name: 'Yönetim', icon: 'key', owner: true, desc: 'Kurulum kimliği ve imzalı engelli listesi. Yalnızca sahip modunda görünür.', actions: [] }];
     const ids = ['home', 'all', ...CATS.map((c) => 'c-' + c[0]), ...MODULES.map((m) => m.id)]; const nav = $('#side-nav'); const ownerBox = $('#side-owner'); const grid = $('#toolgrid'); let current = null; const linkOf = {};
