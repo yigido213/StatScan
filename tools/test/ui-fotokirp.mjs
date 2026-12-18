@@ -1,0 +1,27 @@
+// Photo Cropper arayüz testi (Playwright): fareyle seçim, kırpma, geri alma, panoya kopyalama.
+import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
+import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
+let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const b = await chromium.launch({ args: ['--no-sandbox'] }); const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+await pg.addInitScript(() => { window.__copied = []; window.statscanHost = { redactCopy: async (buf) => { window.__copied.push(buf.byteLength); return true; } }; });
+await pg.goto(pathToFileURL(path.join(ROOT, 'app/StatScan.html')).href + '#/fotokirp'); await pg.waitForTimeout(400);
+ok(await pg.isVisible('#app-fotokirp'), 'Photo Cropper paneli açılır');
+const png = await pg.evaluate(async () => { const c = document.createElement('canvas'); c.width = 400; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#f00'; x.fillRect(0, 0, 200, 200); x.fillStyle = '#00f'; x.fillRect(200, 0, 200, 200); const bl = await new Promise((r) => c.toBlob(r)); return Array.from(new Uint8Array(await bl.arrayBuffer())); });
+await pg.setInputFiles('#app-fotokirp input[type=file]', { name: 't.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+await pg.waitForSelector('#app-fotokirp canvas:not([hidden])'); await pg.waitForTimeout(200);
+const size = () => pg.evaluate(() => { const c = document.querySelector('#app-fotokirp canvas'); return c.width + 'x' + c.height; });
+ok((await size()) === '400x200', 'görsel yüklendi (400x200)');
+const box = await pg.locator('#app-fotokirp canvas').boundingBox(); const sx = box.width / 400, sy = box.height / 200;
+await pg.mouse.move(box.x + 200 * sx, box.y + 20 * sy); await pg.mouse.down(); await pg.mouse.move(box.x + 380 * sx, box.y + 120 * sy, { steps: 4 }); await pg.mouse.up();
+ok(/Seçim: 1[78]\d × 1\d\d px/.test(await pg.textContent('#app-fotokirp .cv-live')), 'fareyle seçim boyutu gösterilir: ' + await pg.textContent('#app-fotokirp .cv-live'));
+await pg.keyboard.press('Control+c'); await pg.waitForTimeout(200);
+ok(await pg.evaluate(() => window.__copied.length) === 1, 'Ctrl+C seçimi panoya yazar (köprü çağrıldı)');
+await pg.getByRole('button', { name: 'Seçimi kırp' }).click(); await pg.waitForTimeout(200);
+ok(/^1[78]\dx1\d\d$/.test(await size()), 'kırpma sonrası tuval seçim boyutunda: ' + await size());
+const px = await pg.evaluate(() => { const c = document.querySelector('#app-fotokirp canvas'); const d = c.getContext('2d').getImageData(5, 5, 1, 1).data; return [d[0], d[1], d[2]].join(','); }); ok(px === '0,0,255', 'kırpılan piksel mavi bölgeden (' + px + ')');
+await pg.getByRole('button', { name: 'Geri al' }).click(); await pg.waitForTimeout(150); ok((await size()) === '400x200', 'Geri al özgün görseli döndürür');
+await pg.mouse.click(box.x + 10, box.y + 10); ok(await pg.getByRole('button', { name: 'Seçimi kırp' }).isDisabled(), 'tek tıklama seçimi temizler');
+ok(errs.length === 0, 'sayfa hatası yok ' + errs.join('|'));
+await b.close(); console.log(bad ? bad + ' HATA' : 'Hepsi geçti'); process.exit(bad ? 1 : 0);

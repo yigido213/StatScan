@@ -270,6 +270,13 @@ Yapılmayanlar: maç kartında büyü/rün gösterimi (büyü kimliği→ad eşl
 - `#/redact` dosya seçimi veya panodan yapıştırmayla görsel alır. Çizilen kutular özgün çözünürlükteki PNG’ye opak piksel olarak işlenir. Düzenleme yerel canvas’ta yapılır.
 - Electron panoya yalnız düzenlenmiş PNG’yi yazar. `redact:copy` ana pencereyi, araç rotasını, PNG başlığını ve boyut sınırlarını doğrular.
 
+## Belgeler / Photo Cropper
+
+- `#/fotokirp` (Belgeler kategorisi) PNG, JPG, WebP veya BMP dosyasını seçim, bırakma veya Ctrl+V ile alır. Görselde fareyle sürüklenen alan seçilir (dışı karartılır, boyut px olarak yazılır).
+- Ctrl+C veya "Panoya kopyala" seçili alanı (seçim yoksa tüm görseli) PNG olarak panoya yazar. Enter / "Seçimi kırp" görseli seçime kırpar; "Geri al" / Ctrl+Z önceki kırpmaya döner. Esc seçimi kaldırır. "PNG indir" aynı parçayı dosyaya kaydeder.
+- Düzenleme yerel canvas'ta yapılır, ağ isteği yok. Electron'da pano yazımı Sansürleyici'nin `redact:copy` kanalını kullanır; `app.js` bu kanalda hem `#/redact` hem `#/fotokirp` rotasını kabul eder. Yeni host kodu yok.
+- Sınırlar Sansürleyici ile aynı: 30 MB dosya, 8192 px kenar, 24 MP. Test: `node tools/test/ui-fotokirp.mjs`.
+
 ## Belgeler / Ekran Görüntüsünden Metin
 
 - `#/ocr` ekranında PNG, JPG, WebP veya BMP dosyası seçilir, bırakılır ya da panodan yapıştırılır. Önizlemede sürüklenerek yalnız yazının olduğu bölge seçilebilir. Girdi sınırı 24 MiB. Arayüz iki PNG hazırlar: özgün görüntü ve küçük yazıları büyüten, kontrastı düzelten varyant. Tanınan metin düzenlenebilir ve kopyalanabilir.

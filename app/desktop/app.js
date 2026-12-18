@@ -468,7 +468,7 @@ function start(ctx) {
     ipcMain.handle('redact:copy', (event, bytes) => {
       const frame = event.senderFrame;
       if (event.sender !== win?.webContents || !frame || frame.parent ||
-          frame.url !== pageURL + '#/redact' || host.access?.isBlocked() ||
+          ![pageURL + '#/redact', pageURL + '#/fotokirp'].includes(frame.url) || host.access?.isBlocked() ||
           !(bytes instanceof ArrayBuffer) || bytes.byteLength > 110 * 1024 ** 2) return false;
       const png = Buffer.from(bytes);
       if (png.length < 24 || png.toString('hex', 0, 8) !== '89504e470d0a1a0a' || png.toString('ascii', 12, 16) !== 'IHDR') return false;

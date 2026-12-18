@@ -51,10 +51,10 @@ await pg.waitForTimeout(2600); ok((await typed(pg)) === FULL, 'tamamlanınca tam
 const st = await pg.evaluate(() => { const c = getComputedStyle(document.querySelector('#home-title em')); return [c.fontWeight, c.fontStyle]; }); ok(+st[0] === 600 && st[1] === 'normal', 'Veyra başlığı yarı kalın ve düz (' + st.join(' ') + ')');
 const w = await pg.evaluate(() => { const r = document.querySelector('#home-title').getBoundingClientRect(); return [r.left, r.top]; }); ok(w[0] < 400 && w[1] < 200, 'başlık sol üstte (' + w.map(Math.round).join(',') + ')');
 ok(await pg.evaluate(() => document.querySelectorAll('.home-tool-group').length === 8 && !!document.querySelector('#toolgrid [data-open="statscan"]')), 'Home: 8 kategori başlığı ve StatScan aracı');
-ok(await pg.evaluate(() => [...document.querySelectorAll('.home-tool-group')].map(g => g.querySelectorAll('button.toolcard').length).join(',')) === '8,5,1,7,2,1,1,3', 'Home: araç sayıları kategoriyle eşleşir');
+ok(await pg.evaluate(() => [...document.querySelectorAll('.home-tool-group')].map(g => g.querySelectorAll('button.toolcard').length).join(',')) === '8,5,1,7,2,2,1,3', 'Home: araç sayıları kategoriyle eşleşir');
 ok(await pg.evaluate(() => [...document.querySelectorAll('#side-nav .nav-item[data-cat]')].every((a) => a.querySelector('svg')) && document.querySelectorAll('#side-nav .side-label, #side-nav .nav-item[data-route="statscan"]').length === 0), 'kenar çubuğu: her kategorinin simgesi var, araçlar alt öğe olarak listelenmiyor');
 ok(JSON.stringify(await pg.evaluate(() => [...document.querySelectorAll('#toolgrid h3 a[data-open^="c-"]')].map((e) => e.dataset.open))) === JSON.stringify(['c-guvenlik', 'c-windows', 'c-oyun', 'c-minecraft', 'c-kodlama', 'c-belgeler', 'c-internet', 'c-utility']), 'Home kategori başlıkları aynı sırada');
-ok(await pg.evaluate(() => { const g = (c) => [...document.querySelectorAll('#app-c-' + c + ' .toolcard[data-open]:not(.empty)')].map((b) => b.dataset.open).join(','); return g('guvenlik') === 'statscan,malware-sandbox,imza,paketleyici,ioc,exedump,xorcozucu,peinspect' && g('windows') === 'startup,taskmgr,netmon,ramanaliz,file-holder' && g('oyun') === 'lolcounter' && g('minecraft') === 'jarinspect,texpack,modconv,mccompat,mccrash,mccreator,mc-server' && g('kodlama') === 'compiler,obfuscate' && g('belgeler') === 'ocr' && g('internet') === 'qr' && g('utility') === 'screenshot-archive,translater,redact'; }), 'araçlar doğru kategori sayfasında (Windows: Görev Yöneticisi + Ağ İzleyici + RAM Analizi; Oyun: Blitz; Kodlama: Derleyici + Obfuscate)');
+ok(await pg.evaluate(() => { const g = (c) => [...document.querySelectorAll('#app-c-' + c + ' .toolcard[data-open]:not(.empty)')].map((b) => b.dataset.open).join(','); return g('guvenlik') === 'statscan,malware-sandbox,imza,paketleyici,ioc,exedump,xorcozucu,peinspect' && g('windows') === 'startup,taskmgr,netmon,ramanaliz,file-holder' && g('oyun') === 'lolcounter' && g('minecraft') === 'jarinspect,texpack,modconv,mccompat,mccrash,mccreator,mc-server' && g('kodlama') === 'compiler,obfuscate' && g('belgeler') === 'fotokirp,ocr' && g('internet') === 'qr' && g('utility') === 'screenshot-archive,translater,redact'; }), 'araçlar doğru kategori sayfasında (Windows: Görev Yöneticisi + Ağ İzleyici + RAM Analizi; Oyun: Blitz; Kodlama: Derleyici + Obfuscate)');
 ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); const c = getComputedStyle(t); return document.documentElement.dataset.fx === 'off' || parseFloat(c.paddingRight) > 0 || c.webkitTextFillColor !== 'rgba(0, 0, 0, 0)'; }), 'italik başlığın sağ ucu kesilmez (parlama açıkken sağ dolgu var)');
 {
   const wp = await page({ reducedMotion: 'reduce' }, { width: 1851, height: 982 });
@@ -86,8 +86,8 @@ ok(await pg.evaluate(() => { const t = document.querySelector('#tw .typed'); con
   ok(await fullWidth(), 'Yeni ölçümler grafiğin tamamına yayılır');
   await wp.click('#show-all');
   await wp.waitForSelector('#app-all');
-  ok(await wp.locator('#toolgrid button.toolcard:visible').count() === 28 &&
-    await wp.locator('#toolgrid .home-tool-group:visible').count() === 8, 'Tümü sekiz kategoride 28 aracı açtı');
+  ok(await wp.locator('#toolgrid button.toolcard:visible').count() === 29 &&
+    await wp.locator('#toolgrid .home-tool-group:visible').count() === 8, 'Tümü sekiz kategoride 29 aracı açtı');
   await wp.click('#side-nav [data-route=home]');
   await wp.click('#pin-edit');
   ok(await wp.evaluate(() => {
