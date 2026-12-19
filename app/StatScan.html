@@ -8954,6 +8954,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Dil / Language': 'Dil / Language', 'Kovan arayüzünün dili. StatScan’in analiz ekranları, dönüştürücü raporları ve motor uyarılarının ayrıntıları şimdilik Türkçe kalır. Değişince sayfa yenilenir.': 'Language of the Kovan interface. StatScan’s analysis screens, converter reports and the details of engine warnings stay in Turkish for now. The page reloads when you change it.',
       'Başlangıç': 'Startup', 'Bu bölüm yalnızca masaüstü uygulamasında çalışır; tarayıcı sayfasında ayarlanamaz.': 'This section works only in the desktop app; it cannot be set in a browser page.', 'Bu bölüm yalnızca masaüstü uygulamasında çalışır.': 'This section works only in the desktop app.',
       'Windows ile başlat': 'Start with Windows', 'Bilgisayara giriş yaptığında Kovan otomatik açılır. İstediğin zaman buradan kapatabilirsin.': 'Kovan opens automatically when you sign in to your computer. You can turn it off here at any time.',
+      'Windows entegrasyonu': 'Windows integration', 'Explorer sağ tık menüsü': 'Explorer right-click menu', 'Dosyaya sağ tıklayınca “StatScan ile tara” seçeneği çıkar (exe, dll, jar, zip, betikler vb.). Yalnızca senin Windows kullanıcın için eklenir, yönetici izni gerekmez; kapatınca silinir. Windows 11’de “Daha fazla seçenek göster” altında görünür.': 'Adds a “StatScan ile tara” (scan with StatScan) entry when you right-click a file (exe, dll, jar, zip, scripts, etc.). It is added only for your Windows user, needs no administrator permission, and is removed when you turn it off. On Windows 11 it appears under “Show more options”.',
+      'Explorer’dan açıldı: {0}': 'Opened from Explorer: {0}', 'Explorer’dan {0} dosya açıldı': '{0} files opened from Explorer', 'Explorer’dan gelen dosya taranamadı: {0}': 'File from Explorer could not be scanned: {0}', 'Dosya alınamadı': 'File could not be received',
       'Simge durumunda başlat': 'Start minimized', 'Yalnızca Windows ile otomatik başlayınca uygulanır; pencere görev çubuğunda küçültülmüş açılır.': 'Applies only when it starts automatically with Windows; the window opens minimized in the taskbar.',
       'Güncellemeler': 'Updates', 'Açılışta güncellemeyi denetle': 'Check for updates on launch', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.': 'Shortly after the app opens it looks for a signed update. The package signature is always verified.',
       'Güncellemeleri denetle': 'Check for updates', 'Sonucu ayrı bir pencerede gösterir.': 'Shows the result in a separate window.', 'Şimdi denetle': 'Check now', 'Denetim başarısız.': 'The check failed.', 'Masaüstü ayarları okunamadı.': 'Could not read desktop settings.', 'Ayar uygulanamadı.': 'The setting could not be applied.', 'Ayar uygulanamadı: {0}': 'The setting could not be applied: {0}',
@@ -9655,7 +9657,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.2.1';
+  const KOVAN_VER = '1.2.2';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -15237,6 +15239,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const g2 = sSec('Başlangıç', host ? '' : 'Bu bölüm yalnızca masaüstü uygulamasında çalışır; tarayıcı sayfasında ayarlanamaz.'); const stNote = mk('p', { class: 'snote warn', hidden: true }); stNote.setAttribute('role', 'status');
       const swLogin = sSwitch('login', false, (c) => hostSet('openAtLogin', c)); const swMin = sSwitch('min', false, (c) => hostSet('startMinimized', c));
       g2.append(sRow('login', 'Windows ile başlat', 'Bilgisayara giriş yaptığında Kovan otomatik açılır. İstediğin zaman buradan kapatabilirsin.', swLogin), sRow('min', 'Simge durumunda başlat', 'Yalnızca Windows ile otomatik başlayınca uygulanır; pencere görev çubuğunda küçültülmüş açılır.', swMin), stNote); body.append(g2);
+      const g2b = sSec('Windows entegrasyonu', host ? '' : 'Bu bölüm yalnızca masaüstü uygulamasında çalışır; tarayıcı sayfasında ayarlanamaz.'); const exNote = mk('p', { class: 'snote warn', hidden: true }); exNote.setAttribute('role', 'status');
+      const swExp = sSwitch('exp', false, (c) => hostSet('explorerMenu', c));
+      g2b.append(sRow('exp', 'Explorer sağ tık menüsü', 'Dosyaya sağ tıklayınca “StatScan ile tara” seçeneği çıkar (exe, dll, jar, zip, betikler vb.). Yalnızca senin Windows kullanıcın için eklenir, yönetici izni gerekmez; kapatınca silinir. Windows 11’de “Daha fazla seçenek göster” altında görünür.', swExp), exNote); body.append(g2b);
       const g3 = sSec('Güncellemeler', host ? '' : 'Bu bölüm yalnızca masaüstü uygulamasında çalışır.'); const swAuto = sSwitch('auto', false, (c) => hostSet('autoUpdate', c)); const chk = mk('button', { type: 'button', id: 'st-check' }, 'Şimdi denetle');
       chk.addEventListener('click', async () => {
         chk.disabled = true;
@@ -15248,14 +15253,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         finally { chk.disabled = false; chk.textContent = KT('Şimdi denetle'); }
       });
       g3.append(sRow('auto', 'Açılışta güncellemeyi denetle', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.', swAuto), sRow('check', 'Güncellemeleri denetle', '', chk)); body.append(g3);
-      for (const c of [swLogin, swMin, swAuto, chk]) c.disabled = true;
+      for (const c of [swLogin, swMin, swAuto, chk, swExp]) c.disabled = true;
       const g4 = sSec('Veri'); const rst = mk('button', { type: 'button', id: 'st-reset' }, 'Kovan tercihlerini sıfırla'); let rT = 0;
       rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
       g4.append(sRow('reset', 'Tercihleri sıfırla', 'Tema, kenar çubuğu, kullanıcı adı ve animasyon tercihlerini siler. Tarama sonuçlarına ve dosyalarına dokunmaz.', rst)); body.append(g4);
       const g5 = sSec('Hakkında'); const ab = mk('ul', { class: 'sabout' }); for (const [k, v] of [['Kovan', KOVAN_VER], ['StatScan', StatScan.version || ''], ['Çalışma biçimi', host ? 'Masaüstü uygulaması' : 'Tarayıcı sayfası']]) { const li = mk('li', {}, '<b></b><span></span>'); li.firstChild.textContent = k; li.lastChild.textContent = v; ab.append(li); } g5.append(ab); try { KovanAccess.mountSettings(g5, ab); } catch (e) { /* yalnizca masaustu */ } body.append(g5);
-      async function hostSet(k, c) { c.disabled = true; stNote.hidden = true; try { const r = await host.settingsSet(k, c.checked); if (r && r.error) { c.checked = !c.checked; stNote.hidden = false; stNote.textContent = r.message || 'Ayar uygulanamadı.'; } else hostFill(r); } catch (e) { c.checked = !c.checked; stNote.hidden = false; stNote.textContent = 'Ayar uygulanamadı: ' + (e && e.message ? e.message : e); } syncMin(); }
+      async function hostSet(k, c) { const nt = k === 'explorerMenu' ? exNote : stNote; c.disabled = true; nt.hidden = true; try { const r = await host.settingsSet(k, c.checked); if (r && r.error) { c.checked = !c.checked; nt.hidden = false; nt.textContent = r.message || 'Ayar uygulanamadı.'; } else hostFill(r); } catch (e) { c.checked = !c.checked; nt.hidden = false; nt.textContent = 'Ayar uygulanamadı: ' + (e && e.message ? e.message : e); } if (k === 'explorerMenu') c.disabled = false; syncMin(); }
       function syncMin() { swMin.disabled = !host || !swLogin.checked; }
-      function hostFill(r) { if (!r || r.error) return; swLogin.checked = !!r.openAtLogin; swMin.checked = !!r.startMinimized; swAuto.checked = !!r.autoUpdate; swLogin.disabled = !r.autostart || !r.autostart.supported; swAuto.disabled = false; chk.disabled = false; stNote.hidden = !(r.autostart && !r.autostart.supported); if (!stNote.hidden) stNote.textContent = r.autostart.reason; syncMin(); }
+      function hostFill(r) { if (!r || r.error) return; swLogin.checked = !!r.openAtLogin; swMin.checked = !!r.startMinimized; swAuto.checked = !!r.autoUpdate; swLogin.disabled = !r.autostart || !r.autostart.supported; swAuto.disabled = false; chk.disabled = false; const ex = r.explorerMenu || {}; swExp.checked = !!ex.enabled; swExp.disabled = !ex.supported; exNote.hidden = !!ex.supported || !ex.reason; if (!exNote.hidden) exNote.textContent = ex.reason; stNote.hidden = !(r.autostart && !r.autostart.supported); if (!stNote.hidden) stNote.textContent = r.autostart.reason; syncMin(); }
       S.refresh = async () => { if (S.scalePaint) S.scalePaint(); theme.value = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; palette.value = document.documentElement.dataset.palette || 'amber'; S.collapsed.checked = app.classList.contains('collapsed'); S.typing.checked = LS.get('kovan.typing') !== '0'; S.fx.checked = LS.get('kovan.fx') !== '0'; nm.value = user; if (host) { try { hostFill(await host.settingsGet()); } catch (e) { stNote.hidden = false; stNote.textContent = 'Masaüstü ayarları okunamadı.'; } } };
     }
     function openSettings() { buildSettings(); if (!pal.hidden) palClose(false); S.refresh(); sPrev = document.activeElement; if (hasDlg) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', ''); const f = dlg.querySelector('#st-theme'); if (f) f.focus(); }
@@ -16863,6 +16868,24 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
   $('#cancel').addEventListener('click', () => { cancelled = true; $('#proglabel').textContent = 'İptal ediliyor…'; });
   const drop = $('#drop'), inp = $('#file');
   inp.addEventListener('change', () => { if (inp.files.length) run([...inp.files]); inp.value = ''; });
+  /* Explorer sağ tık menüsü ("StatScan ile tara"): ana süreç doğruladığı dosyaları kuyruğa koyar; buradan mevcut tarama akışına (run) verilir. Dosya hiçbir zaman çalıştırılmaz. */
+  (function shellOpenInit() {
+    const H = window.statscanHost; if (!H || !H.openTake) return; let timer = 0, working = false;
+    const kick = (ms) => { clearTimeout(timer); timer = setTimeout(pump, ms || 0); };
+    async function pump() {
+      if (working) return; if (busy || listing) { kick(1000); return; }
+      working = true; const files = [];
+      try {
+        for (let n = 0; n < 20; n++) { const t = await H.openTake(); const it = t && t.item; if (!it) break; if (it.error || !it.bytes) { toast(it.error || KT('Dosya alınamadı')); continue; } files.push(new File([it.bytes], it.name)); }
+        if (!files.length) return;
+        if (location.hash !== '#/statscan') location.hash = '#/statscan';
+        toast(files.length === 1 ? KT('Explorer’dan açıldı: {0}', files[0].name) : KT('Explorer’dan {0} dosya açıldı', files.length));
+        await run(files);
+      } catch (e) { toast(KT('Explorer’dan gelen dosya taranamadı: {0}', (e && e.message) || e)); } finally { working = false; }
+    }
+    if (H.onOpenFile) H.onOpenFile(() => kick(700)); /* birden çok dosya seçilince Explorer her biri için ayrı komut gönderir: kısa bekleyip tek taramada topla */
+    kick(1200); /* Explorer'dan ilk açılışta bekleyen dosya var mı */
+  })();
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   /* Klasor: taranacak turler (uzantisi farkli olsa da icerik imzasi PE/ZIP/class/PDF/ELF/OLE/RAR/7z/gzip ise alinir) */

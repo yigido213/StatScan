@@ -74,6 +74,8 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   settingsGet: () => call('settings:get'),
   settingsSet: (k, v) => call('settings:set', String(k), v === true),
   settingsCheckUpdate: () => call('settings:checkUpdate'),
+  openTake: () => call('shellopen:take'),
+  onOpenFile: (listener) => { ipcRenderer.on('kovan:open-file', () => listener()); },
   obfTools: () => call('obf:tools'),
   obfSave: (req) => call('obf:save', req),
   obfStart: (req) => call('obf:start', req),

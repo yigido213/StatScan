@@ -86,17 +86,26 @@ function start(ctx) {
     if (!c) { c = { update: { feedUrl: '', auto: true } }; try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(c, null, 2)); } catch (e) { /* yazilamazsa varsayilan */ } }
     const u = c.update && typeof c.update === 'object' ? c.update : {};
     const st = c.startup && typeof c.startup === 'object' ? c.startup : {};
-    return { file: f, feedUrl: typeof u.feedUrl === 'string' && u.feedUrl.trim() ? u.feedUrl.trim() : DEFAULT_FEED, auto: u.auto !== false, startMinimized: st.minimized === true, repo: u.repo !== false };
+    const ig = c.integration && typeof c.integration === 'object' ? c.integration : {};
+    return { file: f, feedUrl: typeof u.feedUrl === 'string' && u.feedUrl.trim() ? u.feedUrl.trim() : DEFAULT_FEED, auto: u.auto !== false, startMinimized: st.minimized === true, repo: u.repo !== false, explorerMenu: ig.explorerMenu === true };
   }
   function saveAppConfig(patch) { /* okuma-degistirme-yazma; baska alanlar korunur */
     const f = userFile('statscan-app.config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) { c = {}; }
     if (typeof c !== 'object') c = {}; c.update = c.update && typeof c.update === 'object' ? c.update : {}; c.startup = c.startup && typeof c.startup === 'object' ? c.startup : {};
     if ('auto' in patch) c.update.auto = !!patch.auto; if ('startMinimized' in patch) c.startup.minimized = !!patch.startMinimized;
+    if ('explorerMenu' in patch) { c.integration = c.integration && typeof c.integration === 'object' ? c.integration : {}; c.integration.explorerMenu = !!patch.explorerMenu; }
     fs.mkdirSync(path.dirname(f), { recursive: true }); const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(c, null, 2)); fs.renameSync(t, f);
   }
   const LOGIN_ARGS = ['--autostart'];
   const autostartSupport = () => (process.platform !== 'win32' && process.platform !== 'darwin' ? { supported: false, reason: 'Oturum açılışında başlatma yalnızca Windows ve macOS’ta desteklenir.' } : !app.isPackaged ? { supported: false, reason: 'Geliştirme modunda (paketlenmemiş) çalışıyor; yalnızca kurulu uygulamada ayarlanabilir.' } : { supported: true, reason: '' });
-  const settingsDeps = { autostartSupport, getLogin: () => app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin, setLogin: (on) => app.setLoginItemSettings({ openAtLogin: !!on, args: LOGIN_ARGS }), getApp: appConfig, setApp: saveAppConfig, checkUpdate: () => checkUpdates(true) };
+  /* Explorer sag tik menusu ("StatScan ile tara"): yalniz kullanici Ayarlar'dan acinca HKCU'ya yazilir; bkz. explorer-menu.js */
+  const EM = require('./explorer-menu.js');
+  const explorerMenu = EM.createExplorerMenu({ packaged: app.isPackaged, execPath: process.execPath });
+  const openQueue = EM.createOpenQueue();
+  openQueue.add(process.argv); /* Explorer'dan ilk acilis: dosya arayuz hazir olunca alinir */
+  const explorerState = async () => { const s = explorerMenu.support(); if (!s.supported) return { supported: false, enabled: false, reason: s.reason }; const st = await explorerMenu.status(); return { supported: true, enabled: st.enabled, reason: '' }; };
+  const setExplorer = async (on) => { const r = on ? await explorerMenu.enable() : await explorerMenu.disable(); if (!r.error) saveAppConfig({ explorerMenu: !!on }); return r; };
+  const settingsDeps = { explorerState, setExplorer, autostartSupport, getLogin: () => app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin, setLogin: (on) => app.setLoginItemSettings({ openAtLogin: !!on, args: LOGIN_ARGS }), getApp: appConfig, setApp: saveAppConfig, checkUpdate: () => checkUpdates(true) };
   function buildService() {
     const engine = D.loadEngine(HTML); let cfg;
     try { cfg = D.loadConfig(configPath()); } catch (e) { showError('StatScan yapılandırması okunamadı', String(e && e.message || e) + '\n\nVarsayılan (güvenli) ayarlarla devam ediliyor.'); cfg = D.loadConfig(null); }
@@ -210,7 +219,10 @@ function start(ctx) {
   }
 
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', (_event, argv) => {
+    let added = 0; try { added = openQueue.add(argv); } catch (e) { /* gecersiz arguman: yoksay */ }
+    if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (added && messageReady && !win.isDestroyed()) win.webContents.send('kovan:open-file'); }
+  });
   /* Blitz mac acilis bindirmesi: League mac baslayinca (oyun disinda -> oyunda gecisinde) kucuk, tiklanamaz-odakli pencere acar.
      Yalniz statik mac oncesi bilgi gosterir (build/not); dusman buyu sayaci YOK. Ayar: lol:ov:get (varsayilan kapali). */
   let selectWindow = null;
@@ -446,7 +458,7 @@ function start(ctx) {
       dataDir: buildRoot,
       build: process.platform === 'win32' ? require('./mc-creator-build.js').createMcBuilder(buildRoot) : undefined
     };
-    host = createHost({ mcCreator, screenshots, chooseFileHolder, mcServers, obfOutputRoot: path.join(app.getPath('documents'), 'StatScan-Cikti'), obfToolsDir: userFile('tools'), storePath: userFile('store.json'), historyPath: userFile('tarama-gecmisi.json'), downloadsDir: app.getPath('downloads'), modsDirs: (() => { const o = []; const ad = app.getPath('appData'); o.push({ label: 'Minecraft mods (.minecraft)', path: path.join(ad, '.minecraft', 'mods') }); return o; })(), chooseFolder: async () => { const r = await dialog.showOpenDialog({ title: 'İzlenecek klasörü seç', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; }, notify: (t, b) => { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title: t, body: b }).show(); } catch (e) { /* yoksay */ } }, service: buildService(), confirm, openExternal: (u) => shell.openExternal(u), showItemInFolder: (p) => shell.showItemInFolder(p), configPath: configPath(), version: ctx.repo ? ctx.version + '+' + ctx.repo.commit.slice(0, 7) : ctx.version, settings: settingsDeps, upd: { fetch: (url, options) => session.defaultSession.fetch(url, options) }, lol: { dataDir: app.getPath('userData') }, flow: { dataDir: app.getPath('userData'), chooseApp: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'Akışa eklenecek uygulamayı seç (.exe / .lnk)', properties: ['openFile'], filters: [{ name: 'Uygulama veya kısayol', extensions: ['exe', 'lnk', 'url'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; }, fileIcon: async (p) => {
+    host = createHost({ mcCreator, screenshots, chooseFileHolder, mcServers, obfOutputRoot: path.join(app.getPath('documents'), 'StatScan-Cikti'), obfToolsDir: userFile('tools'), storePath: userFile('store.json'), historyPath: userFile('tarama-gecmisi.json'), downloadsDir: app.getPath('downloads'), modsDirs: (() => { const o = []; const ad = app.getPath('appData'); o.push({ label: 'Minecraft mods (.minecraft)', path: path.join(ad, '.minecraft', 'mods') }); return o; })(), chooseFolder: async () => { const r = await dialog.showOpenDialog({ title: 'İzlenecek klasörü seç', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; }, notify: (t, b) => { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title: t, body: b }).show(); } catch (e) { /* yoksay */ } }, service: buildService(), confirm, openExternal: (u) => shell.openExternal(u), showItemInFolder: (p) => shell.showItemInFolder(p), configPath: configPath(), version: ctx.repo ? ctx.version + '+' + ctx.repo.commit.slice(0, 7) : ctx.version, settings: settingsDeps, shellOpen: openQueue, upd: { fetch: (url, options) => session.defaultSession.fetch(url, options) }, lol: { dataDir: app.getPath('userData') }, flow: { dataDir: app.getPath('userData'), chooseApp: async () => { const r = await dialog.showOpenDialog(win || undefined, { title: 'Akışa eklenecek uygulamayı seç (.exe / .lnk)', properties: ['openFile'], filters: [{ name: 'Uygulama veya kısayol', extensions: ['exe', 'lnk', 'url'] }, { name: 'Tüm dosyalar', extensions: ['*'] }] }); return r.canceled ? null : r.filePaths[0]; }, fileIcon: async (p) => {
         /* .lnk icin once hedefin/kisayolun kendi simgesi (genel 'kisayol' simgesi gelmesin); olmazsa kisayolun kendisi */
         const tryIcon = async (q) => { try { const im = await app.getFileIcon(q, { size: 'large' }); return im && !im.isEmpty() ? im.toDataURL() : null; } catch (e) { return null; } };
         const fs = require('fs'); const cand = [];
@@ -506,6 +518,7 @@ function start(ctx) {
     try { startGold(); } catch (e) { /* altin bindirmesi acilmadi: ozellik devre disi */ }
     try { host.access && host.access.start(); } catch (e) { /* engelli liste denetimi acilmadi: engel uygulanmaz */ }
     setMenu(); createWindow();
+    if (appConfig().explorerMenu) explorerMenu.ensure().catch(() => { /* menu yeniden yazilamadi: ayar ekranindan tekrar denenir */ });
     startSelectPopup();
     if (ctx.rolledBack) setTimeout(() => showMessage({ type: 'warning', title: 'Güncelleme geri alındı', message: 'Önceki güncelleme kullanılmadı; uygulamayla gelen sürüm açıldı.', detail: String(ctx.rolledBack) }), 1500);
     if (appConfig().auto) setTimeout(() => checkUpdates(false), 10000);

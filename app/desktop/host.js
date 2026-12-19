@@ -4331,21 +4331,24 @@ function createHost(deps) {
   };
   /* Kovan ayarlari (masaustu): yalnizca beyaz listedeki bool anahtarlar; asil islemler deps.settings ile (test icin degistirilebilir) */
   if (deps.settings) {
-    const SK = new Set(['openAtLogin', 'startMinimized', 'autoUpdate']);
-    const snap = () => { const S = deps.settings; const au = S.autostartSupport(); return { desktop: true, platform: process.platform, version: deps.version || '', autostart: au, openAtLogin: au.supported ? !!S.getLogin() : false, startMinimized: !!S.getApp().startMinimized, autoUpdate: !!S.getApp().auto, feedUrl: S.getApp().feedUrl || '' }; };
-    handlers['settings:get'] = async () => { try { return snap(); } catch (e) { return errObj(e); } };
+    const SK = new Set(['openAtLogin', 'startMinimized', 'autoUpdate', 'explorerMenu']);
+    const snap = async () => { const S = deps.settings; const au = S.autostartSupport(); const ex = S.explorerState ? await S.explorerState() : { supported: false, enabled: false, reason: '' }; return { desktop: true, explorerMenu: { supported: !!ex.supported, enabled: !!ex.enabled, reason: ex.reason || '' }, platform: process.platform, version: deps.version || '', autostart: au, openAtLogin: au.supported ? !!S.getLogin() : false, startMinimized: !!S.getApp().startMinimized, autoUpdate: !!S.getApp().auto, feedUrl: S.getApp().feedUrl || '' }; };
+    handlers['settings:get'] = async () => { try { return await snap(); } catch (e) { return errObj(e); } };
     handlers['settings:set'] = async (_e, key, val) => {
       try {
         if (typeof key !== 'string' || !SK.has(key) || typeof val !== 'boolean') return { error: 'bad', message: 'Geçersiz ayar isteği.' };
         const S = deps.settings;
         if (key === 'openAtLogin') { const au = S.autostartSupport(); if (!au.supported) return { error: 'unsupported', message: au.reason }; S.setLogin(val); if (!!S.getLogin() !== val) return { error: 'failed', message: 'İşletim sistemi ayarı uygulamadı; değişiklik yapılmadı.' }; }
         else if (key === 'startMinimized') S.setApp({ startMinimized: val });
+        else if (key === 'explorerMenu') { if (!S.setExplorer) return { error: 'unsupported', message: 'Explorer menüsü bu sürümde kurulamaz.' }; const r = await S.setExplorer(val); if (r && r.error) return r; }
         else S.setApp({ auto: val });
-        return snap();
+        return await snap();
       } catch (e) { return errObj(e); }
     };
     handlers['settings:checkUpdate'] = async () => { try { if (deps.settings.checkUpdate) await deps.settings.checkUpdate(); return { ok: true }; } catch (e) { return errObj(e); } };
   }
+  /* Explorer sag tik menusunden gelen dosyalar: yol arayuzden gelmez, kuyruk ana surecte dogrulanir (bkz. explorer-menu.js) */
+  if (deps.shellOpen) handlers['shellopen:take'] = async () => { try { return deps.shellOpen.take(); } catch (e) { return errObj(e); } };
   /* Java derleyici (yalnizca kullanicinin kendi JDK'si; bkz. COMPMOD) */
   if (deps.compile !== false) { const ch = COMPMOD.createCompileHost({ downloadsDir: deps.downloadsDir, outputBase: deps.compileOutputBase, env: deps.compileEnv, jdkDirs: deps.compileJdkDirs, onlyJdkDirs: deps.compileOnlyJdkDirs, notify: deps.notify, showItemInFolder: deps.showItemInFolder, toolDirs: deps.compileToolDirs, onlyToolDirs: deps.compileOnlyToolDirs }); Object.assign(handlers, ch.handlers); }
   /* Gorev Yoneticisi + Ag Izleyici (salt okunur; bkz. SYSMOD) */

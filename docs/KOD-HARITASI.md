@@ -7,6 +7,14 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - XZ, RAR, 7z ve CAB için yalnızca dış kabuk incelenir. scanBuffer bu biçimleri kısmi tarama olarak raporlar. Kontrol için tools/test/archive-download.mjs kullanılır.
 - app/desktop/host.js içinde removeFolder ilgili klasörün bekleyen işlerini de kaldırır. Geçmiş temizlenirken disk yazımı başarısız olursa kayıtlar korunur. Kontrol için tools/test/watch.cjs kullanılır.
 
+## Explorer sağ tık menüsü ("StatScan ile tara")
+
+- `app/desktop/explorer-menu.js`: `createExplorerMenu` (HKCU kaydı), `createOpenQueue` (Explorer'dan gelen dosya kuyruğu), `parseOpenArgs`. Menü **varsayılan kapalı**; Ayarlar > Windows entegrasyonu anahtarı (`explorerMenu`) açınca `reg.exe` (tam yol, `execFile`, kabuk yok) ile yalnız `HKCU\Software\Classes\SystemFileAssociations\.<uzantı>\shell\KovanStatScan` altına yazar (24 uzantı: `EXTS`), kapatınca siler. Yönetici izni gerekmez. Komut: `"<Kovan.exe>" --statscan-open "%1"`. Yalnız paketli Windows uygulamasında çalışır (`autostartSupport` gibi); ağ (UNC) veya tırnaklı uygulama yolu reddedilir.
+- Akış: Explorer komutu başlatır → ilk açılışta `app.js` `openQueue.add(process.argv)`, çalışan uygulamada `second-instance` olayı `openQueue.add(argv)` + `kovan:open-file`. Yol doğrulaması ana süreçte (mutlak, UNC/aygıt yolu değil, izinli uzantı, düzenli dosya, ≤ 256 MB). Arayüz yol göndermez: `preload` `openTake()` → `shellopen:take` kuyruktan baytları alır. `StatScan.html` `shellOpenInit` (tarama IIFE'sinde `inp` değişim satırının altında) dosyaları 700 ms içinde toplayıp `#/statscan` sayfasında mevcut `run(files)` ile tarar (mod = seçili tarama modu, geçmişe 'manual' yazılır). Dosya çalıştırılmaz.
+- Ayar: `settings:get` artık `explorerMenu: {supported, enabled, reason}` döndürür (durum `reg query` ile okunur, `snap` async). Bayrak `statscan-app.config.json` → `integration.explorerMenu`; true ise açılışta `ensure()` uygulama konumu değiştiyse kaydı yeniden yazar.
+- Windows 11'de klasik `shell` kayıtları "Daha fazla seçenek göster" (Shift+F10) altında görünür; üst menüye girmek için imzalı paket/COM kabuk uzantısı gerekir (yapılmadı).
+- Testler: `explorer-menu.cjs` (sahte reg.exe, kuyruk/yol doğrulama, ayar köprüleri), `ui-explorer-open.mjs` (Ayarlar anahtarı + Explorer'dan gelen dosyanın taranması, çoklu dosya, hata bildirimi). DENENMEDİ: gerçek Windows kaydı/Explorer, `reg.exe /d` içindeki tırnaklı komutun gerçek reg.exe tarafından beklenen biçimde yazılması, Windows 11 menü yerleşimi.
+
 ## Orbit ve Veyra
 
 - Orbit aksiyonları kovan.orbit.actions anahtarında araç veya komut kimliği olarak saklanır. makePlanet kürenin dokusunu ve yüzey normallerini önceden hesaplar. Sürükleme iki eksende çalışır.
