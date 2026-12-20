@@ -21,10 +21,22 @@ const CLASSIC_KEY = 'HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50
 function parseOpenArgs(argv) {
   const out = []; const a = Array.isArray(argv) ? argv : [];
   const clean = (v) => v.trim().replace(/^"+|"+$/g, ''); /* Electron ikinci kopya argumanini tirnakli verirse tirnaklari at */
+  const add = (v) => { const c = clean(v); if (c && !out.includes(c) && out.length < MAX_QUEUE) out.push(c); };
+  let hasFlag = false;
   for (let i = 0; i < a.length && out.length < MAX_QUEUE; i++) {
     const s = a[i]; if (typeof s !== 'string') continue;
-    if (s === FLAG) { if (typeof a[i + 1] === 'string') { out.push(clean(a[i + 1])); i++; } }
-    else if (s.startsWith(FLAG + '=')) out.push(clean(s.slice(FLAG.length + 1)));
+    if (s === FLAG) { hasFlag = true; const n = a[i + 1]; if (typeof n === 'string' && !n.startsWith('--')) { add(n); i++; } }
+    else if (s.startsWith(FLAG + '=')) { hasFlag = true; add(s.slice(FLAG.length + 1)); }
+  }
+  /* Electron ikinci kopyada kendi anahtarlarini (--allow-file-access-from-files vb.) bayragin ile yolun arasina koyabilir:
+     bayrak varsa, anahtar olmayan ve izinli uzantili tam yollari da al (ilk oge calistirilabilir dosyanin kendisidir, atlanir). */
+  if (hasFlag) {
+    const exts = new Set(EXTS);
+    for (let i = 1; i < a.length && out.length < MAX_QUEUE; i++) {
+      const c = typeof a[i] === 'string' ? clean(a[i]) : ''; if (!c || c.startsWith('-')) continue;
+      if (!/^(?:[A-Za-z]:[\\/]|\\\\)/.test(c)) continue;
+      const m = /\.([A-Za-z0-9]+)$/.exec(c); if (m && exts.has(m[1].toLowerCase())) add(c);
+    }
   }
   return out;
 }
