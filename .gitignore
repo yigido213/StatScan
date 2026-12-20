@@ -1,1 +1,3 @@
 tools/data/mc-manifests/
+shellext/dist/
+shellext/build/

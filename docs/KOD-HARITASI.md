@@ -20,6 +20,11 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - Çözüm: Ayarlar > Windows entegrasyonu > "Klasik sağ tık menüsü (Windows 11)" (varsayılan KAPALI). `explorer-menu.js` `enableClassic/disableClassic/classicStatus/classicSupport`: yalnız `HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32` boş varsayılan değer. Kapatınca CLSID anahtarı silinir. Build >= 22000 şartı. Etki: TÜM programların sağ tık menüsü klasik olur; Gezgin yeniden başlayınca (veya oturum açılınca) geçerli. Durum kayıt defterinden okunur (app.js'te ayrıca ayar tutulmaz). host.js `settings:set` anahtarı `classicMenu`, `settings:get` -> `classicMenu`.
 - Testler: `explorer-menu.cjs` (klasik bölümü), `ui-explorer-open.mjs`.
 
+### Windows 11 ÜST DÜZEY sağ tık menüsü (shellext/, uygulamadan AYRI paket)
+- `shellext/`: `src/StatScanMenu.cpp` (C++ `IExplorerCommand` COM DLL; dosyayı okumaz/çalıştırmaz, yalnız `Kovan.exe --statscan-open "<yol>"` başlatır; exe yolu `HKCU\Software\Kovan\StatScanMenu\ExePath`), `AppxManifest.xml.in` + `build_msix.py` (seyrek/sparse MSIX'i elle üretir: manifest + blockmap + content types; `osslsigncode` ile imzalar), `build.sh` (mingw-w64 ile derler, her derlemede yeni self-signed sertifika, `.pfx` zip'e/repoya girmez), `install.ps1`/`uninstall.ps1`.
+- `app/` altında DEĞİL: `.dll/.msix/.exe` güncelleme kanalından geçmez → Kovan güncellemesiyle gelmez, kullanıcıya zip olarak verilir (`shellext/dist/`, git'te yok). Kurulumda yalnız sertifika için yönetici izni ister.
+- DENENMEDİ (Linux'ta derlendi): gerçek Windows 11'de sparse paket kaydı, Gezgin'de menünün görünmesi, simge, çok dosya seçimi. Doğrulananlar: DLL derlenir ve `DllGetClassObject/DllCanUnloadNow` dışa aktarır, manifest XML geçerli, imza kendi sertifikasına karşı doğrulanır.
+
 ## Orbit ve Veyra
 
 - Orbit aksiyonları kovan.orbit.actions anahtarında araç veya komut kimliği olarak saklanır. makePlanet kürenin dokusunu ve yüzey normallerini önceden hesaplar. Sürükleme iki eksende çalışır.

@@ -1,0 +1,4 @@
+LIBRARY StatScanMenu
+EXPORTS
+  DllGetClassObject PRIVATE
+  DllCanUnloadNow PRIVATE
