@@ -37,7 +37,16 @@ Copy-Item (Join-Path $here 'StatScanMenu.dll'), (Join-Path $here 'StatScanMenuHo
 New-Item -Path 'HKCU:\Software\Kovan\StatScanMenu' -Force | Out-Null
 Set-ItemProperty -Path 'HKCU:\Software\Kovan\StatScanMenu' -Name 'ExePath' -Value $KovanExe
 # 4) Seyrek paketi kaydet
-try { Add-AppxPackage -Path (Join-Path $here 'StatScanMenu.msix') -ExternalLocation $dir -ErrorAction Stop } catch { Write-Host ('Paket kaydedilemedi: ' + $_.Exception.Message) -ForegroundColor Red; Write-Host 'Bu yaziyi (ve varsa ActivityId satirini) Claude ye gonder.'; exit 1 }
+try { Add-AppxPackage -Path (Join-Path $here 'StatScanMenu.msix') -ExternalLocation $dir -ErrorAction Stop }
+catch {
+  $msg = $_.Exception.Message
+  Write-Host ('Paket kaydedilemedi: ' + $msg) -ForegroundColor Red
+  if ($msg -match '\[ActivityId\]\s*([0-9a-fA-F-]{36})' -or $msg -match 'ActivityID\s+([0-9a-fA-F-]{36})') {
+    Write-Host '--- Ayrintili kayit (Claude ye gonder) ---'
+    try { Get-AppPackageLog -ActivityID $Matches[1] | ForEach-Object { $_.Message } | Select-String -Pattern 'error|fail|manifest|schema|invalid|0x' | Select-Object -First 40 | ForEach-Object { Write-Host $_.Line } } catch { Write-Host ('Kayit okunamadi: ' + $_.Exception.Message) }
+  }
+  exit 1
+}
 # 5) Gezgini yeniden baslat
 Write-Host 'Windows Gezgini yeniden baslatiliyor...'
 Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800
