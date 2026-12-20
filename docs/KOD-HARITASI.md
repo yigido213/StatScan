@@ -15,6 +15,11 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - Windows 11'de klasik `shell` kayıtları "Daha fazla seçenek göster" (Shift+F10) altında görünür; üst menüye girmek için imzalı paket/COM kabuk uzantısı gerekir (yapılmadı).
 - Testler: `explorer-menu.cjs` (sahte reg.exe, kuyruk/yol doğrulama, ayar köprüleri), `ui-explorer-open.mjs` (Ayarlar anahtarı + Explorer'dan gelen dosyanın taranması, çoklu dosya, hata bildirimi). DENENMEDİ: gerçek Windows kaydı/Explorer, `reg.exe /d` içindeki tırnaklı komutun gerçek reg.exe tarafından beklenen biçimde yazılması, Windows 11 menü yerleşimi.
 
+### Windows 11 klasik menü anahtarı (Kovan 1.2.3)
+- Windows 11'de `shell\<verb>` kayıtları yalnız "Daha fazla seçenek göster" altında çıkar. Üst düzey menü için imzalı sparse MSIX + `IExplorerCommand` DLL'i gerekir; `app/` güncelleme kanalı `.dll/.exe/.msix` taşıyamadığı için YAPILMADI.
+- Çözüm: Ayarlar > Windows entegrasyonu > "Klasik sağ tık menüsü (Windows 11)" (varsayılan KAPALI). `explorer-menu.js` `enableClassic/disableClassic/classicStatus/classicSupport`: yalnız `HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32` boş varsayılan değer. Kapatınca CLSID anahtarı silinir. Build >= 22000 şartı. Etki: TÜM programların sağ tık menüsü klasik olur; Gezgin yeniden başlayınca (veya oturum açılınca) geçerli. Durum kayıt defterinden okunur (app.js'te ayrıca ayar tutulmaz). host.js `settings:set` anahtarı `classicMenu`, `settings:get` -> `classicMenu`.
+- Testler: `explorer-menu.cjs` (klasik bölümü), `ui-explorer-open.mjs`.
+
 ## Orbit ve Veyra
 
 - Orbit aksiyonları kovan.orbit.actions anahtarında araç veya komut kimliği olarak saklanır. makePlanet kürenin dokusunu ve yüzey normallerini önceden hesaplar. Sürükleme iki eksende çalışır.

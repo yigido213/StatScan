@@ -4331,8 +4331,8 @@ function createHost(deps) {
   };
   /* Kovan ayarlari (masaustu): yalnizca beyaz listedeki bool anahtarlar; asil islemler deps.settings ile (test icin degistirilebilir) */
   if (deps.settings) {
-    const SK = new Set(['openAtLogin', 'startMinimized', 'autoUpdate', 'explorerMenu']);
-    const snap = async () => { const S = deps.settings; const au = S.autostartSupport(); const ex = S.explorerState ? await S.explorerState() : { supported: false, enabled: false, reason: '' }; return { desktop: true, explorerMenu: { supported: !!ex.supported, enabled: !!ex.enabled, reason: ex.reason || '' }, platform: process.platform, version: deps.version || '', autostart: au, openAtLogin: au.supported ? !!S.getLogin() : false, startMinimized: !!S.getApp().startMinimized, autoUpdate: !!S.getApp().auto, feedUrl: S.getApp().feedUrl || '' }; };
+    const SK = new Set(['openAtLogin', 'startMinimized', 'autoUpdate', 'explorerMenu', 'classicMenu']);
+    const snap = async () => { const S = deps.settings; const au = S.autostartSupport(); const ex = S.explorerState ? await S.explorerState() : { supported: false, enabled: false, reason: '' }; const cl = S.classicState ? await S.classicState() : { supported: false, enabled: false, reason: '' }; return { desktop: true, classicMenu: { supported: !!cl.supported, enabled: !!cl.enabled, reason: cl.reason || '' }, explorerMenu: { supported: !!ex.supported, enabled: !!ex.enabled, reason: ex.reason || '' }, platform: process.platform, version: deps.version || '', autostart: au, openAtLogin: au.supported ? !!S.getLogin() : false, startMinimized: !!S.getApp().startMinimized, autoUpdate: !!S.getApp().auto, feedUrl: S.getApp().feedUrl || '' }; };
     handlers['settings:get'] = async () => { try { return await snap(); } catch (e) { return errObj(e); } };
     handlers['settings:set'] = async (_e, key, val) => {
       try {
@@ -4341,6 +4341,7 @@ function createHost(deps) {
         if (key === 'openAtLogin') { const au = S.autostartSupport(); if (!au.supported) return { error: 'unsupported', message: au.reason }; S.setLogin(val); if (!!S.getLogin() !== val) return { error: 'failed', message: 'İşletim sistemi ayarı uygulamadı; değişiklik yapılmadı.' }; }
         else if (key === 'startMinimized') S.setApp({ startMinimized: val });
         else if (key === 'explorerMenu') { if (!S.setExplorer) return { error: 'unsupported', message: 'Explorer menüsü bu sürümde kurulamaz.' }; const r = await S.setExplorer(val); if (r && r.error) return r; }
+        else if (key === 'classicMenu') { if (!S.setClassic) return { error: 'unsupported', message: 'Klasik menü bu sürümde ayarlanamaz.' }; const r = await S.setClassic(val); if (r && r.error) return r; }
         else S.setApp({ auto: val });
         return await snap();
       } catch (e) { return errObj(e); }

@@ -14,6 +14,8 @@ const MAX_QUEUE = 20;
 const MAX_PATH = 2048;
 const BASE = 'HKCU\\Software\\Classes\\SystemFileAssociations\\';
 const keyOf = (ext) => BASE + '.' + ext + '\\shell\\' + VERB;
+/* Windows 11'de sag tik menusunu dogrudan klasik (eski) bicimde acan, kullanici-bazli tek anahtar. Silinince Windows 11 menusu geri gelir. */
+const CLASSIC_KEY = 'HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}';
 
 /* Komut satirindan "--statscan-open <yol>" (veya "--statscan-open=<yol>") degerlerini toplar. */
 function parseOpenArgs(argv) {
@@ -119,7 +121,30 @@ function createExplorerMenu(opts) {
     const st = await status(); if (st.enabled && !st.stale) return { ok: true, unchanged: true };
     return enable();
   }
-  return { support, status, enable, disable, ensure, command, _keyOf: keyOf };
+  /* Windows 11 klasik sag tik menusu: yalniz build >= 22000'de anlamli. Degisiklik Gezgin yeniden baslayinca (veya oturum acilinca) gecerli olur. */
+  function classicSupport() {
+    if (plat !== 'win32') return { supported: false, reason: 'Klasik sağ tık menüsü yalnızca Windows 11’de ayarlanır.' };
+    const m = /^\d+\.\d+\.(\d+)/.exec(String(o.osRelease || (() => { try { return require('os').release(); } catch (e) { return ''; } })()));
+    if (!m || Number(m[1]) < 22000) return { supported: false, reason: 'Bu ayar yalnızca Windows 11’de anlamlıdır (Windows 10 zaten klasik menüyü kullanır).' };
+    return { supported: true, reason: '' };
+  }
+  async function classicStatus() {
+    try { const r = await run(['query', CLASSIC_KEY + '\\InprocServer32']); return { enabled: !!r && r.code === 0 }; } catch (e) { return { enabled: false }; }
+  }
+  async function enableClassic() {
+    const s = classicSupport(); if (!s.supported) return { error: 'unsupported', message: s.reason };
+    const r = await run(['add', CLASSIC_KEY + '\\InprocServer32', '/ve', '/d', '', '/f']);
+    if (!r || r.code !== 0) return { error: 'failed', message: 'Klasik menü kaydedilemedi: ' + String((r && (r.stderr || r.stdout)) || 'reg.exe hata verdi').trim().slice(0, 160) };
+    const st = await classicStatus(); if (!st.enabled) return { error: 'failed', message: 'Kayıt yazıldı ama doğrulanamadı.' };
+    return { ok: true, restart: true };
+  }
+  async function disableClassic() {
+    const s = classicSupport(); if (!s.supported) return { error: 'unsupported', message: s.reason };
+    await run(['delete', CLASSIC_KEY, '/f']);
+    const st = await classicStatus(); if (st.enabled) return { error: 'failed', message: 'Anahtar silinemedi; HKCU\\Software\\Classes\\CLSID altındaki {86ca1aa0-34aa-4e8b-a509-50c905bae2a2} anahtarını elle silebilirsin.' };
+    return { ok: true, restart: true };
+  }
+  return { support, status, enable, disable, ensure, command, classicSupport, classicStatus, enableClassic, disableClassic, _keyOf: keyOf, CLASSIC_KEY };
 }
 
 module.exports = { parseOpenArgs, createOpenQueue, createExplorerMenu, EXTS, FLAG, LABEL, VERB, MAX_BYTES, MAX_QUEUE };

@@ -105,7 +105,9 @@ function start(ctx) {
   openQueue.add(process.argv); /* Explorer'dan ilk acilis: dosya arayuz hazir olunca alinir */
   const explorerState = async () => { const s = explorerMenu.support(); if (!s.supported) return { supported: false, enabled: false, reason: s.reason }; const st = await explorerMenu.status(); return { supported: true, enabled: st.enabled, reason: '' }; };
   const setExplorer = async (on) => { const r = on ? await explorerMenu.enable() : await explorerMenu.disable(); if (!r.error) saveAppConfig({ explorerMenu: !!on }); return r; };
-  const settingsDeps = { explorerState, setExplorer, autostartSupport, getLogin: () => app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin, setLogin: (on) => app.setLoginItemSettings({ openAtLogin: !!on, args: LOGIN_ARGS }), getApp: appConfig, setApp: saveAppConfig, checkUpdate: () => checkUpdates(true) };
+  const classicState = async () => { const s = explorerMenu.classicSupport(); if (!s.supported) return { supported: false, enabled: false, reason: s.reason }; const st = await explorerMenu.classicStatus(); return { supported: true, enabled: st.enabled, reason: '' }; };
+  const setClassic = (on) => (on ? explorerMenu.enableClassic() : explorerMenu.disableClassic());
+  const settingsDeps = { explorerState, setExplorer, classicState, setClassic, autostartSupport, getLogin: () => app.getLoginItemSettings({ args: LOGIN_ARGS }).openAtLogin, setLogin: (on) => app.setLoginItemSettings({ openAtLogin: !!on, args: LOGIN_ARGS }), getApp: appConfig, setApp: saveAppConfig, checkUpdate: () => checkUpdates(true) };
   function buildService() {
     const engine = D.loadEngine(HTML); let cfg;
     try { cfg = D.loadConfig(configPath()); } catch (e) { showError('StatScan yapılandırması okunamadı', String(e && e.message || e) + '\n\nVarsayılan (güvenli) ayarlarla devam ediliyor.'); cfg = D.loadConfig(null); }

@@ -8,11 +8,11 @@ const isOpen = (pg) => pg.evaluate(() => document.querySelector('#settings').ope
 /* sahte köprü: kuyruk window.__queue (dosya/hata öğeleri), olay dinleyicisi window.__fire() ile tetiklenir */
 const fake = () => {
   window.__calls = []; window.__queue = []; window.__takes = 0; window.__listeners = [];
-  const st = { openAtLogin: false, startMinimized: false, autoUpdate: true, autostart: { supported: true, reason: '' }, explorerMenu: { supported: true, enabled: false, reason: '' } }; window.__st = st;
+  const st = { openAtLogin: false, startMinimized: false, autoUpdate: true, autostart: { supported: true, reason: '' }, explorerMenu: { supported: true, enabled: false, reason: '' }, classicMenu: { supported: true, enabled: false, reason: '' } }; window.__st = st;
   window.__fire = () => window.__listeners.forEach((f) => f());
   window.statscanHost = Object.freeze({
     desktop: true, settingsGet: async () => JSON.parse(JSON.stringify(st)),
-    settingsSet: async (k, v) => { window.__calls.push([k, v]); if (k === 'explorerMenu') { if (window.__fail) return { error: 'failed', message: 'Kayıt yazılamadı (sahte)' }; st.explorerMenu = { ...st.explorerMenu, enabled: v }; return JSON.parse(JSON.stringify(st)); } st[k] = v; return JSON.parse(JSON.stringify(st)); },
+    settingsSet: async (k, v) => { window.__calls.push([k, v]); if (k === 'classicMenu') { st.classicMenu = { ...st.classicMenu, enabled: v }; return JSON.parse(JSON.stringify(st)); } if (k === 'explorerMenu') { if (window.__fail) return { error: 'failed', message: 'Kayıt yazılamadı (sahte)' }; st.explorerMenu = { ...st.explorerMenu, enabled: v }; return JSON.parse(JSON.stringify(st)); } st[k] = v; return JSON.parse(JSON.stringify(st)); },
     settingsCheckUpdate: async () => ({ ok: true }), storeGet: async () => null, storeSet: async () => ({}), watchSuggest: async () => [], watchLog: async () => ({ log: [], folders: [] }), watchTake: async () => ({ item: null }), watchSet: async () => ({}),
     status: async () => ({ available: false, reasons: [{ title: 'test' }] }), info: async () => ({}),
     openTake: async () => { window.__takes++; const it = window.__queue.shift(); return { item: it || null }; }, onOpenFile: (f) => { window.__listeners.push(f); }
@@ -38,6 +38,12 @@ await pg.evaluate(() => { window.__fail = true; }); await pg.setChecked('#st-exp
 ok(!(await pg.isChecked('#st-exp')) && /Kayıt yazılamadı/.test(await pg.textContent('#settings')) && !(await pg.isDisabled('#st-exp')), 'kayıt yazılamazsa anahtar geri döner, hata gösterilir, tekrar denenebilir');
 ok(pg.errs.length === 0, 'ayar akışında hata yok ' + pg.errs.join('|'));
 
+// Windows 11 klasik menü anahtarı (ayarlar penceresi açık)
+ok(await pg.isVisible('#st-cls') && !(await pg.isDisabled('#st-cls')) && !(await pg.isChecked('#st-cls')), 'klasik menü anahtarı var, varsayılan kapalı');
+await pg.setChecked('#st-cls', true); await pg.waitForTimeout(150);
+ok(await pg.isChecked('#st-cls') && await pg.evaluate(() => window.__calls.some((c) => c[0] === 'classicMenu' && c[1] === true)) && /Windows Gezgini/.test(await pg.textContent('#settings')), 'açılınca köprüye classicMenu=true gider ve Gezgin yeniden başlatma notu görünür');
+await pg.setChecked('#st-cls', false); await pg.waitForTimeout(150);
+ok(!(await pg.isChecked('#st-cls')) && await pg.evaluate(() => window.__calls.some((c) => c[0] === 'classicMenu' && c[1] === false)), 'kapanınca classicMenu=false gider');
 // desteklenmeyen (geliştirme/Windows dışı)
 pg = await mkpage(fake, '#/home'); // aynı köprü; sonra desteği kapat
 await pg.evaluate(() => { window.__st.explorerMenu = { supported: false, enabled: false, reason: 'Geliştirme modunda (paketlenmemiş) çalışıyor' }; });

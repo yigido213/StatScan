@@ -106,5 +106,25 @@ function fakeReg(init) {
   /* kaynak taramasi: kabuk/exec yok */
   const src = require('fs').readFileSync(path.join(__dirname, '../../app/desktop/explorer-menu.js'), 'utf8');
   ok(!/shell\s*:\s*true|child_process'\)\.exec\(|execSync|spawnSync|\beval\(|new Function/.test(src) && /execFile\(regPath, args/.test(src), 'kaynak: kabuk/exec/eval yok, yalnız execFile(reg.exe, dizi)');
+  /* ---- Windows 11 klasik menu anahtari ---- */
+  {
+    const W11 = '10.0.22631', W10 = '10.0.19045'; const CK = 'hkcu\\software\\classes\\clsid\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}';
+    const rc = fakeReg(); const mc = mk(rc, { osRelease: W11 });
+    ok(mc.classicSupport().supported && !mk(rc, { osRelease: W10 }).classicSupport().supported && !mk(rc, { osRelease: '' }).classicSupport().supported && !mk(rc, { platform: 'linux', osRelease: W11 }).classicSupport().supported, 'klasik: yalnız Windows 11 (build >= 22000)');
+    ok((await mk(rc, { osRelease: W10 }).enableClassic()).error === 'unsupported' && rc.st.calls.length === 0, 'klasik: Windows 10 da reg.exe çağrılmaz');
+    ok((await mc.classicStatus()).enabled === false, 'klasik: başlangıçta kapalı');
+    const ec = await mc.enableClassic(); ok(ec.ok === true && ec.restart === true, 'klasik: açılır, Gezgin yeniden başlatma bilgisi döner');
+    const call = rc.st.calls.find((a) => a[0] === 'add'); ok(call && call[1] === 'HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32' && call.join('|').endsWith('/ve|/d||/f'), 'klasik: yalnız HKCU CLSID InprocServer32, boş varsayılan değer');
+    ok(rc.st.calls.every((a) => /^HKCU\\/i.test(a[1])) && ![...rc.st.keys.keys()].some((k) => !k.startsWith(CK)), 'klasik: HKLM/başka anahtara dokunmaz');
+    ok((await mc.classicStatus()).enabled === true, 'klasik: açık görünür');
+    const dc = await mc.disableClassic(); ok(dc.ok === true && rc.st.keys.size === 0 && (await mc.classicStatus()).enabled === false, 'klasik: kapatınca anahtar tümüyle silinir');
+    const rf = fakeReg(); rf.st.failOn = () => true; const ef = await mk(rf, { osRelease: W11 }).enableClassic(); ok(ef.error === 'failed' && /Access is denied/.test(ef.message), 'klasik: reg.exe hata verirse hata döner');
+    /* host bağlantısı */
+    const cs = { on: false }; const hc = createHost({ service: { closeAll() {} }, settings: { autostartSupport: () => ({ supported: true, reason: '' }), getLogin: () => false, getApp: () => ({}), setApp() {}, classicState: async () => ({ supported: true, enabled: cs.on, reason: '' }), setClassic: async (v) => { cs.on = v; return { ok: true }; } } }).handlers;
+    let gg = await hc['settings:get'](); ok(gg.classicMenu && gg.classicMenu.supported === true && gg.classicMenu.enabled === false, 'settings:get: classicMenu kapalı');
+    gg = await hc['settings:set']({}, 'classicMenu', true); ok(gg.classicMenu.enabled === true, 'settings:set classicMenu=true');
+    ok((await hc['settings:set']({}, 'classicMenu', 'evet')).error === 'bad', 'classicMenu: boolean olmayan değer reddedilir');
+    const nc = createHost({ service: { closeAll() {} }, settings: { autostartSupport: () => ({ supported: true, reason: '' }), getLogin: () => false, getApp: () => ({}), setApp() {} } }).handlers; ok((await nc['settings:set']({}, 'classicMenu', true)).error === 'unsupported', 'setClassic yoksa unsupported');
+  }
   console.log(bad ? bad + ' HATA' : 'tüm testler geçti'); process.exit(bad ? 1 : 0);
 })().catch((x) => { console.log('FAIL ' + x.stack); process.exit(1); });
