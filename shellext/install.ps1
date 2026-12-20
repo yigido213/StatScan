@@ -6,8 +6,14 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ([Environment]::OSVersion.Version.Build -lt 22000) { Write-Host 'Bu uzanti yalnizca Windows 11 icindir.' -ForegroundColor Yellow; exit 1 }
 function Find-Kovan {
+  # 1) Kovan'in Ayarlar'dan yazdigi "StatScan ile tara" kaydi en guvenilir kaynak (calisan Kovan'in yolu)
+  try {
+    $cmd = (Get-ItemProperty 'HKCU:\Software\Classes\SystemFileAssociations\.exe\shell\KovanStatScan\command' -ErrorAction Stop).'(default)'
+    if ($cmd -match '^"([^"]+)"') { if (Test-Path $Matches[1]) { return $Matches[1] } }
+  } catch { }
+  # 2) Kurulu klasorlerde ara (gecici klasorler haric)
   $c = @()
-  foreach ($r in @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA")) { if ($r -and (Test-Path $r)) { $c += Get-ChildItem -Path $r -Filter 'Kovan*.exe' -Recurse -Depth 3 -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'unins|Setup|Update' } } }
+  foreach ($r in @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)})) { if ($r -and (Test-Path $r)) { $c += Get-ChildItem -Path $r -Filter 'Kovan*.exe' -Recurse -Depth 3 -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'unins|Setup|Update' } } }
   $c | Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $KovanExe) { $KovanExe = Find-Kovan }
@@ -31,7 +37,7 @@ Copy-Item (Join-Path $here 'StatScanMenu.dll'), (Join-Path $here 'StatScanMenuHo
 New-Item -Path 'HKCU:\Software\Kovan\StatScanMenu' -Force | Out-Null
 Set-ItemProperty -Path 'HKCU:\Software\Kovan\StatScanMenu' -Name 'ExePath' -Value $KovanExe
 # 4) Seyrek paketi kaydet
-Add-AppxPackage -Path (Join-Path $here 'StatScanMenu.msix') -ExternalLocation $dir
+try { Add-AppxPackage -Path (Join-Path $here 'StatScanMenu.msix') -ExternalLocation $dir -ErrorAction Stop } catch { Write-Host ('Paket kaydedilemedi: ' + $_.Exception.Message) -ForegroundColor Red; Write-Host 'Bu yaziyi (ve varsa ActivityId satirini) Claude\'a gonder.'; exit 1 }
 # 5) Gezgini yeniden baslat
 Write-Host 'Windows Gezgini yeniden baslatiliyor...'
 Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800

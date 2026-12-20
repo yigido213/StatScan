@@ -7,7 +7,7 @@ out, pfx, pw = sys.argv[1], sys.argv[2], sys.argv[3]
 here = os.path.dirname(os.path.abspath(__file__))
 EXTS = ['exe','dll','sys','scr','ocx','cpl','msi','jar','zip','7z','rar','apk','bat','cmd','ps1','vbs','vbe','js','jse','wsf','hta','docm','xlsm','pptm']
 CLSID = '{7B1E4C2A-5D3F-4A8B-9C61-2E0F8A4D7B35}'
-items = '\n'.join('            <desktop4:ItemType Type=".%s">\n              <desktop4:Verb Id="StatScanScan" Clsid="%s" />\n            </desktop4:ItemType>' % (e, CLSID.strip('{}')) for e in EXTS)
+items = '\n'.join('            <desktop5:ItemType Type=".%s">\n              <desktop5:Verb Id="StatScanScan" Clsid="%s" />\n            </desktop5:ItemType>' % (e, CLSID.strip('{}')) for e in EXTS)
 manifest = open(os.path.join(here, 'AppxManifest.xml.in'), encoding='utf-8').read().replace('@@ITEMTYPES@@', items).encode('utf-8')
 from PIL import Image, ImageDraw
 def logo(size):
