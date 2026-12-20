@@ -24,13 +24,14 @@ def block(name, data):
     blocks = ''.join('<Block Hash="%s" />' % base64.b64encode(hashlib.sha256(data[i:i + 65536]).digest()).decode() for i in range(0, max(len(data), 1), 65536))
     return '<File Name="%s" Size="%d" LfhSize="%d">%s</File>' % (escape(name.replace('/', '\\')), len(data), lfh, blocks)
 bm = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<BlockMap xmlns="http://schemas.microsoft.com/appx/2010/blockmap" HashMethod="http://www.w3.org/2001/04/xmlenc#sha256">' + ''.join(block(n, d) for n, d in files) + '</BlockMap>').encode('utf-8')
-ct = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png" /><Default Extension="xml" ContentType="application/vnd.ms-appx.xml" />'
+ct = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png" />'
       '<Override PartName="/AppxManifest.xml" ContentType="application/vnd.ms-appx.manifest+xml" /><Override PartName="/AppxBlockMap.xml" ContentType="application/vnd.ms-appx.blockmap+xml" />'
-      '<Override PartName="/AppxSignature.p7x" ContentType="application/vnd.ms-appx.signature" /></Types>').encode('utf-8')
+      '</Types>').encode('utf-8')
 os.makedirs(out, exist_ok=True)
 unsigned = os.path.join(out, 'StatScanMenu.unsigned.msix'); signed = os.path.join(out, 'StatScanMenu.msix')
 with zipfile.ZipFile(unsigned, 'w', zipfile.ZIP_STORED) as z:
     for n, d in files + [('AppxBlockMap.xml', bm), ('[Content_Types].xml', ct)]:
-        zi = zipfile.ZipInfo(n, (2020, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_STORED; z.writestr(zi, d)
+        zi = zipfile.ZipInfo(n, (2020, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_DEFLATED if n == '[Content_Types].xml' else zipfile.ZIP_STORED  # osslsigncode 2.8 [Content_Types].xml'i deflate yazar; yontem alani 'stored' kalirsa zip bozulur
+        zi.create_system = 0; zi.external_attr = 0; z.writestr(zi, d)
 subprocess.check_call(['osslsigncode', 'sign', '-pkcs12', pfx, '-pass', pw, '-n', 'Kovan StatScan sağ tık menüsü', '-h', 'sha256', '-in', unsigned, '-out', signed])
 os.remove(unsigned); print('imzalandi:', signed)

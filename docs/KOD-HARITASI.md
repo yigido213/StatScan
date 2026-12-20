@@ -23,6 +23,7 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 ### Windows 11 ÜST DÜZEY sağ tık menüsü (shellext/, uygulamadan AYRI paket)
 - `shellext/`: `src/StatScanMenu.cpp` (C++ `IExplorerCommand` COM DLL; dosyayı okumaz/çalıştırmaz, yalnız `Kovan.exe --statscan-open "<yol>"` başlatır; exe yolu `HKCU\Software\Kovan\StatScanMenu\ExePath`), `AppxManifest.xml.in` + `build_msix.py` (seyrek/sparse MSIX'i elle üretir: manifest + blockmap + content types; `osslsigncode` ile imzalar), `build.sh` (mingw-w64 ile derler, her derlemede yeni self-signed sertifika, `.pfx` zip'e/repoya girmez), `install.ps1`/`uninstall.ps1`.
 - `app/` altında DEĞİL: `.dll/.msix/.exe` güncelleme kanalından geçmez → Kovan güncellemesiyle gelmez, kullanıcıya zip olarak verilir (`shellext/dist/`, git'te yok). Kurulumda yalnız sertifika için yönetici izni ister.
+- Bilinen tuzak: osslsigncode 2.8 `[Content_Types].xml`'i yeniden yazarken veriyi deflate eder; giriş 'stored' ise zip bozulur (Windows: 0x87EA0003 'Reading manifest ... Unknown error'). `build_msix.py` bu girişi baştan DEFLATE yazar; build sonrası `zipfile.testzip()` temiz olmalı.
 - DENENMEDİ (Linux'ta derlendi): gerçek Windows 11'de sparse paket kaydı, Gezgin'de menünün görünmesi, simge, çok dosya seçimi. Doğrulananlar: DLL derlenir ve `DllGetClassObject/DllCanUnloadNow` dışa aktarır, manifest XML geçerli, imza kendi sertifikasına karşı doğrulanır.
 
 ## Orbit ve Veyra
