@@ -11,6 +11,7 @@ ok(JSON.stringify(EM.parseOpenArgs(['Kovan.exe', '--statscan-open', 'C:\\a\\b.ex
 ok(JSON.stringify(EM.parseOpenArgs(['--statscan-open=C:\\a b\\c.jar'])) === JSON.stringify(['C:\\a b\\c.jar']), 'parse: = biçimi, boşluklu yol');
 ok(EM.parseOpenArgs(['--statscan-open']).length === 0 && EM.parseOpenArgs(null).length === 0 && EM.parseOpenArgs([5, {}]).length === 0, 'parse: eksik/geçersiz argüman');
 ok(EM.parseOpenArgs(Array.from({ length: 80 }, (_, i) => ['--statscan-open', 'C:\\x' + i + '.exe']).flat()).length === EM.MAX_QUEUE, 'parse: en çok ' + EM.MAX_QUEUE);
+ok(JSON.stringify(EM.parseOpenArgs(['K.exe', '--statscan-open', '"C:\\a b\\c.exe"'])) === JSON.stringify(['C:\\a b\\c.exe']), 'parse: tırnaklı değer tırnaksız alınır');
 
 /* ---- sahte dosya sistemi (Windows yolları, platform: win32) ---- */
 const files = { 'C:\\Users\\y\\a.exe': Buffer.from('MZ-test'), 'C:\\Users\\y\\mod.JAR': Buffer.from('PK-test'), 'C:\\Users\\y\\not.txt': Buffer.from('x'), 'C:\\Users\\y\\big.dll': { size: EM.MAX_BYTES + 1 } };

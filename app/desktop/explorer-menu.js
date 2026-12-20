@@ -20,10 +20,11 @@ const CLASSIC_KEY = 'HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50
 /* Komut satirindan "--statscan-open <yol>" (veya "--statscan-open=<yol>") degerlerini toplar. */
 function parseOpenArgs(argv) {
   const out = []; const a = Array.isArray(argv) ? argv : [];
+  const clean = (v) => v.trim().replace(/^"+|"+$/g, ''); /* Electron ikinci kopya argumanini tirnakli verirse tirnaklari at */
   for (let i = 0; i < a.length && out.length < MAX_QUEUE; i++) {
     const s = a[i]; if (typeof s !== 'string') continue;
-    if (s === FLAG) { if (typeof a[i + 1] === 'string') { out.push(a[i + 1]); i++; } }
-    else if (s.startsWith(FLAG + '=')) out.push(s.slice(FLAG.length + 1));
+    if (s === FLAG) { if (typeof a[i + 1] === 'string') { out.push(clean(a[i + 1])); i++; } }
+    else if (s.startsWith(FLAG + '=')) out.push(clean(s.slice(FLAG.length + 1)));
   }
   return out;
 }
@@ -35,7 +36,7 @@ function createOpenQueue(opts) {
   const mb = (n) => Math.round(n / 1048576);
   function check(p) {
     if (typeof p !== 'string' || !p || p.length > MAX_PATH || p.includes('\0')) return { error: 'Geçersiz dosya yolu.' };
-    if (!P.isAbsolute(p)) return { error: 'Dosya yolu tam (mutlak) olmalı.' };
+    if (!P.isAbsolute(p)) return { error: 'Dosya yolu tam (mutlak) olmalı. Gelen değer: ' + JSON.stringify(p.slice(0, 80)) };
     if (/^[\\/]{2}/.test(p)) return { error: 'Ağ (UNC) ve aygıt yolları taranmaz; dosyayı yerel bir klasöre kopyalayıp tekrar dene.' };
     const name = P.basename(p);
     if (!EXTS.includes(P.extname(p).slice(1).toLowerCase())) return { error: name + ' — bu dosya türü Explorer menüsünden taranmıyor; StatScan penceresine sürükleyip bırak.', name };
