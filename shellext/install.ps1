@@ -37,7 +37,7 @@ Copy-Item (Join-Path $here 'StatScanMenu.dll'), (Join-Path $here 'StatScanMenuHo
 New-Item -Path 'HKCU:\Software\Kovan\StatScanMenu' -Force | Out-Null
 Set-ItemProperty -Path 'HKCU:\Software\Kovan\StatScanMenu' -Name 'ExePath' -Value $KovanExe
 # 4) Seyrek paketi kaydet
-try { Add-AppxPackage -Path (Join-Path $here 'StatScanMenu.msix') -ExternalLocation $dir -ErrorAction Stop } catch { Write-Host ('Paket kaydedilemedi: ' + $_.Exception.Message) -ForegroundColor Red; Write-Host 'Bu yaziyi (ve varsa ActivityId satirini) Claude\'a gonder.'; exit 1 }
+try { Add-AppxPackage -Path (Join-Path $here 'StatScanMenu.msix') -ExternalLocation $dir -ErrorAction Stop } catch { Write-Host ('Paket kaydedilemedi: ' + $_.Exception.Message) -ForegroundColor Red; Write-Host 'Bu yaziyi (ve varsa ActivityId satirini) Claude ye gonder.'; exit 1 }
 # 5) Gezgini yeniden baslat
 Write-Host 'Windows Gezgini yeniden baslatiliyor...'
 Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800
