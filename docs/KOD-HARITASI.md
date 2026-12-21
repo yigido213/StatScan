@@ -57,6 +57,10 @@ Bu dosya, hafızası olmayan yeni bir Claude oturumunun projeyi 5 dakikada kavra
 - `src/scan.rs` kullanıcının seçtiği dosyayı parçalar halinde alır, boyut sınırını uygular ve mevcut Rust çekirdeğini arka planda çağırır. Rust çekirdeğinin kapsamı motorun mevcut denetimleriyle sınırlıdır. Özel kural paketi veya güven listesi gerektiren taramalar mevcut JavaScript motoruyla yapılır.
 - `src/settings.rs` Tauri'ye ait uygulama ayarlarını saklar. Masaüstü paketi ve güncelleme kanalı için yapılandırma varsayılanı paketleme kapalıdır.
 
+## Arka plan ve yazı tipi
+
+- Ayarlar > Görünüm: `kovan.scene` (`data-scene`) ve `kovan.font` (`data-font`); mantık `StatScan.html` `applyLook`, stiller `theme/workspace.css` sonunda. 'Arka plana göre' yazı tipi Avenox seçiliyken Playfair + Oswald olur. Yeni arka plan: `scenes` listesine satır + `html[data-scene=...]` CSS bloğu. Hareketler `data-fx=off` ve hareket azaltmada durur. Test: `tools/test/ui-look.mjs`.
+
 ## Genel yapı
 - EXE Dumper’daki “Bellekte kod ara” işlemi seçili PID için `VirtualQueryEx` ile `MEM_PRIVATE` ve `MEM_MAPPED` çalıştırılabilir bölgelerin özelliklerini listeler. Sorgu anındaki bellek haritasını gösterir.
 - Güvenlik → EXE Dumper, `StatScan.html` içinde `packAudit` ile diskteki EXE’yi inceler. `desktop/process-dump.js` kaydetme diyaloğunu ve PE imza doğrulamasını yönetir. `desktop/process-dump.ps1` geçerli oturumda tam yolu eşleşen örnekleri listeler, seçilen işlemin yolunu ve başlangıç zamanını doğrular, ana modülün bellekteki başlık ve bölümlerini salt okunur erişimle analiz için PE dosyasına yazar. Bir bölüm okunamazsa geçici çıktı silinir.

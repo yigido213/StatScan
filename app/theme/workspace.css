@@ -610,3 +610,74 @@ html #settings #st-flowedit:active { transform:none; }
   #orbit-art { height:calc(100% - 326px); }
   #orbit-dive { bottom:61px; }
 }
+
+/* ===== Yazi tipi secimi (Ayarlar > Gorunum) ===== */
+:root[data-font=avenox] { --f-display:'Playfair Display',Georgia,serif; --f-head:'Playfair Display',Georgia,serif; --f-label:'Oswald','Segoe UI',sans-serif; }
+:root[data-font=classic] { --f-display:'Instrument Serif',Georgia,serif; --f-head:'Instrument Serif',Georgia,serif; }
+:root[data-font=inter] { --f-display:'Inter Variable','Segoe UI',sans-serif; --f-head:var(--f-display); }
+:root[data-font=system] { --f-body:'Segoe UI',system-ui,sans-serif; --f-display:var(--f-body); --f-head:var(--f-body); }
+:root[data-font=georgia] { --f-body:Georgia,'Times New Roman',serif; --f-display:var(--f-body); --f-head:var(--f-body); }
+:root[data-font=mono] { --f-body:'JetBrains Mono Variable',Consolas,monospace; --f-display:var(--f-body); --f-head:var(--f-body); }
+html[data-font] body { font-family:var(--f-body); }
+html[data-font] :is(#app,#orbit,#settings) :is(h1,h2,h3,.editorial,.tw,#orbit-title) { font-family:var(--f-head); }
+html[data-font] :is(#app,#orbit,#settings) .editorial > * { font-family:inherit; }
+html[data-font=avenox] :is(#app,#orbit) :is(.nav-item,.vy-label span,#orbit-caption) { font-family:var(--f-label); letter-spacing:.06em; }
+html[data-font=avenox] :is(#app,#orbit) :is(h1,.editorial,#orbit-title) { font-weight:900; letter-spacing:-.01em; }
+
+/* ===== Arka plan: Avenox (cizgi film studyo gecesi; tum gorseller CSS) ===== */
+html:root[data-scene][data-scene=avenox] {
+  --bg:#2b221c; --surface:#382c23; --surface2:#46372b; --modal:#3d3027; --line:#17110d;
+  --ink:#f6e9d2; --muted:#d6c3a6; --quiet:#b9a488;
+  --accent:#fbc70e; --accent-hover:#ffd84a; --accent-active:#dfae00; --accent-ink:#1d1509; --accent-soft:#524018;
+  --shadow:#0f0a07; --copper:#cf423e; --palette-color:#fbc70e; --av-ink:#15100c; --av-red:#cf423e; --av-desk:#d9b48a;
+}
+html:root[data-scene=avenox][data-theme=light] {
+  --bg:#ead9bb; --surface:#f7ebd3; --surface2:#e6d2ae; --modal:#fbf1dc; --line:#3a2b1f;
+  --ink:#241a11; --muted:#544130; --quiet:#655140;
+  --accent:#7a5200; --accent-hover:#644300; --accent-active:#523700; --accent-ink:#fff6df; --accent-soft:#f3d981;
+  --av-ink:#3a2b1f;
+}
+/* duvar panelleri + lamba isigi + masa kenari */
+html[data-scene=avenox] body {
+  background-color:var(--bg);
+  background-image:
+    linear-gradient(to top, color-mix(in srgb,var(--av-desk) 34%,var(--bg)) 0 14px, var(--av-ink) 14px 17px, transparent 17px),
+    radial-gradient(ellipse 60% 55% at 50% 30%, color-mix(in srgb,#ffcf6b 14%,transparent), transparent 70%),
+    linear-gradient(90deg, transparent 0 10px, color-mix(in srgb,var(--av-ink) 34%,transparent) 10px 13px, transparent 13px calc(100% - 13px), color-mix(in srgb,var(--av-ink) 34%,transparent) calc(100% - 13px) calc(100% - 10px), transparent 0),
+    linear-gradient(transparent 0 10px, color-mix(in srgb,var(--av-ink) 34%,transparent) 10px 13px, transparent 13px calc(100% - 13px), color-mix(in srgb,var(--av-ink) 34%,transparent) calc(100% - 13px) calc(100% - 10px), transparent 0);
+  background-size:100% 100%,100% 100%,190px 100%,100% 136px;
+  background-attachment:fixed;
+}
+/* baski dokusu: yarim ton noktalari */
+html[data-scene=avenox] body::after {
+  content:''; position:fixed; inset:-12px; z-index:9999; pointer-events:none; opacity:.16; mix-blend-mode:overlay;
+  background-image:radial-gradient(#000 26%,transparent 30%), radial-gradient(#fff 16%,transparent 22%);
+  background-size:4px 4px, 7px 7px;
+}
+/* kalin murekkep cizgileri */
+html[data-scene=avenox] #app :is(.card,.toolcard,.work-hero,.kv-cat,.home-tool-group,.drop) { border:2px solid var(--av-ink); border-radius:8px; box-shadow:4px 4px 0 color-mix(in srgb,var(--av-ink) 75%,transparent); }
+html[data-scene=avenox] #app .side { border-right:3px solid var(--av-ink); }
+html[data-scene=avenox] :is(#settings,#kovan-message) { border:3px solid var(--av-ink); border-radius:10px; }
+html[data-scene=avenox] #app :is(.nav-item[aria-current],.nav-item.active) { box-shadow:inset 4px 0 0 var(--av-red); }
+html[data-scene=avenox]:not([data-theme=light]) #app #app-home .work-hero { background:linear-gradient(120deg,#46372b,#2f261f 62%,#384254); }
+html[data-scene=avenox] #orbit:not([hidden]) { --mint:#fbc70e; background:radial-gradient(ellipse at 50% 46%,#6a533d 0%,#47362a 38%,#2b221c 68%,#1c1611 96%); color:#f6e9d2; }
+html[data-scene=avenox] #orbit .orbit-link { background:#382c23ee; border:2px solid #15100c; box-shadow:4px 4px 0 #15100ccc; color:#f6e9d2; border-radius:10px; }
+html[data-scene=avenox] #orbit .orbit-link i { background:#fbc70e22; border-color:#15100c; }
+html[data-scene=avenox] #orbit .orbit-link small { color:#d6c3a6; }
+html[data-scene=avenox] #orbit .orbit-link:is(:hover,:focus-visible) { border-color:#fbc70e; }
+html[data-scene=avenox] #orbit-dive { background:#fbc70e; color:#1d1509; border:2px solid #15100c; box-shadow:5px 5px 0 #15100c; }
+
+/* hareketler: kare kare (cizgi film) zamanlama, sayfa gecisinde perde silme */
+@media (prefers-reduced-motion:no-preference) {
+  html[data-scene=avenox]:not([data-fx=off]) body::after { animation:av-grain .9s steps(1) infinite; }
+  html[data-scene=avenox]:not([data-fx=off]) .kstage > section:not([hidden]) { animation:av-cut .46s steps(7,end) backwards; }
+  html[data-scene=avenox]:not([data-fx=off]) .kstage > section:not([hidden]) :is(.toolcard,.card) { animation:av-pop .42s steps(6,end) backwards; }
+  html[data-scene=avenox]:not([data-fx=off]) .kstage > section:not([hidden]) :is(.toolcard,.card):nth-child(2n) { animation-delay:.07s; }
+  html[data-scene=avenox]:not([data-fx=off]) .kstage > section:not([hidden]) :is(.toolcard,.card):nth-child(3n) { animation-delay:.14s; }
+  html[data-scene=avenox]:not([data-fx=off]) #app .toolcard:not(.empty):hover { animation:av-wiggle .36s steps(4) 1; }
+  html[data-scene=avenox]:not([data-fx=off]) #settings[open] { animation:av-pop .3s steps(5,end); }
+}
+@keyframes av-cut { from { opacity:0; clip-path:inset(0 100% 0 0); transform:translateX(-18px); } to { clip-path:inset(-20px); } }
+@keyframes av-pop { from { opacity:0; transform:translateY(14px) scale(.93) rotate(-1.2deg); } 70% { transform:translateY(-3px) scale(1.015) rotate(.4deg); } }
+@keyframes av-wiggle { 25% { rotate:-.9deg; } 60% { rotate:.7deg; } }
+@keyframes av-grain { 0% { transform:translate(0,0); } 33% { transform:translate(3px,-2px); } 66% { transform:translate(-2px,3px); } }
