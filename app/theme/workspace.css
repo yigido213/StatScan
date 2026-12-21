@@ -362,6 +362,18 @@ button[data-tone]:disabled { opacity:.55; }
   padding:10px 14px; border:1px solid var(--line); border-radius:10px;
   background:var(--surface); color:var(--ink); box-shadow:0 8px 24px #0003;
 }
+#kovan-update-progress[hidden] { display:none; }
+#kovan-update-progress:has(.kup-bar:not([hidden])) { pointer-events:auto; display:grid; grid-template-columns:minmax(150px,1fr) auto; align-items:center; gap:8px 14px; min-width:min(460px,calc(100vw - 32px)); }
+#kovan-update-progress .kup-text { grid-column:1 / -1; font-size:13px; }
+#kovan-update-progress .kup-bar { display:block; height:8px; border-radius:99px; background:var(--surface2); overflow:hidden; }
+#kovan-update-progress .kup-bar[hidden], #kovan-update-progress .kup-auto[hidden] { display:none; }
+#kovan-update-progress .kup-bar i { display:block; height:100%; width:0; border-radius:inherit; background:linear-gradient(90deg,#1fa85f,#43d98a); box-shadow:0 0 10px #2fbf7155; }
+#kovan-update-progress .kup-auto { display:inline-flex; align-items:center; gap:8px; padding:4px 2px; border:0; background:none; color:var(--ink); font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
+#kovan-update-progress .kup-auto b { position:relative; width:30px; height:17px; border-radius:99px; background:var(--line); transition:background .18s; flex:none; }
+#kovan-update-progress .kup-auto b::after { content:""; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; transition:transform .18s; }
+#kovan-update-progress .kup-auto[aria-checked="true"] b { background:#2fbf71; }
+#kovan-update-progress .kup-auto[aria-checked="true"] b::after { transform:translateX(13px); }
+#kovan-update-progress .kup-auto:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
 .redact-workspace { display:flex; justify-content:center; overflow:hidden; }
 .redact-canvas { width:auto; height:auto; max-width:100%; max-height:72vh; cursor:crosshair; touch-action:none; }
 @media (prefers-reduced-motion:no-preference) {

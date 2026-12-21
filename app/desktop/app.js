@@ -30,10 +30,12 @@ function start(ctx) {
   const pageURL = require('node:url').pathToFileURL(HTML).href;
   const ICON = path.join(ctx.root, 'desktop', 'assets', 'icon.png');
   let win = null; let host = null; let updateJob = null;
-  function updateProgress(job, phase) {
-    job.phase = phase;
-    if (job.manual && win && !win.isDestroyed()) win.webContents.send('kovan:update-progress', phase);
+  function updateProgress(job, phase, info) {
+    job.phase = phase; if (info !== undefined) job.info = info; else if (!phase) job.info = null;
+    if (job.manual && win && !win.isDestroyed()) win.webContents.send('kovan:update-progress', phase, phase === 'downloading' ? { ...(job.info || {}), autoRestart: !!job.autoRestart } : undefined);
   }
+  /* Indirme sirasinda arayuzdeki 'Otomatik yeniden baslat' anahtari; her indirmede kapali baslar */
+  ipcMain.on('kovan:update-autorestart', (event, on) => { if (event.sender !== win?.webContents || typeof on !== 'boolean' || !updateJob) return; updateJob.autoRestart = on; });
   let chess = null;
   let messageReady = false;
   let windowCreated = false;
@@ -120,6 +122,9 @@ function start(ctx) {
     try { await host?.closeMcServer(); return true; }
     catch (error) { showError('Minecraft', error.message); return false; }
   }
+  async function restartNow() {
+    if (await stopMcForRestart()) { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0); }
+  }
   async function offerRestart(version, notes) {
     const accepted = await showMessage({ type: 'info', cancel: 'Sonra', ok: 'Şimdi yeniden başlat', title: 'StatScan güncellendi', message: 'Sürüm ' + version + ' hazır.', detail: (notes ? notes + '\n\n' : '') + 'Yeni sürüm uygulama yeniden başlatılınca geçerli olur. Devam eden bir dinamik analiz varsa bitmesini bekle.' });
     if (accepted && await stopMcForRestart()) { try { host && host.svc.closeAll(); } catch (e) { /* kapanirken */ } app.relaunch(); app.exit(0); }
@@ -152,11 +157,25 @@ function start(ctx) {
         else if (job.manual) showMessage({ type: 'info', title: 'Güncelleme', message: 'StatScan güncel.', detail: 'Sürüm ' + ctx.version + (r.latest ? ' (sunucudaki en yeni: ' + r.latest + ')' : '') });
         return;
       }
-      const r = await repoModule.check({ dataDir: userData, onDownload: () => updateProgress(job, 'preparing') });
+      const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+      const r = await repoModule.check({
+        dataDir: userData,
+        /* Yalniz elle denetimde sorulur; acilistaki otomatik denetim eskisi gibi dogrudan indirir */
+        confirmDownload: async (i) => {
+          if (!job.manual) return true;
+          updateProgress(job, 'asking');
+          return showMessage({ type: 'info', ok: 'İndir', cancel: 'Sonra', title: 'Yeni sürüm var', message: 'Sürüm ' + i.commit.slice(0, 7) + ' indirilsin mi?', detail: (i.msg ? i.msg + '\n\n' : '') + 'Toplam ' + mb(i.bytes) + ' (' + i.files + ' dosya); değişmeyen dosyalar yeniden indirilmez. İndirme bitince yeniden başlatman istenir.' });
+        },
+        onDownload: () => updateProgress(job, 'preparing'),
+        onProgress: (done, total) => updateProgress(job, 'downloading', { done, total })
+      });
+      if (r.status === 'staged' && job.manual) { const t = job.info && job.info.total; updateProgress(job, 'downloading', { done: t || 1, total: t || 1 }); await new Promise((res) => setTimeout(res, 600)); }
       updateProgress(job, null);
       const s7 = r.commit.slice(0, 7);
       const restartPending = r.status === 'current' && r.tree !== ctx.repo?.tree;
-      if (r.status === 'staged' || (job.manual && restartPending)) await offerRestart(s7, r.msg);
+      if (r.status === 'declined') return;
+      if (r.status === 'staged' && job.manual && job.autoRestart) await restartNow();
+      else if (r.status === 'staged' || (job.manual && restartPending)) await offerRestart(s7, r.msg);
       else if (job.manual) showMessage({ type: 'info', title: 'Güncelleme', message: r.status === 'blocked' ? 'Bu sürüm daha önce açılmadı, geri alındı.' : 'Kovan güncel.', detail: r.status === 'blocked' ? 'Depodaki son sürüm (' + s7 + ') açılışta sorun çıkardığı için kullanılmıyor; düzeltilmiş yeni bir sürüm gelince otomatik indirilir.' : 'GitHub deposundaki son sürüm: ' + s7 + (ctx.repo ? ' (çalışan: ' + ctx.repo.commit.slice(0, 7) + ')' : '') });
     } catch (e) { if (job.manual) showError('Güncelleme başarısız', String(e && e.message || e)); }
   }

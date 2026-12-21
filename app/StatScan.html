@@ -7907,13 +7907,32 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const accepted = await window.kovanMessage(options);
     window.statscanHost.answerKovanMessage(id, accepted);
   });
-  window.statscanHost?.onUpdateProgress?.((phase) => {
-    const progress = document.getElementById('kovan-update-progress');
+  window.statscanHost?.onUpdateProgress?.((phase, info) => {
+    const box = document.getElementById('kovan-update-progress');
     const english = document.documentElement.lang === 'en';
-    progress.hidden = !phase;
-    progress.textContent = phase === 'checking'
-      ? (english ? 'Checking for updates…' : 'Güncellemeler denetleniyor…')
-      : phase === 'preparing' ? (english ? 'Preparing update…' : 'Güncelleme hazırlanıyor…') : '';
+    const T = (tr, en) => (english ? en : tr);
+    if (!box.firstChild) {
+      box.innerHTML = '<span class="kup-text"></span><span class="kup-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><i></i></span><button type="button" class="kup-auto" role="switch" aria-checked="false" hidden><b></b><span></span></button>';
+      box.querySelector('.kup-auto').addEventListener('click', (ev) => {
+        const on = ev.currentTarget.getAttribute('aria-checked') !== 'true';
+        ev.currentTarget.setAttribute('aria-checked', String(on));
+        try { window.statscanHost.setUpdateAutoRestart(on); } catch (e) { /* yoksay */ }
+      });
+    }
+    const txt = box.querySelector('.kup-text'); const bar = box.querySelector('.kup-bar'); const fill = bar.firstChild; const auto = box.querySelector('.kup-auto');
+    const state = box._kup || (box._kup = { shown: 0, target: 0, raf: 0 });
+    auto.lastChild.textContent = T('Otomatik yeniden başlat', 'Restart automatically');
+    box.hidden = !phase || phase === 'asking';
+    if (phase !== 'downloading') { bar.hidden = true; auto.hidden = true; state.shown = 0; state.target = 0; cancelAnimationFrame(state.raf); state.raf = 0; txt.textContent = phase === 'checking' ? T('Güncellemeler denetleniyor…', 'Checking for updates…') : phase === 'preparing' ? T('Güncelleme hazırlanıyor…', 'Preparing update…') : ''; return; }
+    if (bar.hidden) { state.shown = 0; auto.setAttribute('aria-checked', String(!!(info && info.autoRestart))); }
+    bar.hidden = false; auto.hidden = false;
+    state.target = info && info.total ? Math.min(100, (info.done / info.total) * 100) : 0;
+    const calm = document.documentElement.dataset.fx === 'off' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const paint = () => { const v = Math.round(state.shown); fill.style.width = state.shown.toFixed(2) + '%'; bar.setAttribute('aria-valuenow', String(v)); txt.textContent = T('Güncelleme indiriliyor… %', 'Downloading update… ') + (english ? v + '%' : v); };
+    cancelAnimationFrame(state.raf);
+    if (calm) { state.shown = state.target; paint(); return; }
+    const step = () => { const d = state.target - state.shown; state.shown = Math.abs(d) < 0.15 ? state.target : state.shown + d * 0.12 + Math.sign(d) * 0.05; paint(); if (state.shown !== state.target) state.raf = requestAnimationFrame(step); };
+    step();
   });
 </script>
 <script>
@@ -9657,7 +9676,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.2.5';
+  const KOVAN_VER = '1.2.6';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;

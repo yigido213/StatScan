@@ -3189,7 +3189,10 @@ const REPOMOD = (() => {
     if (st.bad.includes(tree)) { writeState(dataDir, st); return { status: 'blocked', commit, tree, msg }; }
     if (st.current && st.current.tree === tree && buildOk(dataDir, st.current)) { writeState(dataDir, st); return { status: 'current', commit, tree, msg }; }
     const t = await getJson(API + R + '/git/trees/' + tree + '?recursive=1'); if (!t || t.truncated) throw new Error('Depo app/ agaci okunamadi.'); const files = validateTree(t.tree);
-    deps.onDownload?.();
+    const totalBytes = files.reduce((n, f) => n + f.size, 0);
+    /* Elle denetimde indirmeden once kullaniciya sorulur (deps.confirmDownload); reddedilirse hicbir sey yazilmaz, sonraki denetim yine sorar. */
+    if (deps.confirmDownload && !(await deps.confirmDownload({ commit, tree, msg, files: files.length, bytes: totalBytes }))) return { status: 'declined', commit, tree, msg };
+    deps.onDownload?.(); let doneBytes = 0; try { deps.onProgress?.(0, totalBytes); } catch { /* arayuz hatasi indirmeyi bozmaz */ }
     const previousDir = st.current && path.join(buildsOf(dataDir), st.current.dir);
     const verified = (buf, f) => Buffer.isBuffer(buf) && buf.length === f.size && sha1Blob(buf) === f.sha;
     async function readFile(f) {
@@ -3206,6 +3209,7 @@ const REPOMOD = (() => {
         if (!verified(buf, f)) throw new Error('Indirilen dosya depo listesiyle eslesmedi: ' + f.path);
       }
       syntaxCheck(f.path, buf);
+      doneBytes += f.size; try { deps.onProgress?.(doneBytes, totalBytes); } catch { /* arayuz hatasi indirmeyi bozmaz */ }
       return { f, buf };
     }
     const got = [];

@@ -70,6 +70,17 @@ const bdirOf = (ud, tree) => path.join(ud, 'kovan-repo', 'builds', tree.slice(0,
   ok(fs.existsSync(bdirOf(ud, repo.appTree)) && fs.existsSync(bdirOf(ud, repo2.appTree)), 'yeni ve onceki yapi diskte');
   const repo3 = mkRepo(Object.assign({}, V2, { 'dyn/README.md': '# 3' })); await chk(ud, netOf(repo3)); ok(!fs.existsSync(bdirOf(ud, repo.appTree)) && fs.readdirSync(path.join(ud, 'kovan-repo', 'builds')).length === 2, 'temizlik: yalniz current + previous kalir');
 
+  // --- elle denetim: indirmeden once onay + ilerleme ---
+  { const udc = fresh(); const rpc = mkRepo(GOOD); const nt = netOf(rpc); let asked = null;
+    let rd = await chk(udc, Object.assign({}, nt, { confirmDownload: async (i) => { asked = i; return false; } }));
+    ok(rd.status === 'declined' && asked && asked.commit === rpc.commit && asked.files === Object.keys(GOOD).length && asked.bytes > 0, 'check: onay reddedilince declined doner, soru dosya sayisi/boyut tasir');
+    ok(!rpc.calls.some((u) => /raw\./.test(u)) && !fs.existsSync(path.join(udc, 'kovan-repo', 'builds')) , 'check: reddedilince hicbir dosya indirilmez/yazilmaz');
+    const prog = []; rd = await chk(udc, Object.assign({}, nt, { confirmDownload: async () => true, onProgress: (d, t) => prog.push([d, t]) }));
+    ok(rd.status === 'staged' && prog.length === Object.keys(GOOD).length + 1 && prog[0][0] === 0 && prog[prog.length - 1][0] === prog[prog.length - 1][1] && prog.every((q, k) => k === 0 || q[0] >= prog[k - 1][0]), 'check: onay sonrasi iner, ilerleme 0 -> toplam artarak raporlanir');
+    let aa = false; const rpc2 = mkRepo(Object.assign({}, GOOD, { 'dyn/README.md': '# 9' })); rd = await chk(udc, Object.assign({}, netOf(rpc2), { confirmDownload: async () => { aa = true; return true; }, onProgress: () => { throw new Error('arayuz coktu'); } }));
+    ok(aa && rd.status === 'staged', 'check: onProgress hata atsa da indirme bozulmaz');
+    const rpc3 = mkRepo(Object.assign({}, GOOD, { 'dyn/README.md': '# 10' })); let ask3 = 0; await chk(udc, Object.assign({}, netOf(rpc3), {})); ok(ask3 === 0, 'check: confirmDownload verilmezse (otomatik denetim) sormadan indirir'); }
+
   // --- geri alma ---
   b = R.pickBoot({ dataDir: ud }); ok(b && b.info.tree === repo3.appTree, 'pickBoot: 3. surum (acilis 1)'); b = R.pickBoot({ dataDir: ud }); ok(b && b.info.tree === repo3.appTree, 'pickBoot: 3. surum (acilis 2, markGood yok)');
   b = R.pickBoot({ dataDir: ud }); ok(b && b.info.tree === repo2.appTree, 'pickBoot: 2 basarisiz acilistan sonra ONCEKI surume donuldu'); stt = R.readState(ud); ok(stt.bad.includes(repo3.appTree) && stt.lastRollback && stt.lastRollback.tree === repo3.appTree && stt.previous === null, 'durum: bozuk surum kara listede, rollback kaydi var');

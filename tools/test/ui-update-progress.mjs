@@ -1,0 +1,23 @@
+// Güncelleme indirme çubuğu (arayüz): yeşil çubuk, yumuşak ilerleme, 'Otomatik yeniden başlat' anahtarı (Playwright, sahte köprü)
+import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
+let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
+const URL = new globalThis.URL('../../app/StatScan.html', import.meta.url).href; const b = await chromium.launch({ args: ['--no-sandbox'] });
+const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+await ctx.addInitScript(() => { window.__sent = []; window.__l = null; window.statscanHost = Object.freeze({ desktop: true, onUpdateProgress: (f) => { window.__l = f; }, setUpdateAutoRestart: (on) => window.__sent.push(on), storeGet: async () => null, storeSet: async () => ({}), status: async () => ({ available: false, reasons: [] }), info: async () => ({}) }); });
+const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e))); await pg.goto(URL); await pg.waitForTimeout(500);
+const fire = (p, i) => pg.evaluate(([a, c]) => window.__l(a, c), [p, i]);
+await fire('checking'); ok(await pg.isVisible('#kovan-update-progress') && !(await pg.isVisible('.kup-bar')), 'denetlerken yalnız metin görünür');
+await fire('asking'); ok(!(await pg.isVisible('#kovan-update-progress')), 'soru penceresi sırasında gösterge gizlenir');
+await fire('downloading', { done: 0, total: 100, autoRestart: false }); await pg.waitForTimeout(50);
+ok(await pg.isVisible('.kup-bar') && await pg.isVisible('.kup-auto'), 'indirirken çubuk ve otomatik yeniden başlat anahtarı görünür');
+ok(await pg.getAttribute('.kup-auto', 'aria-checked') === 'false', 'anahtar her indirmede kapalı başlar');
+const col = await pg.evaluate(() => getComputedStyle(document.querySelector('.kup-bar i')).backgroundImage); ok(/rgb\(31, 168, 95\)|rgb\(67, 217, 138\)/.test(col), 'çubuk yeşil');
+await fire('downloading', { done: 60, total: 100, autoRestart: false }); await pg.waitForTimeout(40);
+const w1 = await pg.evaluate(() => parseFloat(document.querySelector('.kup-bar i').style.width)); ok(w1 > 0 && w1 < 60, 'ilerleme sıçramaz, yumuşak artar (' + w1.toFixed(1) + ')');
+await pg.waitForTimeout(1500); const w2 = await pg.evaluate(() => parseFloat(document.querySelector('.kup-bar i').style.width)); ok(Math.abs(w2 - 60) < 0.5, 'sonunda hedefe varır (' + w2.toFixed(1) + ')');
+ok(/60/.test(await pg.textContent('.kup-text')), 'yüzde metni gösterilir');
+await pg.click('.kup-auto'); ok(await pg.getAttribute('.kup-auto', 'aria-checked') === 'true' && (await pg.evaluate(() => window.__sent)).join() === 'true', 'anahtar açılır ve ana sürece bildirilir');
+await pg.click('.kup-auto'); ok((await pg.evaluate(() => window.__sent)).join() === 'true,false', 'anahtar kapanır ve bildirilir');
+await fire(null); ok(!(await pg.isVisible('#kovan-update-progress')), 'bitince gizlenir');
+await fire('downloading', { done: 1, total: 10, autoRestart: false }); ok(await pg.getAttribute('.kup-auto', 'aria-checked') === 'false', 'yeni indirmede anahtar yeniden kapalı');
+ok(errs.length === 0, 'sayfa hatası yok ' + errs.join('|')); await b.close(); console.log(bad ? '\nBAZI TESTLER BASARISIZ: ' + bad : '\nTAMAM'); process.exit(bad ? 1 : 0);

@@ -24,8 +24,9 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   },
   answerKovanMessage: (id, accepted) => ipcRenderer.send('kovan:message:answer', id, accepted),
   onUpdateProgress: (listener) => {
-    ipcRenderer.on('kovan:update-progress', (_event, phase) => listener(phase));
+    ipcRenderer.on('kovan:update-progress', (_event, phase, info) => listener(phase, info));
   },
+  setUpdateAutoRestart: (on) => ipcRenderer.send('kovan:update-autorestart', !!on),
   chessState: () => call('chess:state'),
   chessStart: () => call('chess:start'),
   chessStop: () => call('chess:stop'),
