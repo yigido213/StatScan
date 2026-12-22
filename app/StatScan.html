@@ -10100,7 +10100,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Parolalar eşleşmiyor.': 'Passwords do not match.', 'Hesap oluşturuluyor…': 'Creating account…', 'Zaten hesabın var mı?': 'Already have an account?',
       'Bu bilgisayarda oturum açık': 'Signed in on this device', 'Hesap ekle': 'Add account', 'Çıkış yap': 'Sign out', 'Bu bilgisayardaki diğer hesaplar': 'Other accounts on this device',
       'Hesabı kaldır': 'Remove account', '“{0}” hesabı bu bilgisayardan silinecek. Onaylamak için parolanı gir.': 'The “{0}” account will be deleted from this device. Enter your password to confirm.',
-      'Kaldırılıyor…': 'Removing…', 'Hesaplar yalnızca bu bilgisayarda saklanır; hiçbir bilgi hiçbir yere gönderilmez.': 'Accounts are stored only on this device; nothing is sent anywhere.',
+      'Kaldırılıyor…': 'Removing…',
       'E-posta veya parola hatalı.': 'Incorrect email or password.', 'Bu e-posta ile bir hesap zaten var.': 'An account with this email already exists.',
       'Adını gir.': 'Enter your name.', 'Geçerli bir e-posta adresi gir.': 'Enter a valid email address.', 'Parola en az 6 karakter olmalı.': 'Password must be at least 6 characters.',
       'Parola gerekli.': 'Password is required.', 'Bu bilgisayarda en fazla 8 hesap tutulabilir.': 'Up to 8 accounts can be kept on this device.', 'Hesap bulunamadı.': 'Account not found.',
@@ -10194,7 +10194,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.2.9';
+  const KOVAN_VER = '1.3.0';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -16053,7 +16053,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           const list = mk('div', { class: 'acc-list' }); others.forEach((o) => list.append(accItem(o, async () => { const r = await api('hesap:switch', o.id); if (setState(r)) { applyGreeting(); renderAccount(); focusFirst(); } }, true)));
           bodyA.append(list);
         }
-        const tip = mk('p', { class: 'acc-note' }, null); tip.textContent = KT('Hesaplar yalnızca bu bilgisayarda saklanır; hiçbir bilgi hiçbir yere gönderilmez.'); bodyA.append(tip);
         const row2 = mk('div', { class: 'acc-row' }); const rm = mk('button', { type: 'button', class: 'acc-link acc-danger', id: 'acc-remove' }, null); rm.textContent = KT('Hesabı kaldır'); rm.addEventListener('click', () => { mode = 'remove'; showPw = false; renderAccount(); focusFirst(); }); row2.append(rm); bodyA.append(row2);
       }
       function renderRemove() {
