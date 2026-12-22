@@ -1396,7 +1396,7 @@ html:not([data-fx="off"]).kfade, html:not([data-fx="off"]) .kfade *, html:not([d
 @media (max-width: 520px) { .flow-web { grid-template-columns: 1fr; } .flow-row { grid-template-columns: 36px minmax(0, 1fr) auto auto auto; } }
 /* ---- Otomatik guncelleyici: akis sutununun solunda kucuk cubuk + simgeli uygulama listesi (kovanUpd) ---- */
 .app {
-  --upd-bar-top: 10px;
+  --upd-bar-top: calc(var(--ktab-h, 42px) + 8px);
   --upd-bar-height: 38px;
   --upd-bar-bottom: calc(var(--upd-bar-top) + var(--upd-bar-height));
 }
@@ -1410,7 +1410,7 @@ html:not([data-fx="off"]).kfade, html:not([data-fx="off"]) .kfade *, html:not([d
   .app .upd-bar { display: inline-flex; }
   .app:has(> .upd-bar) .assist-toggle { top: calc(var(--upd-bar-bottom) + 30px); }
 }
-.upd-pop { position: fixed; top: 52px; right: 14px; z-index: 30; width: min(368px, calc(100vw - 24px)); max-height: calc(100vh - 70px); display: none; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 30px 70px -24px color-mix(in srgb, var(--shadow) 75%, transparent); overflow: hidden; }
+.upd-pop { position: fixed; top: calc(var(--upd-bar-top, 10px) + var(--upd-bar-height, 38px) + 4px); right: 14px; z-index: 30; width: min(368px, calc(100vw - 24px)); max-height: calc(100vh - var(--upd-bar-top, 10px) - var(--upd-bar-height, 38px) - 24px); display: none; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 30px 70px -24px color-mix(in srgb, var(--shadow) 75%, transparent); overflow: hidden; }
 .upd-pop.on { display: flex; animation: upd-in .28s var(--spring) both; }
 @keyframes upd-in { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
 .upd-hd { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; } .upd-hd h2 { margin: 0; flex: 1; font: 650 14px var(--f-body); }
@@ -1581,13 +1581,12 @@ html[data-fx="off"] .upd-bar *, html[data-fx="off"] .upd-pop, html[data-fx="off"
   #app-lolcounter .bz-match:nth-child(2n) { --bzx-s: 1; } #app-lolcounter .bz-match:nth-child(3n) { --bzx-s: 2; } #app-lolcounter .bz-match:nth-child(5n) { --bzx-s: 3; }
 }
 html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::before, html[data-fx="off"] #app-lolcounter *::after { animation: none !important; transition: none !important; }
-/* ===== Kovan 1.2.7 · Dosya Tepsisi, yan yana paneller, parola penceresi ===== */
+/* ===== Kovan 1.2.8 · Dosya Tepsisi, üst sekme çubuğu, parola penceresi ===== */
 .side-foot { flex-wrap: wrap; row-gap: 6px; }
 .side-foot .row { flex-wrap: wrap; justify-content: flex-end; }
 .side-foot button { position: relative; }
-#side-tray, #side-split { padding: 6px 8px; }
+#side-tray { padding: 6px 8px; }
 #side-tray[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
-#side-split[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .tray-count { font: 700 10.5px var(--f-mono); color: var(--accent); font-style: normal; }
 .tray-ov { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--shadow) 55%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); pointer-events: none; }
 .tray-ov-box { display: grid; justify-items: center; gap: 8px; padding: 28px 36px; border: 2px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--ink); text-align: center; max-width: min(440px, 88vw); }
@@ -1633,31 +1632,31 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 .pass-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pass-row button { white-space: nowrap; }
 .pass-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-/* yan yana paneller: tek panel varsayilani degismez, yalnizca .split acikken grid */
-.kstage > .split-head, .kstage > #split-bar { display: none; }
-.kstage.split { display: grid; grid-template-columns: minmax(0, calc((100% - 12px) * var(--split, .5))) 12px minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; }
-.kstage.split > section[data-pane="a"] { grid-column: 1; grid-row: 2; min-width: 0; }
-.kstage.split > section[data-pane="b"] { grid-column: 3; grid-row: 2; min-width: 0; }
-.kstage.split > .split-head { grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 6; }
-.kstage.split > .split-head[hidden] { display: none !important; }
-#split-head-a { grid-column: 1; }
-#split-head-b { grid-column: 3; }
-.split-head .split-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.split-head.active .split-title { color: var(--accent); }
-.split-head .split-x { padding: 3px 9px; font-size: 12px; line-height: 1.4; }
-.kstage.split > #split-bar { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; align-self: stretch; cursor: col-resize; touch-action: none; user-select: none; color: var(--muted); position: sticky; top: 0; height: 100vh; }
-.kstage.split > #split-bar::before { content: ''; width: 2px; height: 100%; border-radius: 2px; background: var(--line); transition: background-color .15s; }
-.kstage.split > #split-bar:hover::before, .kstage.split > #split-bar:focus-visible::before, .kstage.split > #split-bar.drag::before { background: var(--accent); }
-.kstage.split > #split-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-.kstage.split > section.home { padding-inline: clamp(14px, 2.2vw, 26px); }
-.kstage.split #app-statscan { overflow-x: clip; }
+/* üst sekme çubuğu (Kovan 1.2.8): yatay sekmeler + yeni sekme düğmesi */
+.app { --ktab-h: 42px; }
+.tabbar { position: sticky; top: 0; z-index: 24; display: flex; align-items: flex-end; gap: 6px; min-height: var(--ktab-h); padding: 6px 10px 0; background: color-mix(in srgb, var(--bg) 82%, var(--surface)); border-bottom: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.tabstrip { display: flex; align-items: flex-end; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: calc(100% - 40px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabstrip::-webkit-scrollbar { display: none; }
+.ktab { display: flex; align-items: center; flex: 0 0 auto; width: clamp(150px, 15vw, 210px); min-width: 0; height: 34px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: transparent; color: var(--muted); }
+.ktab:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--ink); }
+.ktab[data-active="true"] { background: var(--surface); color: var(--ink); border-color: var(--line); box-shadow: inset 0 2px 0 var(--accent); }
+.ktab-main { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; min-height: 0; padding: 0 4px 0 11px; border: 0; border-radius: 9px 0 0 0; background: none; color: inherit; font: 600 12.5px var(--f-body); text-align: left; cursor: pointer; }
+.ktab-ic { display: grid; place-items: center; flex: none; color: var(--muted); }
+.ktab[data-active="true"] .ktab-ic { color: var(--accent); }
+.ktab-ic svg { display: block; width: 15px; height: 15px; }
+.ktab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ktab-x { display: grid; place-items: center; flex: none; width: 22px; height: 22px; min-height: 0; margin: 0 5px 0 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 700 14px/1 var(--f-body); cursor: pointer; opacity: 0; transition: opacity .15s, background-color .15s, color .15s; }
+.ktab:hover .ktab-x, .ktab[data-active="true"] .ktab-x, .ktab:focus-within .ktab-x { opacity: 1; }
+.ktab-x:hover { background: var(--surface2); color: var(--ink); }
+.tab-add { display: grid; place-items: center; flex: none; width: 30px; height: 30px; min-height: 0; margin-bottom: 2px; padding: 0; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
+.tab-add svg { display: block; width: 16px; height: 16px; }
+.tab-add:hover { background: var(--surface); border-color: var(--line); color: var(--accent); }
+html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .tab-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 899px) {
-  .kstage.split { display: block; }
-  .kstage.split > .split-head, .kstage.split > #split-bar { display: none !important; }
-  .kstage.split > section[data-pane] { grid-column: auto; grid-row: auto; }
+  .tabbar { padding-inline: 8px; }
+  .ktab { width: 150px; }
   .tray { width: min(100vw, 390px); }
   .tray-ov { bottom: 64px; }
-  #side-split { display: none !important; }
   #side-theme span { display: none; }
 }
 </style>
@@ -1701,12 +1700,13 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
     <nav class="side-nav" id="side-nav" aria-label="Bölümler"></nav>
     <div class="side-owner" id="side-owner" aria-label="Sahip araçları" hidden></div>
     <button class="nav-item side-settings" id="side-settings" type="button" aria-haspopup="dialog" title="Ayarlar (Ctrl+,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l1.7-1.3-1.8-3.1-2 .8a7.6 7.6 0 0 0-2.6-1.5L14.4 3h-3.6l-.3 2.4A7.6 7.6 0 0 0 7.9 6.9l-2-.8-1.8 3.1 1.7 1.3a7.6 7.6 0 0 0 0 3l-1.7 1.3 1.8 3.1 2-.8a7.6 7.6 0 0 0 2.6 1.5l.3 2.4h3.6l.3-2.4a7.6 7.6 0 0 0 2.6-1.5l2 .8 1.8-3.1-1.7-1.3Z"/></svg><span>Ayarlar</span></button>
-    <div class="side-foot"><span class="ver" id="side-ver"></span><span class="row"><button id="side-tray" type="button" aria-label="Dosya Tepsisi (Ctrl+Shift+D)" title="Dosya Tepsisi (Ctrl+Shift+D)" aria-haspopup="dialog" aria-controls="tray" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19v-5.5Z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg><span class="tray-count" id="side-tray-count" hidden>0</span></button><button id="side-split" type="button" aria-pressed="false" aria-label="Yan yana panelleri aç" title="Yan yana paneller (yan yana aç)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/></svg></button><button id="side-theme" type="button" aria-label="Açık/koyu temayı değiştir" title="Açık/koyu tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Tema</span></button><button id="side-toggle" type="button" aria-expanded="true" aria-label="Kenar çubuğunu daralt" title="Kenar çubuğunu daralt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></span></div>
+    <div class="side-foot"><span class="ver" id="side-ver"></span><span class="row"><button id="side-tray" type="button" aria-label="Dosya Tepsisi (Ctrl+Shift+D)" title="Dosya Tepsisi (Ctrl+Shift+D)" aria-haspopup="dialog" aria-controls="tray" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19v-5.5Z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg><span class="tray-count" id="side-tray-count" hidden>0</span></button><button id="side-theme" type="button" aria-label="Açık/koyu temayı değiştir" title="Açık/koyu tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Tema</span></button><button id="side-toggle" type="button" aria-expanded="true" aria-label="Kenar çubuğunu daralt" title="Kenar çubuğunu daralt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></span></div>
   </aside>
   <div class="kstage" id="content">
-<div class="split-head" id="split-head-a" hidden><span class="split-title"></span></div>
-<div class="split-head" id="split-head-b" hidden><span class="split-title"></span><button type="button" class="cv-btn split-x" id="split-close-b">Kapat ×</button></div>
-<div id="split-bar" role="separator" aria-orientation="vertical" aria-label="Panelleri yeniden boyutlandır" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="-1" hidden></div>
+<div class="tabbar" id="tabbar" aria-label="Açık sekmeler">
+  <div class="tabstrip" id="tab-list" role="tablist" aria-label="Sekmeler"></div>
+  <button type="button" class="tab-add" id="tab-add" aria-label="Yeni sekme" title="Yeni sekme (Ctrl+T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
 <section class="home" id="app-home" aria-labelledby="home-title">
   <header class="work-hero">
     <div class="hero-copy">
@@ -9972,7 +9972,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Dosyadaki URL, IP, alan adı, Discord webhook, Telegram bot, e-posta, cüzdan, kayıt defteri ve yol göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır. Token’lar maskelenir. Hiçbir adrese bağlanılmaz. Tarayıcıda ve masaüstünde çalışır.': 'Collects URLs, IPs, domains, Discord webhooks, Telegram bots, e-mails, wallets, registry keys and path indicators from a file into one list; exports TXT/CSV/JSON/blocklist. Tokens are masked. No address is contacted. Works in the browser and on the desktop.'
     });
     Object.assign(EN, {
-      /* Kovan 1.2.7: Dosya Tepsisi, yan yana paneller, parola penceresi, MC tarama rozetleri */
+      /* Kovan 1.2.8: üst sekmeler, Dosya Tepsisi, parola penceresi, MC tarama rozetleri */
+      'Açık sekmeler': 'Open tabs', 'Sekmeler': 'Tabs', 'Yeni sekme': 'New tab', 'Yeni sekme (Ctrl+T)': 'New tab (Ctrl+T)',
+      'Yeni sekme aç': 'Open new tab', 'Sekmeyi kapat': 'Close tab', 'Kapat': 'Close',
       'Dosya Tepsisi': 'File Tray', 'Dosya Tepsisi (Ctrl+Shift+D)': 'File Tray (Ctrl+Shift+D)',
       'Dosya Tepsisi ({0} dosya)': 'File Tray ({0} files)',
       "Dosya Tepsisi'ni aç": 'Open File Tray', 'Dosya Tepsisini kapat': 'Close File Tray',
@@ -9986,8 +9988,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Henüz dosya yok. Pencereye bir dosya sürükle ya da dosya seç.': 'No files yet. Drag a file onto the window or pick a file.',
       'Bu araç şu anda kullanılamıyor.': 'This tool is currently unavailable.', 'Dosya araca aktarılamadı.': 'Could not hand the file to the tool.',
       'StatScan bu pencerede açılamadı.': 'StatScan could not be opened in this window.', 'Tarama başlatılamadı.': 'Could not start the scan.',
-      'Yan yana panelleri aç': 'Open side-by-side panels', 'Yan yana panelleri kapat': 'Close side-by-side panels',
-      'Yan yana paneller (yan yana aç)': 'Side-by-side panels', 'Panelleri yeniden boyutlandır': 'Resize panels', 'Kapat ×': 'Close ×',
       'Parola korumalı arşiv': 'Password-protected archive', 'Parola korumalı arşiv (WinZip AES)': 'Password-protected archive (WinZip AES)',
       'Bu arşiv parolayla şifrelenmiş. Parolayı biliyorsan gir; arşiv bu cihazdan çıkmadan çözülüp taranır.': 'This archive is encrypted with a password. Enter it if you know it; the archive is decrypted and scanned without leaving this device.',
       'Parola yanlış.': 'Wrong password.', 'Arşiv parolası': 'Archive password', 'Parola deneniyor…': 'Trying password…',
@@ -10025,7 +10025,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #tray, #tray-overlay, #pass-dlg, #app-mccreator, #split-head-a, #split-head-b, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-fotokirp, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-peinspect, #app-jarinspect, #app-startup, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #tray, #tray-overlay, #pass-dlg, #app-mccreator, #tabbar, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-fotokirp, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-peinspect, #app-jarinspect, #app-startup, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -10095,7 +10095,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.2.7';
+  const KOVAN_VER = '1.2.8';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -15332,7 +15332,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     function makeToolCard(m) {
       const c = mk('button', { type: 'button', class: 'toolcard', 'data-open': m.id }, '<span class="ic">' + svg(m.icon) + '</span><h3></h3><span class="row"><span class="chip">' + (m.beta ? 'Beta' : 'Hazır') + (m.ver ? ' · v' + m.ver : '') + '</span><span>Aç →</span></span>');
-      c.querySelector('h3').textContent = m.name; c.addEventListener('click', (e) => { if (e.shiftKey && splitLive()) { e.preventDefault(); if (split.active === 'b') go(m.id); else if (m.id !== current) setPaneB(m.id); return; } go(m.id); });
+      c.querySelector('h3').textContent = m.name; c.addEventListener('click', () => go(m.id));
       return c;
     }
     for (const m of MODULES) {
@@ -15613,64 +15613,89 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       target.tabIndex = -1;
       target.focus({ preventScroll });
     }
-    /* ---- yan yana paneller: durum + yonlendirme (tek panel varsayilani degismez) ---- */
-    const stage = $('#content'), splitKey = 'kovan.panels';
-    const split = { on: false, b: 'statscan', ratio: 0.5, active: 'a' };
-    try { const saved = JSON.parse(LS.get(splitKey) || 'null'); if (saved && typeof saved === 'object') { split.on = !!saved.on; if (typeof saved.b === 'string' && ids.includes(saved.b)) split.b = saved.b; const r = Number(saved.ratio); if (Number.isFinite(r)) split.ratio = Math.min(0.75, Math.max(0.25, r)); if (saved.active === 'b') split.active = 'b'; } } catch (e) { /* bozuk kayit varsayilani korur */ }
-    const saveSplit = () => LS.set(splitKey, JSON.stringify({ on: split.on, b: split.b, ratio: Math.round(split.ratio * 100) / 100, active: split.active }));
-    const wideMQ = matchMedia('(min-width: 900px)');
-    const splitLive = () => split.on && wideMQ.matches && !!current && current !== 'orbit';
-    const splitEls = { a: $('#split-head-a'), b: $('#split-head-b'), bar: $('#split-bar'), x: $('#split-close-b'), btn: $('#side-split') };
-    const routeTitle = (x) => (x === 'home' ? 'Home' : x === 'all' ? allTitle : x.startsWith('c-') ? KT(CATS.find((c) => 'c-' + c[0] === x)[1]) : KT(MODULES.find((m) => m.id === x).name));
-    function updateSplitUI() {
-      const live = splitLive();
-      stage.classList.toggle('split', live);
-      if (live) stage.style.setProperty('--split', String(split.ratio));
-      splitEls.a.hidden = !live; splitEls.b.hidden = !live; splitEls.bar.hidden = !live;
-      splitEls.bar.tabIndex = live ? 0 : -1;
-      splitEls.btn.setAttribute('aria-pressed', live ? 'true' : 'false');
-      if (live) {
-        splitEls.a.querySelector('.split-title').textContent = routeTitle(current);
-        splitEls.b.querySelector('.split-title').textContent = routeTitle(split.b);
-        splitEls.a.classList.toggle('active', split.active !== 'b');
-        splitEls.b.classList.toggle('active', split.active === 'b');
-        splitEls.bar.setAttribute('aria-valuenow', String(Math.round(split.ratio * 100)));
-      }
+    /* ---- üst sekme çubuğu: açık sayfalar + yeni sekme (Kovan 1.2.8) ---- */
+    const tabbar = $('#tabbar'), tabstrip = $('#tab-list'), tabAdd = $('#tab-add');
+    let tabs = [], activeTab = 0, tabSeq = 0;
+    const routeTitle = (x) => (x === 'home' ? 'Home' : x === 'all' ? allTitle : x.startsWith('c-') ? KT((CATS.find((c) => 'c-' + c[0] === x) || [null, x])[1]) : KT((MODULES.find((m) => m.id === x) || { name: x }).name));
+    const routeIcon = (x) => (x === 'home' ? 'home' : x === 'all' ? 'plus' : x.startsWith('c-') ? ((CATS.find((c) => 'c-' + c[0] === x) || [null, null, 'plus'])[2]) : ((MODULES.find((m) => m.id === x) || {}).icon || 'note'));
+    let tabFocusPending = false, tabFocusTimer = 0;
+    const focusTabElement = () => { const el = tabstrip.querySelector('.ktab[data-active="true"] .ktab-main'); if (el && tabstrip.offsetParent) el.focus({ preventScroll: true }); };
+    function focusTab() {
+      tabFocusPending = true; clearTimeout(tabFocusTimer);
+      requestAnimationFrame(focusTabElement);
+      tabFocusTimer = setTimeout(() => { tabFocusPending = false; focusTabElement(); }, 60);
+    }
+    function renderTabs() {
+      tabstrip.replaceChildren();
+      tabs.forEach((tab, i) => {
+        const on = i === activeTab;
+        const wrap = mk('div', { class: 'ktab', 'data-tab-id': String(tab.id), 'data-active': on ? 'true' : 'false' });
+        const main = mk('button', { type: 'button', class: 'ktab-main', role: 'tab', id: 'ktab-' + tab.id, 'aria-selected': on ? 'true' : 'false', tabindex: on ? '0' : '-1', title: routeTitle(tab.route), 'data-route': tab.route });
+        main.innerHTML = '<span class="ktab-ic" aria-hidden="true">' + svg(routeIcon(tab.route)) + '</span><span class="ktab-title"></span>';
+        main.querySelector('.ktab-title').textContent = routeTitle(tab.route);
+        main.addEventListener('click', () => activateTab(i, true));
+        main.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); closeTab(i); } });
+        main.addEventListener('keydown', (e) => {
+          let j = -1;
+          if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+          else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+          else if (e.key === 'Home') j = 0;
+          else if (e.key === 'End') j = tabs.length - 1;
+          else if (e.key === 'Delete') { e.preventDefault(); closeTab(i); return; }
+          if (j >= 0) { e.preventDefault(); activateTab(j, true); }
+        });
+        const close = mk('button', { type: 'button', class: 'ktab-x', 'aria-label': KT('Sekmeyi kapat') + ': ' + routeTitle(tab.route), title: KT('Kapat') }, '×');
+        close.addEventListener('click', (e) => { e.stopPropagation(); closeTab(i); });
+        wrap.append(main, close);
+        tabstrip.append(wrap);
+      });
+      tabbar.classList.toggle('single', tabs.length <= 1);
+      const active = tabstrip.querySelector('.ktab[data-active="true"] .ktab-main');
+      if (active && tabstrip.offsetParent) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    function syncTabRoute(route) {
+      if (route === 'orbit') return;
+      if (!tabs.length) { tabs.push({ id: ++tabSeq, route }); activeTab = 0; return; }
+      if (!tabs[activeTab]) activeTab = tabs.length - 1;
+      tabs[activeTab].route = route;
+    }
+    function navigateTab(route) {
+      if (location.hash !== '#/' + route) location.hash = '#/' + route;
+      else if (current !== route) render(route);
+      else applyRoutes();
+    }
+    function activateTab(i, focus) {
+      if (i < 0 || i >= tabs.length) return;
+      activeTab = i; renderTabs();
+      navigateTab(tabs[i].route);
+      if (focus) focusTab();
+    }
+    function newTab() {
+      tabs.push({ id: ++tabSeq, route: 'home' }); activeTab = tabs.length - 1; renderTabs();
+      navigateTab('home'); focusTab();
+    }
+    function closeTab(i) {
+      if (i < 0 || i >= tabs.length) return;
+      const wasActive = i === activeTab; tabs.splice(i, 1);
+      if (!tabs.length) { tabs.push({ id: ++tabSeq, route: 'home' }); activeTab = 0; renderTabs(); navigateTab('home'); focusTab(); return; }
+      if (i < activeTab) activeTab--; else if (wasActive) activeTab = Math.min(i, tabs.length - 1);
+      if (wasActive) { renderTabs(); navigateTab(tabs[activeTab].route); } else renderTabs();
+      focusTab();
     }
     function applyRoutes() {
-      const live = splitLive(), bId = live ? split.b : null;
       orbit.hidden = current !== 'orbit';
-      for (const x of ids) {
-        const v = $('#app-' + x); if (!v) continue;
-        const isA = x === current, isB = x === bId && x !== current;
-        v.hidden = current === 'orbit' ? true : !(isA || isB);
-        if (live && isA) v.dataset.pane = 'a'; else if (live && isB) v.dataset.pane = 'b'; else delete v.dataset.pane;
-      }
-      const navRoute = current === 'orbit' ? 'orbit' : (live && split.active === 'b' ? split.b : current);
-      for (const x of ids) { const l = linkOf[x]; if (!l) continue; if (x === navRoute) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); }
-      const pl = parentOf(navRoute); if (pl && linkOf[pl]) linkOf[pl].setAttribute('aria-current', 'page');
-      updateSplitUI();
-      document.title = (current === 'orbit' ? 'Orbit' : routeTitle(navRoute)) + ' · ' + APP;
-    }
-    function setPaneB(route) {
-      if (!ids.includes(route) || route === current || route === 'orbit') return;
-      split.b = route; saveSplit(); applyRoutes();
-      const view = $('#app-' + route); focusView(view, true);
-      if (route === 'home') startTyping();
-    }
-    function toggleSplit() {
-      if (!wideMQ.matches || current === 'orbit') return;
-      split.on = !split.on;
-      if (split.on) { if (!split.b || split.b === current) split.b = current === 'statscan' ? 'jarinspect' : 'statscan'; split.active = 'a'; }
-      else split.active = 'a';
-      saveSplit(); applyRoutes();
+      for (const x of ids) { const v = $('#app-' + x); if (v) v.hidden = current !== x; }
+      for (const x of ids) { const l = linkOf[x]; if (!l) continue; if (x === current) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); }
+      const pl = parentOf(current); if (pl && linkOf[pl]) linkOf[pl].setAttribute('aria-current', 'page');
+      renderTabs();
+      document.title = (current === 'orbit' ? 'Orbit' : routeTitle(current)) + ' · ' + APP;
     }
     function render(id) {
       if (id === current) return;
       const previous = current;
       current = id;
       flight();
-      if (id !== 'orbit' && split.b === id) { split.b = previous && previous !== 'orbit' && previous !== id && ids.includes(previous) ? previous : (id === 'statscan' ? 'home' : 'statscan'); saveSplit(); }
+      if (id !== 'orbit') syncTabRoute(id);
       applyRoutes();
       if (id === 'orbit') {
         window.scrollTo(0, 0);
@@ -15678,62 +15703,31 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         return;
       }
       if (previous === 'orbit' || id === 'all' || id === 'home') window.scrollTo(0, 0);
-      focusView($('#app-' + id), true);
+      if (tabFocusPending) { clearTimeout(tabFocusTimer); tabFocusPending = false; focusTabElement(); } else focusView($('#app-' + id), true);
       if (id === 'home') startTyping();
     }
     function go(id) {
       if (typeof id !== 'string' || !ids.includes(id)) return;
-      if (splitLive() && split.active === 'b' && id !== current) {
-        if (id === split.b) return;
-        split.b = id; saveSplit(); applyRoutes();
-        const view = $('#app-' + id); focusView(view, true);
-        if (id === 'home') startTyping();
-        return;
-      }
       if (id === current) return;
+      tabFocusPending = false; clearTimeout(tabFocusTimer);
       if (location.hash !== '#/' + id) location.hash = '#/' + id; else render(id);
     }
     window.addEventListener('hashchange', () => { const r = parse(); if (r) render(r); });
     for (const box of [nav, ownerBox]) box.addEventListener('click', (e) => {
       const a = e.target.closest('a[data-route]'); if (!a) return; e.preventDefault();
       const route = a.dataset.route;
-      if (splitLive() && split.active === 'b' && route !== current) { if (route !== split.b) setPaneB(route); else focusView($('#app-' + route), true); return; }
       if (route === current) focusView($('#app-' + current), true); else go(route);
     });
-    stage.addEventListener('pointerdown', (e) => {
-      if (!splitLive()) return;
-      const sec = e.target.closest('section[data-pane]'); if (!sec) return;
-      const pane = sec.dataset.pane;
-      if (pane === 'b' && split.active !== 'b') { split.active = 'b'; saveSplit(); applyRoutes(); }
-      else if (pane === 'a' && split.active !== 'a') { split.active = 'a'; saveSplit(); applyRoutes(); }
-    }, true);
-    splitEls.btn.addEventListener('click', toggleSplit);
-    splitEls.x.addEventListener('click', () => { split.on = false; split.active = 'a'; saveSplit(); applyRoutes(); if (current) focusView($('#app-' + current), true); });
-    splitEls.bar.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || !splitLive()) return;
-      e.preventDefault();
-      try { splitEls.bar.setPointerCapture(e.pointerId); } catch (err) { /* sentetik olay */ }
-      splitEls.bar.classList.add('drag');
-      const move = (ev) => {
-        const r = stage.getBoundingClientRect(); if (!r.width) return;
-        split.ratio = Math.min(0.75, Math.max(0.25, (ev.clientX - r.left) / r.width));
-        stage.style.setProperty('--split', String(split.ratio));
-        splitEls.bar.setAttribute('aria-valuenow', String(Math.round(split.ratio * 100)));
-      };
-      const up = () => { splitEls.bar.classList.remove('drag'); splitEls.bar.removeEventListener('pointermove', move); splitEls.bar.removeEventListener('pointerup', up); splitEls.bar.removeEventListener('pointercancel', up); saveSplit(); };
-      splitEls.bar.addEventListener('pointermove', move); splitEls.bar.addEventListener('pointerup', up); splitEls.bar.addEventListener('pointercancel', up);
+    tabAdd.addEventListener('click', newTab);
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!$('#pal').hidden || document.querySelector('dialog[open]')) return;
+      const k = String(e.key).toLowerCase();
+      if (k === 't' && !e.shiftKey) { e.preventDefault(); newTab(); return; }
+      if (k === 'w' && !e.shiftKey) { e.preventDefault(); if (tabs.length) closeTab(activeTab); return; }
+      if (e.key === 'Tab') { e.preventDefault(); if (tabs.length) activateTab((activeTab + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length, true); return; }
+      if (/^[1-9]$/.test(e.key) && tabs.length) { const idx = e.key === '9' ? tabs.length - 1 : Number(e.key) - 1; if (idx < tabs.length) { e.preventDefault(); activateTab(idx, true); } }
     });
-    splitEls.bar.addEventListener('keydown', (e) => {
-      if (!splitLive()) return;
-      const step = e.key === 'ArrowLeft' ? -0.04 : e.key === 'ArrowRight' ? 0.04 : 0;
-      if (!step && e.key !== 'Home' && e.key !== 'End') return;
-      e.preventDefault();
-      split.ratio = e.key === 'Home' ? 0.25 : e.key === 'End' ? 0.75 : Math.min(0.75, Math.max(0.25, split.ratio + step));
-      stage.style.setProperty('--split', String(split.ratio));
-      splitEls.bar.setAttribute('aria-valuenow', String(Math.round(split.ratio * 100)));
-      saveSplit();
-    });
-    wideMQ.addEventListener('change', () => { if (current) applyRoutes(); });
     $('#skip').addEventListener('click', (e) => { e.preventDefault(); focusView($('#app-' + current)); });
     /* harf harf yazma animasyonu: yalnizca ilk acilista bir kez; hareket azaltma tercihinde dogrudan gosterilir */
     const tw = $('#tw'); const typed = tw.querySelector('.typed'); let played = false, raf = 0;
@@ -15856,7 +15850,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       g3.append(sRow('auto', 'Açılışta güncellemeyi denetle', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.', swAuto), sRow('check', 'Güncellemeleri denetle', '', chk)); body.append(g3);
       for (const c of [swLogin, swMin, swAuto, chk, swExp, swCls]) c.disabled = true;
       const g4 = sSec('Veri'); const rst = mk('button', { type: 'button', id: 'st-reset' }, 'Kovan tercihlerini sıfırla'); let rT = 0;
-      rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'kovan.panels', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
+      rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
       g4.append(sRow('reset', 'Tercihleri sıfırla', 'Tema, kenar çubuğu, kullanıcı adı ve animasyon tercihlerini siler. Tarama sonuçlarına ve dosyalarına dokunmaz.', rst)); body.append(g4);
       const g5 = sSec('Hakkında'); const ab = mk('ul', { class: 'sabout' }); for (const [k, v] of [['Kovan', KOVAN_VER], ['StatScan', StatScan.version || ''], ['Çalışma biçimi', host ? 'Masaüstü uygulaması' : 'Tarayıcı sayfası']]) { const li = mk('li', {}, '<b></b><span></span>'); li.firstChild.textContent = k; li.lastChild.textContent = v; ab.append(li); } g5.append(ab); try { KovanAccess.mountSettings(g5, ab); } catch (e) { /* yalnizca masaustu */ } body.append(g5);
       async function hostSet(k, c) { const nt = k === 'explorerMenu' ? exNote : k === 'classicMenu' ? clNote : stNote; c.disabled = true; nt.hidden = true; try { const r = await host.settingsSet(k, c.checked); if (r && r.error) { c.checked = !c.checked; nt.hidden = false; nt.textContent = r.message || 'Ayar uygulanamadı.'; } else { hostFill(r); if (k === 'classicMenu') { clNote.hidden = false; clNote.textContent = 'Değişikliğin görünmesi için Windows Gezgini’ni yeniden başlat (Görev Yöneticisi > Windows Gezgini > Yeniden başlat) ya da oturumu kapatıp aç.'; } } } catch (e) { c.checked = !c.checked; nt.hidden = false; nt.textContent = 'Ayar uygulanamadı: ' + (e && e.message ? e.message : e); } if (k === 'explorerMenu' || k === 'classicMenu') c.disabled = false; syncMin(); }
@@ -15876,7 +15870,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const c = [{ label: KT('Home’a git'), hint: KT('Sayfa'), run: () => go('home') }];
       for (const m of MODULES) { if (m.owner && !ownerOn) continue; c.push({ label: KT('{0} aracını aç', KT(m.name)), hint: KT('Araç'), run: () => go(m.id) }); for (const a of m.actions || []) c.push({ label: KT(a.label), hint: KT('Komut'), run: a.run }); }
       c.push({ label: KT('Temayı değiştir (açık/koyu)'), hint: KT('Komut'), run: () => $('#theme').click() }, { label: KT(app.classList.contains('collapsed') ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'), hint: KT('Komut'), run: () => setCollapsed(!app.classList.contains('collapsed'), true) }, { label: KT('Kullanıcı adını değiştir'), hint: KT('Komut'), run: editName }, { label: KT('Ayarlar'), hint: 'Ctrl ,', run: openSettings });
-      c.push({ label: KT(trayOpen ? 'Dosya Tepsisini kapat' : "Dosya Tepsisi'ni aç"), hint: 'Ctrl Shift D', run: () => { if (trayOpen) closeTray(true); else openTray(); } }, { label: KT(split.on ? 'Yan yana panelleri kapat' : 'Yan yana panelleri aç'), hint: KT('Komut'), run: toggleSplit });
+      c.push({ label: KT(trayOpen ? 'Dosya Tepsisini kapat' : "Dosya Tepsisi'ni aç"), hint: 'Ctrl Shift D', run: () => { if (trayOpen) closeTray(true); else openTray(); } }, { label: KT('Yeni sekme aç'), hint: 'Ctrl T', run: newTab }, { label: KT('Sekmeyi kapat'), hint: 'Ctrl W', run: () => closeTab(activeTab) });
       if (window.KovanFlow && window.KovanFlow.supported) c.push({ label: KT('Uygulama Akışı: düzenle'), hint: KT('Komut'), run: () => window.KovanFlow.openManage() });
       return c;
     }
