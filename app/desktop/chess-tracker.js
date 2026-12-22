@@ -64,7 +64,12 @@ function alignBoard(image, rect) {
 
 function readSquares(image, rect, flipped, obscured = () => false) {
   const { width, height } = image.getSize();
-  const bitmap = image.toBitmap();
+  return readSquaresFromPixels(image.toBitmap(), width, height, rect, flipped, obscured);
+}
+
+/* Ham piksel tamponundan (NativeImage.toBitmap() ya da canvas ImageData.data) kare maskelerini okur.
+   Kanallar arası fark kullanıldığı için RGBA/BGRA sırası sonucu değiştirmez. Canlı yakalama penceresi de bunu kullanır. */
+function readSquaresFromPixels(bitmap, width, height, rect, flipped, obscured = () => false) {
   const cellX = rect.width / 8;
   const cellY = rect.height / 8;
   function pixel(x, y) {
@@ -376,4 +381,4 @@ function tracker(Chess, masks, direct = false) {
   }, position: () => ({ fen: game.fen(), turn: game.turn() }) };
 }
 
-module.exports = { alignBoard, promotionMenuVisible, readSquares, shapeProfile, tracker };
+module.exports = { alignBoard, promotionMenuVisible, readSquares, readSquaresFromPixels, shapeProfile, tracker };

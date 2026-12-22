@@ -1,0 +1,85 @@
+'use strict';
+/* Satranç oku (chess-arrow.js) + canlı yakalama sayfası (capturePage) + kare okuma (readSquaresFromPixels) testleri. Electron gerektirmez. */
+const os = require('os'), path = require('path');
+const A = require('../../app/desktop/chess-arrow.js');
+const O = require('../../app/desktop/chess-overlay.js');
+const T = require('../../app/desktop/chess-tracker.js');
+let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
+(async () => {
+  // ---- noktalar ----
+  const p = A.arrowPoints('e2e4', false); ok(p.join() === '4.5,6.5,4.5,4.5', 'arrowPoints: e2→e4 (beyaz bakış)');
+  const pf = A.arrowPoints('e2e4', true); ok(pf.join() === '3.5,1.5,3.5,3.5', 'arrowPoints: e2→e4 (siyah bakış / çevrik)');
+  const pk = A.arrowPoints('g1f3', false); ok(pk.join() === '6.5,7.5,5.5,5.5', 'arrowPoints: at hamlesi g1→f3');
+  // ---- yol ----
+  const d1 = A.arrowOutline(p), d2 = A.arrowOutline(A.arrowPoints('d1h5', false)), ds = A.arrowOutline(A.arrowPoints('a1b1', false));
+  ok(/^M [\d.-]+ [\d.-]+( L [\d.-]+ [\d.-]+){6} A /.test(d1) && / Z$/.test(d1), 'arrowOutline: yuvarlak kuyruk (A yayı) + 7 köşe + kapalı yol');
+  ok(d1 !== d2 && ds !== d1 && d2.length < 400, 'arrowOutline: kısa/uzun hamlede farklı, makul boyutta');
+  ok(!/NaN|undefined/.test(d1 + d2 + ds), 'arrowOutline: sayısal bozukluk yok');
+  ok(A.arrowOutline([1, 1, 1, 1]) === '', 'arrowOutline: sıfır uzunlukta boş');
+  // kısa hamlede (1 kare) baş gövdeyi yutmaz: uç noktası tam hedefte kalır
+  { const pts = A.arrowPoints('a1b1', false); const seg = A.arrowOutline(pts).match(/-?\d+\.\d+/g).map(Number); ok(seg.length >= 14 && Math.abs(seg.some((v) => Math.abs(v - 1.5) < .01)) , 'arrowOutline: koordinatlar tahta içinde'); }
+  // ---- maske ----
+  const m = A.arrowMask(p);
+  ok(typeof m === 'function' && m(4.5, 6.5) && m(4.5, 5.6) && m(4.5, 4.6), 'arrowMask: kuyruk, gövde ve uç kapsanır');
+  ok(m(4.5 - .14, 6.0) && !m(2.2, 6.0) && !m(6.8, 2.2), 'arrowMask: gövde çevresi kapsanır, uzak kareler kapsanmaz');
+  ok(A.arrowMask(null) === undefined && A.arrowMask([1, 1, 1, 1])(2, 2) === false, 'arrowMask: boş/sıfır girdi güvenli');
+  { const up = A.arrowMask(A.arrowPoints('e7e8q', false), { x: 2.08, y: .27 }); ok(up(2.2, .4) && up(4.5, .5), 'arrowMask: terfi rozeti (+ etiket) kapsanır'); }
+  { const wide = A.arrowMask(A.arrowPoints('a1h8', false)); const dx = 1 / Math.SQRT2; ok(wide(.5 + dx * 3, 7.5 - dx * 3) && !wide(.5 + dx * 3 + .5, 7.5 - dx * 3 + .5) && !wide(.5 + dx * 3 - .5, 7.5 - dx * 3 - .5), 'arrowMask: çapraz ok gövdesi kapsanır, yanı kapsanmaz'); }
+  // ---- tahmin okları ----
+  const pr = A.predictionArrows(['e2e4', 'd2d4', 'g1f3'], false);
+  ok((pr.markup.match(/<path /g) || []).length === 3 && (pr.markup.match(/<text /g) || []).length === 3 && /1\./.test(pr.markup) && /3\./.test(pr.markup), 'predictionArrows: 3 ok + 3 numara');
+  ok(pr.mask(4.5, 5.5) && pr.mask(3.5, 5.5) && typeof pr.mask(0.5, 0.5) === 'boolean', 'predictionArrows: maske okları kapsar');
+  ok(A.combinedMask(null)(1, 1) === false && A.combinedMask({})(1, 1) === false, 'combinedMask: boş tarif hiçbir yeri kapsamaz');
+  { const cm = A.combinedMask({ points: A.arrowPoints('e2e4', false), badge: null, predict: { moves: ['d2d4'], flipped: false } }); ok(cm(4.5, 5.5) && cm(3.5, 5.5) && !cm(6.5, 1.5), 'combinedMask: ana ok + tahmin okları birlikte'); }
+  // ---- sayfa + güncelleme betiği ----
+  const page = A.arrowPage();
+  ok(/id="arrow-layer"/.test(page) && /id="arrow" /.test(page) && /id="arrow-halo"/.test(page) && /linearGradient id="arrowFill"/.test(page) && /feDropShadow/.test(page) && /preserveAspectRatio="none"/.test(page), 'arrowPage: iki katmanlı (koyu hat + degrade dolgu), gölge, 8x8 svg');
+  ok(!/id="origin"/.test(page) && /Content-Security-Policy/.test(page) && /id="promotion"/.test(page), 'arrowPage: eski nokta yok, CSP ve terfi rozeti var');
+  const u = A.arrowUpdate('e2e4', false);
+  ok(/document\.getElementById\('arrow'\)\.setAttribute\('d'/.test(u.script) && /arrowFill/.test(u.script) && /arrow-layer/.test(u.script) && u.status === 'Hamle: e2 → e4' && u.points.length === 4 && u.badge === null && typeof u.mask === 'function' && !u.promotion, 'arrowUpdate: betik + durum + maske + noktalar');
+  const uq = A.arrowUpdate('e7e8q', false); ok(uq.promotion === 'Vezir' && uq.badge && /Vezir seç/.test(uq.script) && /· Vezir seç/.test(uq.status), 'arrowUpdate: terfi rozeti');
+  // Playwright varsa betiği gerçek DOM'da çalıştır
+  let chromium = null; try { chromium = require('playwright').chromium; } catch (e) { /* yok */ }
+  if (chromium) {
+    const b = await chromium.launch({ args: ['--no-sandbox'] }); const pg = await b.newPage({ viewport: { width: 640, height: 640 } });
+    const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+    const html = page.replace('</style>', '</style><style>body{background:#b58863;display:grid;place-items:center;height:100vh}svg{width:640px;height:640px}</style>');
+    await pg.setContent(html);
+    await pg.evaluate((script) => { (0, eval)(script); }, u.script);
+    const st = await pg.evaluate(() => ({ vis: document.getElementById('arrow-layer').getAttribute('visibility'), d: document.getElementById('arrow').getAttribute('d'), d2: document.getElementById('arrow-halo').getAttribute('d'), gx: document.getElementById('arrowFill').getAttribute('x1'), prom: document.getElementById('promotion').getAttribute('visibility'), fill: getComputedStyle(document.getElementById('arrow')).fill }));
+    ok(st.vis === 'visible' && st.d === st.d2 && st.d.length > 30 && st.gx === '4.5' && st.prom === 'hidden' && /url\(/.test(st.fill), 'DOM: ok çizilir (d, degrade, görünürlük)');
+    await pg.evaluate((script) => { (0, eval)(script); }, uq.script);
+    const st2 = await pg.evaluate(() => ({ prom: document.getElementById('promotion').getAttribute('visibility'), text: document.getElementById('promotion-text').textContent, tr: document.getElementById('promotion').getAttribute('transform') }));
+    ok(st2.prom === 'visible' && st2.text === 'Vezir seç' && /translate\(/.test(st2.tr), 'DOM: terfi yazısı görünür');
+    await pg.evaluate((markup) => { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 8 8'); svg.innerHTML = markup; document.body.append(svg); }, pr.markup);
+    ok(await pg.evaluate(() => { const svg = document.querySelector('body > svg:last-of-type'); return svg && svg.querySelectorAll('path').length === 3 && svg.querySelectorAll('text').length === 3; }), 'DOM: tahmin okları eklenir');
+    await pg.screenshot({ path: path.join(os.tmpdir(), 'kovan-chess-arrow-test.png') });
+    ok(!errs.length, 'DOM: betik hatası yok ' + errs.slice(0, 2).join(' | ')); await b.close();
+  } else console.log('ATLANDI: playwright yok (DOM betiği çalıştırılmadı)');
+  // ---- canlı yakalama sayfası ----
+  const cfg = { fps: 15, boardPx: 420, flipped: false, region: { x: .1, y: .2, width: .5, height: .5 }, trackerModule: 'C:\\kovan\\chess-tracker.js', arrowModule: 'C:\\kovan\\chess-arrow.js' };
+  const cp = O.capturePage(cfg);
+  ok(/getDisplayMedia\(/.test(cp) && /readSquaresFromPixels/.test(cp) && /combinedMask/.test(cp) && /chess:masks/.test(cp) && /chess:mask/.test(cp) && /__startCapture/.test(cp), 'capturePage: akış + kare okuma + maske + IPC');
+  ok(/getDisplayMedia\(\{ video: \{ frameRate: \{ ideal: cfg\.fps, max: cfg\.fps \} \}, audio: false \}\)/.test(cp) && /setInterval\(processFrame/.test(cp), 'capturePage: ses yok, hedef fps ile akış');
+  const evil = O.capturePage(Object.assign({}, cfg, { trackerModule: '</script><script>alert(1)</script>' }));
+  ok(!/<\/script><script>alert\(1\)<\/script>/.test(evil) && (evil.match(/<\/script>/g) || []).length === 1, 'capturePage: yapılandırma HTML betiğini kıramaz');
+  ok(/state: "ended"/.test(cp) && /state: "error"/.test(cp) && /state: "live"/.test(cp), 'capturePage: live/ended/error bildirimleri');
+  // ---- maskeli kare paketi ----
+  const cells = Array.from({ length: 64 }, (_, i) => { const a = new Uint8Array(576); a.fill(i % 3); return { cells: a, background: [10, 20, 30], shade: i % 2 ? 2 : -1 }; });
+  const un = O.unpackLiveMasks(cells);
+  ok(un && un.length === 64 && un[0].length === 576 && un[0].background.join() === '10,20,30' && un[0].shade === undefined && un[1].shade === 2 && un[63][0] === 0, 'unpackLiveMasks: 64 kare + arka plan/gölge geri bağlanır');
+  ok(O.unpackLiveMasks(null) === null && O.unpackLiveMasks([]) === null && O.unpackLiveMasks(cells.slice(0, 63)) === null && O.unpackLiveMasks(cells.map((c) => ({ cells: new Uint8Array(10), background: c.background }))) === null, 'unpackLiveMasks: bozuk/eksik paket reddedilir');
+  // ---- ham pikselden kare okuma ----
+  const W = 160, H = 160, buf = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; const light = (Math.floor(x / 20) + Math.floor(y / 20)) % 2 === 0; buf[i] = light ? 240 : 181; buf[i + 1] = light ? 217 : 136; buf[i + 2] = light ? 181 : 99; buf[i + 3] = 255; }
+  // bir kareye taş benzeri koyu leke
+  for (let y = 24; y < 36; y++) for (let x = 20; x < 32; x++) { const i = (y * W + x) * 4; buf[i] = 30; buf[i + 1] = 30; buf[i + 2] = 30; }
+  const rect = { x: 0, y: 0, width: W, height: H };
+  const fakeImg = { getSize: () => ({ width: W, height: H }), toBitmap: () => Buffer.from(buf.buffer) };
+  const a1 = T.readSquares(fakeImg, rect, false), a2 = T.readSquaresFromPixels(buf, W, H, rect, false);
+  ok(a1.length === 64 && a2.length === 64 && a1.every((mk, i) => mk.every((v, j) => v === a2[i][j]) && mk.background.join() === a2[i].background.join() && mk.shade === a2[i].shade), 'readSquaresFromPixels: NativeImage yoluyla birebir aynı sonuç');
+  const s0 = a2[0], s9 = a2[9], s1 = a2[1]; ok(s9.some((v) => v === 1) && !s0.some((v) => v === 1) && s9.background.join() !== s1.background.join() && s9.shade !== undefined && !a2[63].some((v) => v === 2), 'readSquaresFromPixels: taş (ön plan) ve açık/koyu kare ayrımı');
+  const covered = T.readSquaresFromPixels(buf, W, H, rect, false, (a, b) => a < 1 && b < 1);
+  ok(covered[0].every((v) => v === 2) && covered[9].some((v) => v !== 2), 'readSquaresFromPixels: maskelenen kare (ok altında) okunmaz');
+  console.log(bad ? bad + ' HATA' : 'tüm testler geçti'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });

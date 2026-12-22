@@ -12,8 +12,13 @@ const { locateBoards, boardOrientation } = require('./chess-board.js');
 const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const { chooseAutoMove, moveDelayRange, sampleMoveDelay } = require('./chess-autoplay.js');
+const { arrowPoints, arrowPage, arrowUpdate, predictionArrows } = require('./chess-arrow.js');
 const BOARD_POLL_MS = 500;
 const BOARD_RETRY_MS = 1000;
+const STREAM_FPS = 15;          // canlı yakalama: saniyede işlenen kare
+const STREAM_BOARD_PX = 420;    // tahta bölgesinin işlendiği kare boyutu (kare başına 52,5 px)
+const STREAM_TICK_MS = 80;      // canlı akışta konum güncelleme aralığı
+const STREAM_STALE_MS = 900;    // akış karesi bu süreden eskiyse ekran görüntüsü yoklamasına dön
 const ARROW_HOLD_MS = 3000;
 const PROMOTION_HOLD_MS = 12000;
 const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };
@@ -156,100 +161,179 @@ function createEngine(directory, onMove, onFailure, mode = 'stockfish') {
   } };
 }
 
-function arrowPoints(move, flipped) {
-  const index = (square) => {
-    const f = square.charCodeAt(0) - 97;
-    const r = Number(square[1]) - 1;
-    return flipped ? [7.5 - f, r + .5] : [f + .5, 7.5 - r];
-  };
-  return [...index(move.slice(0, 2)), ...index(move.slice(2, 4))];
+/* Ok geometrisi ve sayfa işaretlemesi chess-arrow.js içindedir (canlı yakalama penceresi de aynı maskeyi kullanır). */
+
+/* Canlı yakalama penceresi: getDisplayMedia ile ekranın sürekli video akışını alır, tahta bölgesini
+   karelere bölüp 64 karenin maskesini (readSquaresFromPixels) hesaplar ve ana sürece yollar.
+   Her kare için ekran görüntüsü istemek (desktopCapturer) yerine akıştan kare çekmek çok daha hızlıdır;
+   akış kurulamazsa eski ekran görüntüsü yoklaması aynen yedek olarak çalışır. */
+function capturePage(cfg) {
+  const data = JSON.stringify(cfg).replace(/</g, '\\u003c');
+  const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src mediastream: blob:";
+  const lines = [
+    '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">',
+    '<style>html,body{margin:0;background:#000}video{width:320px;height:180px;display:block}canvas{display:none}</style>',
+    '<video id="v" muted autoplay playsinline></video><canvas id="c"></canvas>',
+    '<script>(function(){',
+    'const { ipcRenderer } = require("electron");',
+    'const cfg = ' + data + ';',
+    'const { readSquaresFromPixels } = require(cfg.trackerModule);',
+    'const { combinedMask } = require(cfg.arrowModule);',
+    'const video = document.getElementById("v"), canvas = document.getElementById("c");',
+    'canvas.width = cfg.boardPx; canvas.height = cfg.boardPx;',
+    'const ctx = canvas.getContext("2d", { willReadFrequently: true });',
+    'let stream = null, live = false, starting = false, timer = 0, seq = 0, maskFn = combinedMask(null);',
+    'ipcRenderer.on("chess:mask", (_event, spec) => { try { maskFn = combinedMask(spec || null); } catch (e) { maskFn = combinedMask(null); } });',
+    'function stopStream() { live = false; if (timer) { clearInterval(timer); timer = 0; } try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch (e) {} stream = null; }',
+    'function processFrame() {',
+    '  if (!live) return;',
+    '  const vw = video.videoWidth, vh = video.videoHeight;',
+    '  if (!vw || !vh || video.readyState < 2) return;',
+    '  const r = cfg.region, sx = r.x * vw, sy = r.y * vh, sw = r.width * vw, sh = r.height * vh;',
+    '  if (sw < 8 || sh < 8) return;',
+    '  try {',
+    '    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cfg.boardPx, cfg.boardPx);',
+    '    const img = ctx.getImageData(0, 0, cfg.boardPx, cfg.boardPx);',
+    '    const masks = readSquaresFromPixels(img.data, cfg.boardPx, cfg.boardPx, { x: 0, y: 0, width: cfg.boardPx, height: cfg.boardPx }, cfg.flipped, maskFn);',
+    '    if (!masks) return;',
+    '    seq++;',
+    '    ipcRenderer.send("chess:masks", seq, masks.map((m) => ({ cells: m, background: m.background, shade: typeof m.shade === "number" ? m.shade : -1 })));',
+    '  } catch (e) { /* tek kare atlanır */ }',
+    '}',
+    'window.__startCapture = async function () {',
+    '  if (live || starting) return true;',
+    '  starting = true;',
+    '  try {',
+    '    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: cfg.fps, max: cfg.fps } }, audio: false });',
+    '    const track = stream.getVideoTracks()[0];',
+    '    if (track) track.addEventListener("ended", () => { if (!live) return; stopStream(); ipcRenderer.send("chess:stream", { state: "ended" }); });',
+    '    video.srcObject = stream;',
+    '    await video.play();',
+    '    live = true; starting = false;',
+    '    ipcRenderer.send("chess:stream", { state: "live", width: video.videoWidth, height: video.videoHeight });',
+    '    timer = setInterval(processFrame, Math.max(16, Math.round(1000 / cfg.fps)));',
+    '    return true;',
+    '  } catch (error) {',
+    '    starting = false; live = false;',
+    '    try { if (stream) stream.getTracks().forEach((t) => t.stop()); } catch (e) {}',
+    '    stream = null;',
+    '    ipcRenderer.send("chess:stream", { state: "error", message: String((error && error.message) || error) });',
+    '    return false;',
+    '  }',
+    '};',
+    '})();</script>'
+  ];
+  return lines.join('\n');
 }
 
-function arrowMask(points, badge) {
-  if (!points) return undefined;
-  const [x1, y1, x2, y2] = points;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const length = dx * dx + dy * dy;
-  const margin = .13 * Math.sqrt(length);
-  return (x, y) => {
-    if (badge && x >= badge.x - .04 && x <= badge.x + 1.84 &&
-        y >= badge.y - .04 && y <= badge.y + .48) return true;
-    const t = ((x - x1) * dx + (y - y1) * dy) / length;
-    return (x - x2) ** 2 + (y - y2) ** 2 < .40 ** 2 ||
-      (x - x1) ** 2 + (y - y1) ** 2 < .17 ** 2 ||
-      (t >= 0 && t <= 1 && Math.abs((x - x1) * dy - (y - y1) * dx) < margin);
-  };
-}
-
-function arrowPage() {
-  return '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>body{margin:0}svg{width:100vw;height:100vh;display:block}</style>'
-    + '<svg viewBox="0 0 8 8" preserveAspectRatio="none"><path id="arrow" fill="#ffbc7c" stroke="#432511" stroke-width=".06" stroke-linejoin="round"/>'
-    + '<circle id="origin" r=".103" fill="#fff1d5" stroke="#432511" stroke-width=".04" visibility="hidden"/>'
-    + '<g id="promotion" visibility="hidden"><rect width="1.8" height=".44" rx=".12" fill="#25170f" stroke="#ffbc7c" stroke-width=".025"/>'
-    + '<text id="promotion-text" x=".9" y=".225" fill="#fff1d5" font-family="system-ui,sans-serif" font-size=".23" font-weight="700" text-anchor="middle" dominant-baseline="central"></text></g></svg>';
-}
-
-function arrowOutline(points, shaft = .059, head = .14) {
-  const [x1, y1, x2, y2] = points;
-  const length = Math.hypot(x2 - x1, y2 - y1);
-  const dx = (x2 - x1) / length;
-  const dy = (y2 - y1) / length;
-  const outline = [[0, -shaft], [length - .28, -shaft], [length - .28, -head],
-    [length, 0], [length - .28, head], [length - .28, shaft], [0, shaft]];
-  return 'M' + outline.map(([along, across]) =>
-    `${x1 + dx * along - dy * across} ${y1 + dy * along + dx * across}`).join(' L') + ' Z';
-}
-
-function arrowUpdate(move, flipped) {
-  const points = arrowPoints(move, flipped);
-  const [x1, y1, x2, y2] = points;
-  const path = arrowOutline(points);
-  const promotion = PROMOTION_NAMES[move[4]];
-  const badge = promotion ? { x: x2 < 4 ? x2 + .62 : x2 - 2.42, y: y2 - .22 } : null;
-  const data = JSON.stringify({ x1, y1, path, badge, label: promotion ? promotion + ' seç' : '' });
-  const script = `(() => {
-    const data = ${data};
-    document.getElementById('arrow').setAttribute('d', data.path);
-    const origin = document.getElementById('origin');
-    origin.setAttribute('cx', data.x1);
-    origin.setAttribute('cy', data.y1);
-    origin.setAttribute('visibility', 'visible');
-    const promotion = document.getElementById('promotion');
-    promotion.setAttribute('visibility', data.badge ? 'visible' : 'hidden');
-    if (data.badge) {
-      promotion.setAttribute('transform', 'translate(' + data.badge.x + ' ' + data.badge.y + ')');
-      document.getElementById('promotion-text').textContent = data.label;
-    }
-  })()`;
-  const status = 'Hamle: ' + move.slice(0, 2) + ' → ' + move.slice(2, 4) + (promotion ? ' · ' + promotion + ' seç' : '');
-  return { script, mask: arrowMask(points, badge), promotion, status };
-}
-
-function predictionArrows(moves, flipped) {
-  const labels = [];
-  const masks = [];
-  const paths = moves.map((move, i) => {
-    const points = arrowPoints(move, flipped);
-    const [x1, y1, x2, y2] = points;
-    const positions = [.52, .31, .72, .16, .84].map((t) => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t]);
-    const [x, y] = positions.find(([a, b]) => labels.every(([cx, cy]) => Math.hypot(a - cx, b - cy) > .42)) || positions[0];
-    labels.push([x, y]);
-    const mask = arrowMask(points);
-    masks.push((a, b) => mask(a, b) || (a - x) ** 2 + (b - y) ** 2 < .23 ** 2);
-    return `<path d="${arrowOutline(points, .046, .12)}" fill="#62d4ff" stroke="#14374b" stroke-width=".035" stroke-linejoin="round" opacity="${[.68, .56, .46][i]}"/>`;
-  });
-  const numbers = labels.map(([x, y], i) =>
-    `<g transform="translate(${x} ${y})"><circle r=".19" fill="#173649" fill-opacity=".86" stroke="#a2e5ff" stroke-width=".022"/><text fill="#effaff" font-family="system-ui,sans-serif" font-size=".22" font-weight="700" text-anchor="middle" dominant-baseline="central">${i + 1}.</text></g>`);
-  return { markup: [...paths.reverse(), ...numbers].join(''), mask: (x, y) => masks.some((mask) => mask(x, y)) };
+/* Yakalama penceresinden gelen 64 kare maskesini doğrular ve eski `mask = Uint8Array(576)` + background/shade biçimine çevirir. */
+function unpackLiveMasks(payload) {
+  if (!Array.isArray(payload) || payload.length !== 64) return null;
+  try {
+    const masks = payload.map((o) => {
+      const m = o && o.cells instanceof Uint8Array ? o.cells : new Uint8Array(o && o.cells ? o.cells : []);
+      m.background = o && o.background;
+      if (o && o.shade >= 0) m.shade = o.shade;
+      return m;
+    });
+    return masks.some((m) => m.length !== 576) ? null : masks;
+  } catch (e) { return null; }
 }
 
 function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShortcut, directory, canUse,
-  engineFactory, mouseFactory = createChessMouse }) {
+  engineFactory, mouseFactory = createChessMouse, mediaSession, ipcMain }) {
   let session;
   let status = 'Kapalı';
   let options = { engine: 'stockfish', predict: 0, auto: false, strength: 100, moveDelaySeconds: -1,
     botRematch: false, showInsights: true };
+  let mediaHandlerInstalled = false;
+  function installMediaHandler() {
+    if (mediaHandlerInstalled || !mediaSession || typeof mediaSession.setDisplayMediaRequestHandler !== 'function') return;
+    mediaHandlerInstalled = true;
+    try {
+      mediaSession.setDisplayMediaRequestHandler((request, callback) => {
+        const current = session, capture = current?.capture, window = capture?.window;
+        const deny = () => { try { callback(null); } catch (e) { /* yoksay */ } };
+        if (!capture || !window || window.isDestroyed() || !request || request.frame !== window.webContents.mainFrame) { deny(); return; }
+        Promise.resolve(desktopCapturer.getSources({ types: ['screen'] })).then((sources) => {
+          const list = Array.isArray(sources) ? sources : [];
+          const source = list.find((s) => String(s.display_id) === String(capture.displayId)) || list[0];
+          if (source && session === current && current.capture === capture) { try { callback({ video: source }); } catch (e) { /* yoksay */ } }
+          else deny();
+        }).catch(deny);
+      });
+    } catch (e) { mediaHandlerInstalled = false; }
+  }
+  function stopLive(current) {
+    const capture = current?.capture;
+    if (!capture) return;
+    current.capture = null; current.liveMasks = null; current.liveSeq = 0; current.liveAt = 0;
+    const handlers = capture.handler;
+    if (handlers && ipcMain && typeof ipcMain.removeListener === 'function') {
+      try { ipcMain.removeListener('chess:stream', handlers.stream); ipcMain.removeListener('chess:masks', handlers.masks); } catch (e) { /* yoksay */ }
+    }
+    try { if (capture.window && !capture.window.isDestroyed()) capture.window.destroy(); } catch (e) { /* yoksay */ }
+  }
+  function pushLiveMask(current, force) {
+    const capture = current?.capture;
+    if (!capture || !capture.window || capture.window.isDestroyed() || !capture.live) return;
+    const mainOn = current.overlay && isOverlayVisible(current.overlay) && current.maskSpec ? current.maskSpec : null;
+    const replyOn = current.replyWindow && isOverlayVisible(current.replyWindow) && current.predictionSpec && current.predictions.length ? current.predictionSpec : null;
+    const spec = { points: mainOn ? mainOn.points : null, badge: mainOn ? mainOn.badge || null : null,
+      predict: replyOn ? { moves: replyOn.moves, flipped: !!replyOn.flipped } : null };
+    const key = JSON.stringify(spec);
+    if (!force && key === capture.lastMaskKey) return;
+    capture.lastMaskKey = key;
+    try { capture.window.webContents.send('chess:mask', spec); } catch (e) { /* yoksay */ }
+  }
+  async function startLive(current) {
+    if (!ipcMain || !mediaSession || typeof mediaSession.setDisplayMediaRequestHandler !== 'function' || !current.display) return false;
+    if (current.capture) return true;
+    const { bounds } = current.display, region = current.region;
+    if (!bounds || !region || !bounds.width || !bounds.height) return false;
+    installMediaHandler();
+    let window;
+    try {
+      window = new BrowserWindow({ show: false, width: 340, height: 220, frame: false, skipTaskbar: true, focusable: false, hasShadow: false,
+        webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false, backgroundThrottling: false, spellcheck: false } });
+    } catch (e) { return false; }
+    const capture = current.capture = { window, displayId: String(current.display.id), live: false, handler: null, lastMaskKey: '' };
+    const mine = (event) => session === current && current.capture === capture && event && event.sender === window.webContents;
+    const handlers = {
+      stream: (event, info) => {
+        if (!mine(event) || !info) return;
+        if (info.state === 'live') { capture.live = true; pushLiveMask(current, true); }
+        else if (info.state === 'error' || info.state === 'ended') { if (current.capture === capture) stopLive(current); }
+      },
+      masks: (event, seq, payload) => {
+        if (!mine(event)) return;
+        const masks = unpackLiveMasks(payload);
+        if (!masks) return;
+        current.liveMasks = masks; current.liveSeq = Number(seq) || 0; current.liveAt = Date.now();
+      }
+    };
+    capture.handler = handlers;
+    try { ipcMain.on('chess:stream', handlers.stream); ipcMain.on('chess:masks', handlers.masks); } catch (e) { /* yoksay */ }
+    try {
+      window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      if (typeof window.webContents.on === 'function') window.webContents.on('will-navigate', (event) => event.preventDefault());
+    } catch (e) { /* yoksay */ }
+    const { bounds: b, region: r } = current;
+    const cfg = { fps: STREAM_FPS, boardPx: STREAM_BOARD_PX, flipped: !!current.flipped,
+      region: { x: (r.x - b.x) / b.width, y: (r.y - b.y) / b.height, width: r.width / b.width, height: r.height / b.height },
+      trackerModule: path.join(__dirname, 'chess-tracker.js'), arrowModule: path.join(__dirname, 'chess-arrow.js') };
+    const file = path.join(directory, 'capture.html');
+    capture.ready = (async () => {
+      await fs.mkdir(directory, { recursive: true });
+      await fs.writeFile(file, capturePage(cfg), 'utf8');
+      if (current.capture !== capture || session !== current) return false;
+      await window.loadFile(file);
+      if (current.capture !== capture || session !== current) return false;
+      await window.webContents.executeJavaScript('window.__startCapture ? window.__startCapture() : false', true);
+      return true;
+    })().catch(() => { if (current.capture === capture) stopLive(current); return false; });
+    return true;
+  }
   function analyzeMove(current) {
     const adjustable = current.mode === 'stockfish' || current.mode === 'local';
     const count = adjustable && options.auto && options.strength < 100 ? 3 : 1;
@@ -264,6 +348,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (!old) return;
     clearTimeout(old.timer);
     if (old.stopShortcut) globalShortcut.unregister('F9');
+    stopLive(old);
     old.engine?.close();
     old.predictor?.close();
     closeInsights(old);
@@ -274,6 +359,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function hide(current) {
     current.promotion = false;
     hideOverlayWindow(current.overlay);
+    pushLiveMask(current);
     current.insightJob = null;
     current.insightEngine?.set(null);
     hideOverlayWindow(current.insightWindow);
@@ -374,8 +460,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.predictionAfter = '';
     current.predictionError = false;
     current.replyMask = null;
+    current.predictionSpec = null;
     current.predictor?.set(null);
     hideOverlayWindow(current.replyWindow);
+    pushLiveMask(current);
   }
   async function showReplies(current, fen, moves) {
     const bounds = current.overlay.getBounds();
@@ -394,9 +482,11 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     await window.webContents.executeJavaScript('document.querySelector("svg").innerHTML = ' + JSON.stringify(markup));
     if (!stillCurrent()) return;
     current.replyMask = mask;
+    current.predictionSpec = { moves: moves.slice(), flipped: current.flipped };
     if (!current.clicking) {
       showOverlayWindow(current.replyWindow);
       if (isOverlayVisible(current.overlay)) current.overlay.moveTop();
+      pushLiveMask(current);
     }
   }
   function suggestReply(current, fen, after = '') {
@@ -528,16 +618,18 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     hideOverlayWindow(current.overlay);
     current.clicking = true;
     hideOverlayWindow(current.replyWindow);
+    pushLiveMask(current);
     const mouse = current.mouse;
     mouse.play(square(points[0], points[1]), square(points[2], points[3])).then((played) => {
       if (session !== current || current.mouse !== mouse) return;
       current.clicking = false;
-      if (current.replyMask && current.predictions.length) showOverlayWindow(current.replyWindow);
+      if (current.replyMask && current.predictions.length) { showOverlayWindow(current.replyWindow); pushLiveMask(current); }
       if (!options.auto || fen !== current.fen) return;
       if (played) status = 'Hamle oynandı · ' + move.slice(0, 2) + ' → ' + move.slice(2);
       else {
         showOverlayWindow(current.overlay);
         current.overlay.moveTop();
+        pushLiveMask(current);
         setOptions({ ...options, auto: false });
         status = 'Otomatik oynama durdu. Seçilen tahta penceresi önde olmalı.';
       }
@@ -555,8 +647,10 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       await window.webContents.executeJavaScript(update.script);
       if (!stillCurrent()) return;
       current.mask = update.mask;
+      current.maskSpec = { points: update.points, badge: update.badge || null };
       current.promotion = update.promotion ? move : null;
       showOverlayWindow(window);
+      pushLiveMask(current);
       const range = moveDelayRange(new current.Chess(fen), variation, search);
       current.suggestion = { move, fen, variation, shownAt: performance.now(), randomDelayMs: sampleMoveDelay(range) };
       status = update.status;
@@ -582,30 +676,38 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       const { bounds, scaleFactor, id } = current.display;
       const mainMask = isOverlayVisible(current.overlay) ? current.mask : undefined;
       const replyMask = isOverlayVisible(current.replyWindow) ? current.replyMask : undefined;
-      const mask = mainMask || replyMask ? (x, y) => mainMask?.(x, y) || replyMask?.(x, y) : undefined;
-      const scale = Math.min(scaleFactor, 420 / Math.min(current.region.width, current.region.height));
-      const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: {
-        width: Math.round(bounds.width * scale), height: Math.round(bounds.height * scale)
-      }, fetchWindowIcons: false });
-      if (session !== current) return;
-      const image = sources.find((source) => source.display_id === String(id))?.thumbnail;
-      if (!image || image.isEmpty()) {
-        if (Date.now() - current.lastReadAt >= ARROW_HOLD_MS) resetBoard(current);
-        return;
-      }
-      current.lastReadAt = Date.now();
-      const { width, height } = image.getSize();
-      const px = width / bounds.width;
-      const py = height / bounds.height;
-      const left = Math.round((current.region.x - bounds.x) * px);
-      const top = Math.round((current.region.y - bounds.y) * py);
-      const right = Math.round((current.region.x + current.region.width - bounds.x) * px);
-      const bottom = Math.round((current.region.y + current.region.height - bounds.y) * py);
-      const rect = { x: left, y: top, width: right - left, height: bottom - top };
-      const masks = croppedMasks(image, rect, current.flipped, mask);
-      if (!masks) {
-        resetBoard(current);
-        return;
+      let masks;
+      const live = !!(current.capture?.live && current.liveMasks && Date.now() - (current.liveAt || 0) <= STREAM_STALE_MS);
+      if (live) {
+        // Canlı akış: 64 karenin maskesi yakalama penceresinden hazır gelir (ok maskeleri orada uygulanır).
+        masks = current.liveMasks;
+        current.lastReadAt = Date.now();
+      } else {
+        const mask = mainMask || replyMask ? (x, y) => mainMask?.(x, y) || replyMask?.(x, y) : undefined;
+        const scale = Math.min(scaleFactor, 420 / Math.min(current.region.width, current.region.height));
+        const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: {
+          width: Math.round(bounds.width * scale), height: Math.round(bounds.height * scale)
+        }, fetchWindowIcons: false });
+        if (session !== current) return;
+        const image = sources.find((source) => source.display_id === String(id))?.thumbnail;
+        if (!image || image.isEmpty()) {
+          if (Date.now() - current.lastReadAt >= ARROW_HOLD_MS) resetBoard(current);
+          return;
+        }
+        current.lastReadAt = Date.now();
+        const { width, height } = image.getSize();
+        const px = width / bounds.width;
+        const py = height / bounds.height;
+        const left = Math.round((current.region.x - bounds.x) * px);
+        const top = Math.round((current.region.y - bounds.y) * py);
+        const right = Math.round((current.region.x + current.region.width - bounds.x) * px);
+        const bottom = Math.round((current.region.y + current.region.height - bounds.y) * py);
+        const rect = { x: left, y: top, width: right - left, height: bottom - top };
+        masks = croppedMasks(image, rect, current.flipped, mask);
+        if (!masks) {
+          resetBoard(current);
+          return;
+        }
       }
       const observedTurn = current.tracker.visibleTurn(masks);
       const opponentTurn = observedTurn && observedTurn !== current.side;
@@ -668,7 +770,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (session === current) stop(error.message);
     } finally {
       if (session === current) {
-        const interval = confirmed ? BOARD_POLL_MS : BOARD_RETRY_MS;
+        const streaming = confirmed && current.capture?.live && Date.now() - (current.liveAt || 0) <= STREAM_STALE_MS;
+        const interval = confirmed ? (streaming ? STREAM_TICK_MS : BOARD_POLL_MS) : BOARD_RETRY_MS;
         const elapsed = performance.now() - startedAt;
         current.timer = setTimeout(() => void tick(current), Math.max(0, interval - elapsed));
       }
@@ -681,6 +784,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     return readSquares(cropped, { x: 0, y: 0, ...cropped.getSize() }, flipped, mask);
   }
   function resetBoard(current) {
+    stopLive(current);
     current.engine?.close();
     current.predictor?.close();
     closeInsights(current);
@@ -689,7 +793,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.replyWindow?.destroy();
     Object.assign(current, { overlay: null, engine: null, predictor: null, mouse: null, replyWindow: null,
       display: null, region: null, tracker: null, position: null, fen: null, suggestion: null, clickedFen: null,
-      mask: null, promotion: null, unread: 0, unreadSince: null, autoReadyAt: null, clicking: false });
+      mask: null, maskSpec: null, predictionSpec: null, promotion: null, unread: 0, unreadSince: null, autoReadyAt: null, clicking: false });
     clearReplies(current);
     status = 'Tahta yeniden aranıyor…';
   }
@@ -784,6 +888,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       stop(ENGINE_NAMES[current.mode] + ' ' + detail);
     });
     current.lastReadAt = Date.now();
+    void startLive(current);
   }
   async function start() {
     if (!canUse() || session) return false;
@@ -814,4 +919,4 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     predictionError: session?.predictionError || false }) };
 }
 
-module.exports = { createChessOverlay, arrowPage, arrowUpdate, predictionArrows, createEngine };
+module.exports = { createChessOverlay, capturePage, unpackLiveMasks, arrowPage, arrowUpdate, predictionArrows, createEngine };

@@ -38,6 +38,30 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   ok(r.ok && r.accounts.length === 8, '8 hesaba kadar eklenir'); r = await h['hesap:register']({}, { name: 'Fazla', email: 'fazla@example.com', password: 'parola123' }); ok(r.error === 'limit', '9. hesap reddedilir');
   fs.writeFileSync(file, '{bozuk json'); r = await h['hesap:state'](); ok(r.ok && r.accounts.length === 0 && r.active === null, 'bozuk dosya: çökmez, boş durum');
   fs.rmSync(dir, { recursive: true, force: true });
+  // ---- hesaba bağlı tercihler ----
+  const d3 = fs.mkdtempSync(path.join(os.tmpdir(), 'kovan-hesap3-'));
+  const H3 = H.createHesapHost({ dataDir: d3 }).handlers;
+  let p = await H3['hesap:prefs:set']({}, { theme: 'light' }); ok(p.error === 'missing', 'tercih: oturum yokken kayıt reddedilir');
+  let reg = await H3['hesap:register']({}, { name: 'Ece', email: 'ece@gmail.com', password: 'parola123', prefs: { theme: 'dark' } });
+  ok(reg.ok && reg.active.prefs && Object.keys(reg.active.prefs).length === 0, 'tercih: kayıtta dışarıdan tercih enjekte edilemez, boş başlar');
+  p = await H3['hesap:prefs:set']({}, { theme: 'light', palette: 'ocean', scale: '125', pins: '["statscan","qr"]', lang: 'en', unknown: 'x', evil: 1, bad: { a: 1 }, huge: 'x'.repeat(3000) });
+  ok(p.ok && p.prefs.theme === 'light' && p.prefs.palette === 'ocean' && p.prefs.scale === '125' && p.prefs.pins === '["statscan","qr"]' && p.prefs.lang === 'en' && !('unknown' in p.prefs) && !('evil' in p.prefs) && !('bad' in p.prefs) && !('huge' in p.prefs), 'tercih: yalnız beyaz liste + dize değerler kaydedilir');
+  reg = await H3['hesap:state'](); ok(reg.active.prefs.theme === 'light' && reg.active.prefs.scale === '125' && !('prefs' in reg.accounts[0]), 'tercih: state aktif hesapta döner, listede dönmez');
+  const saved2 = JSON.parse(fs.readFileSync(path.join(d3, H.FILE), 'utf8')); ok(saved2.accounts[0].prefs.theme === 'light' && saved2.accounts[0].prefs.scale === '125', 'tercih: dosyaya yazılır');
+  ok((await H3['hesap:prefs:set']({}, null)).error === 'bad' && (await H3['hesap:prefs:set']({}, [])).error === 'bad' && (await H3['hesap:prefs:set']({}, 'x')).error === 'bad', 'tercih: nesne olmayan istek reddedilir');
+  ok((await H3['hesap:prefs:set']({}, { theme: 'x'.repeat(2000), palette: 'y'.repeat(2000), scale: 'z'.repeat(2000), pins: 'p'.repeat(2000), orbit: 'o'.repeat(2000) })).error === 'bad', 'tercih: 8 KB üstü toplam reddedilir');
+  await H3['hesap:prefs:set']({}, { theme: 'light' });
+  reg = await H3['hesap:register']({}, { name: 'Deniz', email: 'deniz@example.com', password: 'parola456' }); ok(reg.ok && Object.keys(reg.active.prefs).length === 0, 'tercih: ikinci hesap kendi boş tercihleriyle başlar');
+  await H3['hesap:prefs:set']({}, { theme: 'dark', fx: '0' });
+  reg = await H3['hesap:state'](); const eceId = reg.accounts.find((a) => a.name === 'Ece').id, denizId = reg.accounts.find((a) => a.name === 'Deniz').id;
+  await H3['hesap:switch']({}, eceId); reg = await H3['hesap:state'](); ok(reg.active.prefs.theme === 'light' && !('fx' in reg.active.prefs), 'tercih: hesap değişince kendi tercihleri gelir');
+  await H3['hesap:switch']({}, denizId); reg = await H3['hesap:state'](); ok(reg.active.prefs.theme === 'dark' && reg.active.prefs.fx === '0', 'tercih: diğer hesabın tercihleri ayrı kalır');
+  reg = await H.createHesapHost({ dataDir: d3 }).handlers['hesap:state'](); ok(reg.active.prefs.theme === 'dark' && reg.active.prefs.fx === '0', 'tercih: yeniden başlatmada korunur');
+  await H3['hesap:logout'](); ok((await H3['hesap:state']()).active === null, 'tercih: çıkışta oturum kapanır');
+  reg = await H3['hesap:login']({}, { email: 'ece@gmail.com', password: 'parola123' }); ok(reg.ok && reg.active.prefs.theme === 'light', 'tercih: girişte hesabın tercihleri geri gelir');
+  fs.writeFileSync(path.join(d3, H.FILE), JSON.stringify({ v: 1, accounts: [{ ...saved2.accounts[0], prefs: { theme: 'light', evil: 'x', nested: { a: 1 }, huge: 'y'.repeat(3000) } }], activeId: saved2.accounts[0].id }));
+  reg = await H.createHesapHost({ dataDir: d3 }).handlers['hesap:state'](); ok(reg.active && reg.active.prefs.theme === 'light' && !('evil' in reg.active.prefs) && !('nested' in reg.active.prefs) && !('huge' in reg.active.prefs), 'tercih: dosyadaki bozuk/fazla alanlar okurken ayıklanır');
+  fs.rmSync(d3, { recursive: true, force: true });
   // createHost bağlantısı
   const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), 'kovan-hesap2-'));
   const host = createHost({ service: { closeAll() {} }, hesap: { dataDir: tmp2 } }); ok(typeof host.handlers['hesap:state'] === 'function' && typeof host.handlers['hesap:login'] === 'function', 'createHost: hesap kanalları kayıtlı');
@@ -46,7 +70,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   // kaynak denetimi: hesap modülü ağ/kabuk/çalıştırma kullanmaz
   const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/host.js'), 'utf8'); const m = /const HESAPMOD = \(\(\) => \{[\s\S]*?\n\}\)\(\);/.exec(src); const body = m ? m[0] : '';
   ok(!!body && !/\bexec\(|\bexecFile|spawn\(|shell:\s*true|require\(['"]https?['"]\)|\bfetch\(/.test(body), 'HESAPMOD: ağ/kabuk/çalıştırma yok');
-  const pre = fs.readFileSync(path.join(__dirname, '../../app/desktop/preload.js'), 'utf8'); ok(/hesapState:\s*\(\)\s*=>\s*call\('hesap:state'\)/.test(pre) && /hesapLogin:/.test(pre) && /hesapRegister:/.test(pre), 'preload: hesap köprüsü dar API');
+  const pre = fs.readFileSync(path.join(__dirname, '../../app/desktop/preload.js'), 'utf8'); ok(/hesapState:\s*\(\)\s*=>\s*call\('hesap:state'\)/.test(pre) && /hesapLogin:/.test(pre) && /hesapRegister:/.test(pre) && /hesapPrefsSet:/.test(pre), 'preload: hesap köprüsü dar API');
   const appSrc = fs.readFileSync(path.join(__dirname, '../../app/desktop/app.js'), 'utf8'); ok(/hesap:\s*\{\s*dataDir:\s*app\.getPath\('userData'\)\s*\}/.test(appSrc), 'app.js: hesap veri klasörü userData');
   console.log(bad ? bad + ' HATA' : 'tüm testler geçti'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });

@@ -227,5 +227,6 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   hesapLogout: () => call('hesap:logout'),
   hesapSwitch: (id) => call('hesap:switch', String(id || '')),
   hesapRename: (name) => call('hesap:rename', String(name || '')),
-  hesapRemove: (r) => call('hesap:remove', { id: String((r && r.id) || ''), password: String((r && r.password) || '') })
+  hesapRemove: (r) => call('hesap:remove', { id: String((r && r.id) || ''), password: String((r && r.password) || '') }),
+  hesapPrefsSet: (p) => { const o = {}; if (p && typeof p === 'object') for (const [k, v] of Object.entries(p)) if (typeof v === 'string' && v.length <= 2048) o[String(k)] = v; return call('hesap:prefs:set', o); }
 }));

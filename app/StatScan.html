@@ -10128,7 +10128,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
-    function set(l) { try { localStorage.setItem('kovan.lang', l === 'en' ? 'en' : 'tr'); sessionStorage.setItem('kovan.reopen', '1'); } catch (e) { /* depolama yok */ } location.reload(); }
+    function set(l) { try { localStorage.setItem('kovan.lang', l === 'en' ? 'en' : 'tr'); sessionStorage.setItem('kovan.reopen', '1'); } catch (e) { /* depolama yok */ } const go = () => location.reload(); try { const A = window.KovanAccount; if (A && A.isSignedIn && A.isSignedIn() && typeof A.captureNow === 'function') { A.captureNow().then(go, go); return; } } catch (e) { /* yoksay */ } location.reload(); }
     return { t, tr, attach, set, get lang() { return lang; } };
   })();
   const KT = KL.t;
@@ -10194,7 +10194,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.3.0';
+  const KOVAN_VER = '1.3.1';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -15868,15 +15868,45 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const KovanAccount = (function () {
       const dlgA = $('#account-dlg'), bodyA = $('#acc-body');
       const AH = window.statscanHost && typeof window.statscanHost.hesapState === 'function' ? window.statscanHost : null;
-      const KEY_A = 'kovan.hesaplar', KEY_S = 'kovan.hesap.aktif';
+      const KEY_A = 'kovan.hesaplar', KEY_S = 'kovan.hesap.aktif', GUEST_KEY = 'kovan.hesap.yerel';
+      /* Hesaba bağlı tercihler: tercih adı → localStorage anahtarı (sıra sabit; karşılaştırma buna göre yapılır). */
+      const PREF_MAP = { theme: 'statscan-theme', palette: 'kovan.palette', scale: 'kovan.scale', collapsed: 'kovan.collapsed', typing: 'kovan.typing', fx: 'kovan.fx', lang: 'kovan.lang', pins: 'kovan.home.pins', orbit: 'kovan.orbit.actions', cardOrder: 'kovan.security.cardOrder', lgauto: 'kovan.lgauto', tmMode: 'kovan.tm.mode', translater: 'kovan.translater.target', updInterval: 'kovan.upd.interval', assistWidth: 'kovan.assist.width' };
+      const PREF_KEYS = Object.keys(PREF_MAP), PREF_MAX = 2048;
       const st = { accounts: [], active: null, ready: false };
       let mode = 'signin', picked = '', manual = false, busy = false, showPw = false, prevFocus = null;
+      let lastSynced = '', pendingPrefs = null, syncChain = Promise.resolve();
       const initialOf = (name) => { const s = String(name || '').trim(); if (!s) return '?'; const c = Array.from(s)[0]; try { return c.toLocaleUpperCase('tr-TR'); } catch (e) { return c.toUpperCase(); } };
       const cleanName = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 40);
       const cleanEmail = (v) => String(v == null ? '' : v).trim().toLowerCase().slice(0, 120);
       const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
       const ERR = { bad: 'E-posta veya parola hatalı.', exists: 'Bu e-posta ile bir hesap zaten var.', name: 'Adını gir.', email: 'Geçerli bir e-posta adresi gir.', password: 'Parola en az 6 karakter olmalı.', pw: 'Parola gerekli.', limit: 'Bu bilgisayarda en fazla 8 hesap tutulabilir.', missing: 'Hesap bulunamadı.', operation: 'İşlem tamamlanamadı. Tekrar dene.', wrong: 'Parola hatalı.' };
       const errText = (code) => KT(ERR[code] || ERR.operation);
+
+      /* ---- tercihler: okuma/yazma, misafir anlık görüntüsü, hesaba eşitleme ---- */
+      const normPrefs = (p) => { const o = {}; if (!p || typeof p !== 'object') return o; for (const k of PREF_KEYS) { const v = p[k]; if (typeof v === 'string' && v.length <= PREF_MAX) o[k] = v; } return o; };
+      function readPrefs() { const out = {}; for (const k of PREF_KEYS) { try { const v = localStorage.getItem(PREF_MAP[k]); if (v != null && v.length <= PREF_MAX) out[k] = v; } catch (e) { /* yoksay */ } } return out; }
+      function writePrefs(p) { p = normPrefs(p); for (const k of PREF_KEYS) { try { if (Object.prototype.hasOwnProperty.call(p, k)) localStorage.setItem(PREF_MAP[k], p[k]); else localStorage.removeItem(PREF_MAP[k]); } catch (e) { /* yoksay */ } } }
+      const hasGuest = () => { try { return localStorage.getItem(GUEST_KEY) != null; } catch (e) { return false; } };
+      function setGuest(p) { try { localStorage.setItem(GUEST_KEY, JSON.stringify(normPrefs(p))); } catch (e) { /* yoksay */ } }
+      function restoreGuest() { let g = null; try { g = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null'); } catch (e) { g = null; } try { localStorage.removeItem(GUEST_KEY); } catch (e) { /* yoksay */ } writePrefs(g || {}); }
+      function reloadClean() { try { sessionStorage.removeItem('kovan.reopen'); } catch (e) { /* yoksay */ } location.reload(); }
+      const storageOk = () => { try { localStorage.setItem('kovan.test', '1'); localStorage.removeItem('kovan.test'); return true; } catch (e) { return false; } };
+      function queueSync(p) {
+        if (!st.active) return Promise.resolve();
+        if (AH && typeof AH.hesapPrefsSet !== 'function') return Promise.resolve();
+        pendingPrefs = p;
+        syncChain = syncChain.then(async () => {
+          while (pendingPrefs && st.active) {
+            const cur = pendingPrefs; pendingPrefs = null;
+            const r = await api('hesap:prefs:set', cur);
+            if (!r || r.error) break;
+          }
+        }).catch(() => {});
+        return syncChain;
+      }
+      async function captureNow() { if (!st.active) return readPrefs(); const cur = readPrefs(); lastSynced = JSON.stringify(cur); await queueSync(cur); return cur; }
+      function scheduleSync() { if (!st.active) return; const cur = readPrefs(); const js = JSON.stringify(cur); if (js === lastSynced) return; lastSynced = js; queueSync(cur); }
+
       const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
       const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
       const unb64 = (s) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
@@ -15890,16 +15920,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const pubOf = (a) => ({ id: a.id, name: a.name, email: a.email, initial: initialOf(a.name), createdAt: a.createdAt || 0 });
       const storeRead = () => { try { const a = JSON.parse(localStorage.getItem(KEY_A) || '[]'); const accounts = Array.isArray(a) ? a.filter((x) => x && x.id && x.email && x.name && x.salt && x.hash) : []; const aid = localStorage.getItem(KEY_S); return { accounts, activeId: accounts.some((x) => x.id === aid) ? aid : null }; } catch (e) { return { accounts: [], activeId: null }; } };
       const storeWrite = (o) => { try { localStorage.setItem(KEY_A, JSON.stringify(o.accounts)); if (o.activeId) localStorage.setItem(KEY_S, o.activeId); else localStorage.removeItem(KEY_S); } catch (e) { /* depolama yok */ } };
-      const pub = (o) => { const cur = o.accounts.find((x) => x.id === o.activeId) || null; return { ok: true, activeId: cur ? cur.id : null, active: cur ? pubOf(cur) : null, accounts: o.accounts.map(pubOf) }; };
+      const pub = (o) => { const cur = o.accounts.find((x) => x.id === o.activeId) || null; return { ok: true, activeId: cur ? cur.id : null, active: cur ? Object.assign(pubOf(cur), { prefs: Object.assign({}, normPrefs(cur.prefs)) }) : null, accounts: o.accounts.map(pubOf) }; };
       async function fallbackCall(ch, arg) {
         if (ch === 'hesap:state') return pub(storeRead());
+        if (ch === 'hesap:prefs:set') {
+          if (!arg || typeof arg !== 'object' || Array.isArray(arg)) return { error: 'bad' };
+          const o = storeRead(), cur = o.accounts.find((x) => x.id === o.activeId); if (!cur) return { error: 'missing' };
+          const clean = normPrefs(arg); if (JSON.stringify(clean).length > 8192) return { error: 'bad' };
+          cur.prefs = clean; storeWrite(o); return { ok: true, prefs: clean };
+        }
         if (ch === 'hesap:register') {
           arg = arg || {}; const name = cleanName(arg.name), email = cleanEmail(arg.email), password = String(arg.password || '');
           if (!name) return { error: 'name' }; if (!EMAIL_RE.test(email)) return { error: 'email' }; if (password.length < 6 || password.length > 128) return { error: 'password' };
           if (!subtle()) return { error: 'operation' };
           const o = storeRead(); if (o.accounts.some((x) => x.email === email)) return { error: 'exists' }; if (o.accounts.length >= 8) return { error: 'limit' };
           const salt = b64(crypto.getRandomValues(new Uint8Array(16))), hash = await pbkdf2(password, salt), id = hex(crypto.getRandomValues(new Uint8Array(8)));
-          o.accounts.push({ id, name, email, salt, hash, createdAt: Date.now() }); o.activeId = id; storeWrite(o); return pub(o);
+          o.accounts.push({ id, name, email, salt, hash, createdAt: Date.now(), prefs: {} }); o.activeId = id; storeWrite(o); return pub(o);
         }
         if (ch === 'hesap:login') {
           arg = arg || {}; const email = cleanEmail(arg.email), password = String(arg.password || '');
@@ -15928,11 +15964,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
             if (ch === 'hesap:switch') return await AH.hesapSwitch(arg);
             if (ch === 'hesap:rename') return await AH.hesapRename(arg);
             if (ch === 'hesap:remove') return await AH.hesapRemove(arg);
+            if (ch === 'hesap:prefs:set') return typeof AH.hesapPrefsSet === 'function' ? await AH.hesapPrefsSet(arg) : { error: 'operation' };
           }
           return await fallbackCall(ch, arg);
         } catch (e) { return { error: 'operation' }; }
       }
-      function setState(r) { if (!r || r.error) return null; st.accounts = Array.isArray(r.accounts) ? r.accounts : []; st.active = r.active && r.active.id ? r.active : null; st.ready = true; paintChip(); return r; }
+      function setState(r) { if (!r || r.error) return null; st.accounts = Array.isArray(r.accounts) ? r.accounts : []; st.active = r.active && r.active.id ? Object.assign({}, r.active, { prefs: normPrefs(r.active.prefs) }) : null; st.ready = true; paintChip(); return r; }
       function paintChip() {
         const btn = $('#side-account'); if (!btn) return;
         const av = $('#side-acc-av'), nm = $('#side-acc-name'), em = $('#side-acc-mail'), a = st.active;
@@ -16004,8 +16041,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           if (!EMAIL_RE.test(email)) { fail(KT(ERR.email)); emailIn.focus(); return; }
           if (!password) { fail(KT(ERR.pw)); pwIn.focus(); return; }
           busy = true; sub.disabled = true; sub.textContent = KT('Giriş yapılıyor…');
+          const guest = readPrefs();
           const r = await api('hesap:login', { email, password }); busy = false;
-          if (r && !r.error) { setState(r); applyGreeting(); closeAccount(); return; }
+          if (r && !r.error) {
+            /* Hesabın tercihlerini uygula: hesap yeniyse/boşsa bu bilgisayardaki tercihleri hesaba yaz. */
+            const ap = normPrefs(r.active && r.active.prefs);
+            setGuest(guest); writePrefs(Object.keys(ap).length ? ap : guest); setState(r);
+            if (!Object.keys(ap).length) { lastSynced = ''; await captureNow(); }
+            reloadClean(); return;
+          }
           sub.disabled = false; sub.textContent = KT('Oturum aç'); fail(errText(r && r.error)); pwIn.focus(); pwIn.select();
         });
         bodyA.append(form);
@@ -16031,9 +16075,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           if (!EMAIL_RE.test(email)) { fail(KT(ERR.email), emailIn); return; }
           if (password.length < 6 || password.length > 128) { fail(KT(ERR.password), pwIn); return; }
           if (password !== pw2In.value) { fail(KT('Parolalar eşleşmiyor.'), pw2In); return; }
+          const wasSignedIn = !!st.active, guest = readPrefs();
+          if (wasSignedIn) await captureNow();
           busy = true; sub.disabled = true; sub.textContent = KT('Hesap oluşturuluyor…');
           const r = await api('hesap:register', { name, email, password }); busy = false;
-          if (r && !r.error) { setState(r); applyGreeting(); closeAccount(); return; }
+          if (r && !r.error) {
+            /* Yeni hesap bu bilgisayardaki mevcut tercihlerle başlar; oturum açıkken eklenen hesapta misafir anlık görüntüsü korunur. */
+            if (!wasSignedIn) setGuest(guest);
+            setState(r); applyGreeting(); lastSynced = ''; await captureNow(); closeAccount(); return;
+          }
           sub.disabled = false; sub.textContent = KT('Hesap oluştur'); fail(errText(r && r.error), r && r.error === 'email' ? emailIn : r && r.error === 'name' ? nameIn : pwIn);
         });
         bodyA.append(form);
@@ -16045,12 +16095,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const nb = mk('b', {}, null), email = mk('span', {}, null), note = mk('span', { class: 'acc-note' }, null); nb.textContent = a.name; email.textContent = a.email; note.textContent = KT('Bu bilgisayarda oturum açık'); head.append(nb, email, note); bodyA.append(head);
         const row = mk('div', { class: 'acc-row' });
         const add = mk('button', { type: 'button', class: 'acc-btn', id: 'acc-add' }, null); add.textContent = KT('Hesap ekle'); add.addEventListener('click', () => { mode = 'signup'; showPw = false; renderAccount(); focusFirst(); });
-        const out = mk('button', { type: 'button', class: 'acc-btn', id: 'acc-logout' }, null); out.textContent = KT('Çıkış yap'); out.addEventListener('click', async () => { out.disabled = true; const r = await api('hesap:logout'); setState(r); applyGreeting(); mode = 'signin'; picked = ''; manual = false; showPw = false; renderAccount(); focusFirst(); });
+        const out = mk('button', { type: 'button', class: 'acc-btn', id: 'acc-logout' }, null); out.textContent = KT('Çıkış yap');
+        out.addEventListener('click', async () => {
+          out.disabled = true; await captureNow();
+          const r = await api('hesap:logout');
+          if (r && !r.error) { restoreGuest(); setState(r); reloadClean(); return; }
+          out.disabled = false;
+        });
         row.append(add, out); bodyA.append(row);
         const others = st.accounts.filter((x) => x.id !== a.id);
         if (others.length) {
           const sub = mk('p', { class: 'acc-sub' }, null); sub.textContent = KT('Bu bilgisayardaki diğer hesaplar'); bodyA.append(sub);
-          const list = mk('div', { class: 'acc-list' }); others.forEach((o) => list.append(accItem(o, async () => { const r = await api('hesap:switch', o.id); if (setState(r)) { applyGreeting(); renderAccount(); focusFirst(); } }, true)));
+          const list = mk('div', { class: 'acc-list' }); others.forEach((o) => list.append(accItem(o, async () => {
+            await captureNow();
+            const r = await api('hesap:switch', o.id);
+            if (r && !r.error) {
+              const ap = normPrefs(r.active && r.active.prefs);
+              writePrefs(Object.keys(ap).length ? ap : readPrefs());
+              setState(r); reloadClean();
+            }
+          }, true)));
           bodyA.append(list);
         }
         const row2 = mk('div', { class: 'acc-row' }); const rm = mk('button', { type: 'button', class: 'acc-link acc-danger', id: 'acc-remove' }, null); rm.textContent = KT('Hesabı kaldır'); rm.addEventListener('click', () => { mode = 'remove'; showPw = false; renderAccount(); focusFirst(); }); row2.append(rm); bodyA.append(row2);
@@ -16070,7 +16134,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           if (!pwIn.value) { fail(KT(ERR.pw)); pwIn.focus(); return; }
           busy = true; del.disabled = true; del.textContent = KT('Kaldırılıyor…');
           const r = await api('hesap:remove', { id: a.id, password: pwIn.value }); busy = false; del.disabled = false; del.textContent = KT('Hesabı kaldır');
-          if (r && !r.error) { setState(r); applyGreeting(); mode = 'signin'; picked = ''; manual = false; renderAccount(); focusFirst(); return; }
+          if (r && !r.error) { restoreGuest(); setState(r); reloadClean(); return; }
           fail(errText(r && r.error === 'bad' ? 'wrong' : r && r.error)); pwIn.focus(); pwIn.select();
         });
         bodyA.append(form);
@@ -16083,9 +16147,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         dlgA.addEventListener('click', (e) => { if (e.target === dlgA) closeAccount(); });
         dlgA.addEventListener('close', () => { if (prevFocus && prevFocus.focus && document.contains(prevFocus)) { try { prevFocus.focus(); } catch (e) { /* yoksay */ } } });
       }
-      try { window.KovanAccount = { open: openAccount, close: closeAccount, refresh, rename, initialOf, isSignedIn: () => !!st.active, state: () => ({ accounts: st.accounts.slice(), active: st.active }) }; } catch (e) { /* yoksay */ }
-      const ready = refresh().then((r) => { if (r && st.active && user !== st.active.name) applyGreeting(); return r; });
-      return { open: openAccount, close: closeAccount, refresh, rename, initialOf, isSignedIn: () => !!st.active, state: () => ({ accounts: st.accounts.slice(), active: st.active }), ready };
+      /* Açılış: oturum açıksa hesabın tercihleri yüklü olmalı. Misafir anlık görüntüsü yoksa (ilk geçiş / önceki sürüm) kur. */
+      const ready = refresh().then((r) => {
+        if (!r) return r;
+        if (st.active) {
+          if (user !== st.active.name) applyGreeting();
+          const ap = normPrefs(st.active.prefs);
+          if (!hasGuest()) {
+            const cur = readPrefs();
+            if (!Object.keys(ap).length) { setGuest(cur); lastSynced = JSON.stringify(cur); queueSync(cur); }
+            else if (storageOk() && JSON.stringify(cur) !== JSON.stringify(ap) && !sessionStorage.getItem('kovan.prefs.done')) {
+              try { sessionStorage.setItem('kovan.prefs.done', '1'); sessionStorage.removeItem('kovan.reopen'); } catch (e) { /* yoksay */ }
+              setGuest(cur); writePrefs(ap); location.reload(); return r;
+            } else { setGuest(cur); lastSynced = JSON.stringify(ap); }
+          } else lastSynced = JSON.stringify(ap);
+        }
+        return r;
+      });
+      /* Tercih değişikliklerini (tema, palet, dil, ölçek, sabitlenenler…) oturum açıkken hesaba yaz. */
+      setInterval(scheduleSync, 500);
+      try { window.addEventListener('pagehide', scheduleSync); document.addEventListener('visibilitychange', () => { if (document.hidden) scheduleSync(); }); } catch (e) { /* yoksay */ }
+      try { window.KovanAccount = { open: openAccount, close: closeAccount, refresh, rename, initialOf, isSignedIn: () => !!st.active, state: () => ({ accounts: st.accounts.slice(), active: st.active }), captureNow, prefs: () => readPrefs() }; } catch (e) { /* yoksay */ }
+      return { open: openAccount, close: closeAccount, refresh, rename, initialOf, isSignedIn: () => !!st.active, state: () => ({ accounts: st.accounts.slice(), active: st.active }), captureNow, prefs: () => readPrefs(), ready };
     })();
     /* ---- Ayarlar penceresi (sol alt dugme, Ctrl+,) ---- */
     const dlg = $('#settings'), sBtn = $('#side-settings'); const host = window.statscanHost && window.statscanHost.settingsGet ? window.statscanHost : null; let sBuilt = false, sPrev = null; const S = {};
@@ -16175,7 +16258,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       g3.append(sRow('auto', 'Açılışta güncellemeyi denetle', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.', swAuto), sRow('check', 'Güncellemeleri denetle', '', chk)); body.append(g3);
       for (const c of [swLogin, swMin, swAuto, chk, swExp, swCls]) c.disabled = true;
       const g4 = sSec('Veri'); const rst = mk('button', { type: 'button', id: 'st-reset' }, 'Kovan tercihlerini sıfırla'); let rT = 0;
-      rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
+      rst.addEventListener('click', async () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } try { const A = window.KovanAccount; if (A && A.isSignedIn && A.isSignedIn() && typeof A.captureNow === 'function') await A.captureNow(); } catch (e) { /* yoksay */ } location.reload(); });
       g4.append(sRow('reset', 'Tercihleri sıfırla', 'Tema, kenar çubuğu, kullanıcı adı ve animasyon tercihlerini siler. Tarama sonuçlarına ve dosyalarına dokunmaz.', rst)); body.append(g4);
       const g5 = sSec('Hakkında'); const ab = mk('ul', { class: 'sabout' }); for (const [k, v] of [['Kovan', KOVAN_VER], ['StatScan', StatScan.version || ''], ['Çalışma biçimi', host ? 'Masaüstü uygulaması' : 'Tarayıcı sayfası']]) { const li = mk('li', {}, '<b></b><span></span>'); li.firstChild.textContent = k; li.lastChild.textContent = v; ab.append(li); } g5.append(ab); try { KovanAccess.mountSettings(g5, ab); } catch (e) { /* yalnizca masaustu */ } body.append(g5);
       async function hostSet(k, c) { const nt = k === 'explorerMenu' ? exNote : k === 'classicMenu' ? clNote : stNote; c.disabled = true; nt.hidden = true; try { const r = await host.settingsSet(k, c.checked); if (r && r.error) { c.checked = !c.checked; nt.hidden = false; nt.textContent = r.message || 'Ayar uygulanamadı.'; } else { hostFill(r); if (k === 'classicMenu') { clNote.hidden = false; clNote.textContent = 'Değişikliğin görünmesi için Windows Gezgini’ni yeniden başlat (Görev Yöneticisi > Windows Gezgini > Yeniden başlat) ya da oturumu kapatıp aç.'; } } } catch (e) { c.checked = !c.checked; nt.hidden = false; nt.textContent = 'Ayar uygulanamadı: ' + (e && e.message ? e.message : e); } if (k === 'explorerMenu' || k === 'classicMenu') c.disabled = false; syncMin(); }

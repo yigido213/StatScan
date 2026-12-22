@@ -518,6 +518,7 @@ function start(ctx) {
       const { accessModule } = require('./host.js');
       chess = require('./chess-overlay.js').createChessOverlay({
         BrowserWindow, desktopCapturer, screen, globalShortcut, directory: userFile('kovan-chess'),
+        mediaSession: session, ipcMain,
         canUse: () => !!host.access && !host.access.isBlocked() && accessModule.OWNER_IDS.includes(host.access.id())
       });
       for (const method of ['state', 'start', 'stop', 'setOptions']) {

@@ -3961,6 +3961,11 @@ const HESAPMOD = (() => {
   const FILE = 'kovan-hesaplar.json';
   const MAX_ACCOUNTS = 8;
   const LIM = { name: 40, email: 120, password: 128, minPassword: 6 };
+  /* Hesaba bağlı tercihler: yalnızca beyaz listedeki anahtarlar, dize değerler, sınırlı boyut (arayüz localStorage değerlerini gönderir) */
+  const PREF_KEYS = ['theme', 'palette', 'scale', 'collapsed', 'typing', 'fx', 'lang', 'pins', 'orbit', 'cardOrder', 'lgauto', 'tmMode', 'translater', 'updInterval', 'assistWidth'];
+  const PREF_VALUE_MAX = 2048;
+  const PREFS_BYTES_MAX = 8192;
+  const cleanPrefs = (input) => { const out = {}; if (!input || typeof input !== 'object' || Array.isArray(input)) return out; for (const k of PREF_KEYS) { const v = input[k]; if (typeof v === 'string' && v.length <= PREF_VALUE_MAX) out[k] = v; } return out; };
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const cleanName = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LIM.name);
   const cleanEmail = (v) => String(v == null ? '' : v).trim().toLowerCase().slice(0, LIM.email);
@@ -3978,7 +3983,8 @@ const HESAPMOD = (() => {
     const read = () => {
       try {
         const o = JSON.parse(fs.readFileSync(file, 'utf8'));
-        const accounts = o && Array.isArray(o.accounts) ? o.accounts.filter((a) => a && typeof a.id === 'string' && typeof a.email === 'string' && typeof a.name === 'string' && typeof a.salt === 'string' && typeof a.hash === 'string' && /^[0-9a-f]+$/i.test(a.salt) && /^[0-9a-f]+$/i.test(a.hash)) : [];
+        const accounts = o && Array.isArray(o.accounts) ? o.accounts.filter((a) => a && typeof a.id === 'string' && typeof a.email === 'string' && typeof a.name === 'string' && typeof a.salt === 'string' && typeof a.hash === 'string' && /^[0-9a-f]+$/i.test(a.salt) && /^[0-9a-f]+$/i.test(a.hash))
+          .map((a) => ({ id: a.id, name: a.name, email: a.email, salt: a.salt, hash: a.hash, createdAt: a.createdAt || 0, prefs: cleanPrefs(a.prefs) })) : [];
         return { v: 1, accounts, activeId: accounts.some((a) => a.id === o.activeId) ? o.activeId : null };
       } catch (e) { return { v: 1, accounts: [], activeId: null }; }
     };
@@ -3989,10 +3995,21 @@ const HESAPMOD = (() => {
       fs.renameSync(tmp, file);
       try { fs.chmodSync(file, 0o600); } catch (e) { /* Windows */ }
     };
-    const state = (st) => { const cur = st.accounts.find((a) => a.id === st.activeId) || null; return { ok: true, activeId: cur ? cur.id : null, active: cur ? publicOf(cur) : null, accounts: st.accounts.map(publicOf) }; };
+    const state = (st) => { const cur = st.accounts.find((a) => a.id === st.activeId) || null; return { ok: true, activeId: cur ? cur.id : null, active: cur ? Object.assign(publicOf(cur), { prefs: Object.assign({}, cur.prefs || {}) }) : null, accounts: st.accounts.map(publicOf) }; };
 
     const handlers = {
       'hesap:state': async () => state(read()),
+      'hesap:prefs:set': async (_e, prefs) => {
+        try {
+          if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) return fail('bad', 'Geçersiz tercih isteği.');
+          const st = read(); const acc = st.accounts.find((a) => a.id === st.activeId);
+          if (!acc) return fail('missing', 'Oturum açık değil.');
+          const clean = cleanPrefs(prefs);
+          if (Buffer.byteLength(JSON.stringify(clean), 'utf8') > PREFS_BYTES_MAX) return fail('bad', 'Tercihler çok büyük.');
+          acc.prefs = clean; write(st);
+          return { ok: true, prefs: clean };
+        } catch (e) { return fail('operation', 'Tercihler kaydedilemedi.'); }
+      },
       'hesap:register': async (_e, input) => {
         try {
           input = input && typeof input === 'object' ? input : {};
@@ -4005,7 +4022,7 @@ const HESAPMOD = (() => {
           if (st.accounts.some((a) => a.email === email)) return fail('exists', 'Bu e-posta ile bir hesap zaten var.');
           if (st.accounts.length >= MAX_ACCOUNTS) return fail('limit', 'Bu bilgisayarda en fazla 8 hesap tutulabilir.');
           const salt = crypto.randomBytes(16).toString('hex');
-          const acc = { id: crypto.randomBytes(8).toString('hex'), name, email, salt, hash: hashPw(password, salt), createdAt: Date.now() };
+          const acc = { id: crypto.randomBytes(8).toString('hex'), name, email, salt, hash: hashPw(password, salt), createdAt: Date.now(), prefs: {} };
           st.accounts.push(acc); st.activeId = acc.id; write(st);
           return state(st);
         } catch (e) { return fail('operation', 'Hesap oluşturulamadı.'); }
