@@ -9,7 +9,7 @@ const { createEngine: createLocalEngine } = require('./chess-local-engine.js');
 const arasan = require('./chess-arasan.js');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const { locateBoards, boardOrientation } = require('./chess-board.js');
-const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, bannerBounds, insightPage } = require('./chess-insights.js');
+const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, analyzeSituation, insightBounds, bannerBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const { chooseAutoMove, moveDelayRange, sampleMoveDelay } = require('./chess-autoplay.js');
 const { arrowPoints, arrowPage, arrowUpdate, predictionArrows } = require('./chess-arrow.js');
@@ -226,56 +226,8 @@ function capturePage(cfg) {
   return lines.join('\n');
 }
 
-/* Zorunlu hamle bilgisi. Önerilen hamle şu durumlarda "zorunlu" sayılır:
-   - kind 'mate': hamle anında mat ediyor (şah mat) ya da motor skoru bizim için zorunlu mat gösteriyor
-     (mateIn = engine "score mate N", N ≥ 2; rakip ne oynarsa oynasın mat);
-   - kind 'only': konumda oynanabilecek TEK yasal hamle var (ör. şahtan tek kurtuluş).
-   Öneri yasal değilse null döner. */
-function forcedInfo(Chess, fen, move, mateIn) {
-  try {
-    const game = new Chess(fen);
-    const legal = game.moves({ verbose: true });
-    if (!Array.isArray(legal) || !legal.length) return null;
-    const uci = String(move || '').slice(0, 5);
-    const target = legal.find((m) => m && m.from === uci.slice(0, 2) && m.to === uci.slice(2, 4) && String(m.promotion || '') === (uci[4] || ''));
-    if (!target) return null;
-    const onlyLegal = legal.length === 1;
-    const wasCheck = !!game.inCheck();
-    let san = String(target.san || ''), mateNow = false;
-    try {
-      if (typeof game.move === 'function') {
-        const played = game.move({ from: target.from, to: target.to, promotion: target.promotion || undefined });
-        if (played && played.san) san = played.san;
-        mateNow = !!(game.isCheckmate && game.isCheckmate());
-      }
-    } catch (e) { mateNow = false; }
-    const uciOut = target.from + target.to + (target.promotion || '');
-    const n = Number.isInteger(mateIn) && mateIn > 0 ? mateIn : null;
-    if (mateNow || (n !== null && n >= 2)) {
-      return { kind: 'mate', san, uci: uciOut, check: mateNow || /[+#]/.test(san), mate: mateNow ? 1 : n };
-    }
-    if (!onlyLegal) return null;
-    return { kind: 'only', san, uci: uciOut, check: wasCheck, mate: null };
-  } catch (e) { return null; }
-}
-
-/* Ekrandaki zorunlu hamle / mat kartının başlığı ve metni. */
-function forcedTitle(forced) {
-  if (!forced) return '';
-  if (forced.kind === 'mate') return forced.mate === 1 ? 'MAT HAMLESİ' : 'ZORUNLU MAT';
-  return 'ZORUNLU HAMLE';
-}
-function forcedLine(forced) {
-  if (!forced) return '';
-  const uci = String(forced.uci || '');
-  const move = String(forced.san || (uci.length >= 4 ? uci.slice(0, 2) + ' → ' + uci.slice(2, 4) : '')).trim();
-  if (forced.kind === 'mate') {
-    if (forced.mate === 1) return (move ? move + ' oynanmalı · ' : '') + 'anında şah mat!';
-    const n = forced.mate ? forced.mate + ' hamlede ' : '';
-    return (move ? move + ' oynanmalı · ' : '') + n + 'zorunlu mat (rakip ne oynarsa oynasın)';
-  }
-  return (move ? move + ' oynanmalı · ' : '') + (forced.check ? 'şahtan kurtulmak için tek yasal hamle' : 'tek yasal hamle');
-}
+/* Özel/forced durumlar (mat hamlesi, zorunlu mat, tek kurtuluş, tek yasal hamle, rakip matı, şah, çatal, terfi, pat…)
+   chess-insights.js `analyzeSituation` ile bulunur; ok rengi (mavi) ve ekrandaki kart oradan beslenir. */
 
 /* Yakalama penceresinden gelen 64 kare maskesini doğrular ve eski `mask = Uint8Array(576)` + background/shade biçimine çevirir. */
 function unpackLiveMasks(payload) {
@@ -424,8 +376,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   }
   async function showInsights(current, suggestion) {
     const insights = suggestion.insights || {};
-    const forced = suggestion.forced || null;
-    if (!options.showInsights && !forced) return;
+    const situation = suggestion.situation || null;
+    if (!options.showInsights && !situation) return;
     const board = current.overlay.getBounds();
     const area = current.display.workArea || current.display.bounds;
     const cardBounds = options.showInsights ? insightBounds(board, area) : null;
@@ -444,7 +396,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         if (!cur || cur.x !== bounds.x || cur.y !== bounds.y || cur.width !== bounds.width || cur.height !== bounds.height) window.setBounds(bounds);
       } catch (e) { /* yoksay */ }
     }
-    const valid = () => (options.showInsights || !!forced) && session === current && current.insightWindow === window && current.suggestion === suggestion &&
+    const valid = () => (options.showInsights || !!situation) && session === current && current.insightWindow === window && current.suggestion === suggestion &&
       current.fen === suggestion.fen;
     await current.insightReady;
     if (!valid()) return;
@@ -455,14 +407,17 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       capture: trap ? 'Yemi alırsa ' + trap.capture : '',
       outcome: trap ? trap.answer + ' · ' + trap.outcome : '',
       defense: trap ? 'En iyi savunma ' + trap.bestDefense : '',
-      forcedMove: forced ? forcedLine(forced) : '',
-      forcedTitle: forced ? forcedTitle(forced) : ''
+      forcedMove: situation ? situation.lines.join('\n') : '',
+      forcedTitle: situation ? situation.title : '',
+      forcedTone: situation ? situation.tone : ''
     };
     await window.webContents.executeJavaScript(`(() => {
       const text = ${JSON.stringify(text)};
       const showCards = ${options.showInsights ? 'true' : 'false'};
       for (const [id, value] of Object.entries(text)) { const el = document.getElementById(id); if (el) el.textContent = value; }
-      document.getElementById('forced-card').hidden = !text.forcedMove;
+      const forcedCard = document.getElementById('forced-card');
+      forcedCard.hidden = !text.forcedMove; forcedCard.dataset.tone = text.forcedTone || 'forced';
+      document.getElementById('forced-title').textContent = text.forcedTitle;
       document.getElementById('mate-card').hidden = !(showCards && text.mate);
       document.getElementById('trap-card').hidden = !(showCards && text.capture);
       document.getElementById('reason-card').hidden = !(showCards && text.reason);
@@ -471,23 +426,23 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (valid()) showOverlayWindow(window);
   }
   function analyzeInsights(current, suggestion, variation) {
-    const forced = suggestion.forced || null;
+    const situation = suggestion.situation || null;
     if (!options.showInsights) {
-      /* Kartlar kapalı olsa da zorunlu hamle bildirimi gösterilir. */
-      suggestion.insights = { forced };
-      if (forced) void showInsights(current, suggestion).catch(() => {});
+      /* Kartlar kapalı olsa da özel durum bildirimi (mat, tek kurtuluş, şah, çatal…) gösterilir. */
+      suggestion.insights = { forced: situation };
+      if (situation) void showInsights(current, suggestion).catch(() => {});
       return;
     }
     const area = current.display.workArea || current.display.bounds;
     const hasCardsRoom = !!insightBounds(current.overlay.getBounds(), area);
-    if (!hasCardsRoom && !forced) return;
+    if (!hasCardsRoom && !situation) return;
     const game = new current.Chess(suggestion.fen);
     const played = game.move(suggestion.move);
     const score = variation?.score;
     const mate = score?.type === 'mate' && score.value > 0 ? score.value : null;
     const defense = describeReply(game, variation?.reply);
     const immediate = immediateThreat(current.Chess, suggestion.fen);
-    suggestion.insights = { forced, mate, trap: null,
+    suggestion.insights = { forced: situation, mate, trap: null,
       reason: hasCardsRoom ? explainMove(game, played, mate, defense?.reply) : '',
       threat: hasCardsRoom ? (immediate || defense?.text || '') : '' };
     void showInsights(current, suggestion).catch(() => {});
@@ -624,8 +579,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (session && insightsChanged) {
       if (!next.showInsights) {
         closeInsights(session);
-        /* Kartlar kapatılsa da zorunlu hamle bildirimi kalır. */
-        if (session.suggestion?.forced) analyzeInsights(session, session.suggestion, session.suggestion.variation);
+        /* Kartlar kapatılsa da özel durum bildirimi kalır. */
+        if (session.suggestion?.situation) analyzeInsights(session, session.suggestion, session.suggestion.variation);
       } else if (session.suggestion) analyzeInsights(session, session.suggestion, session.suggestion.variation);
     }
     if (session && changed) {
@@ -716,12 +671,12 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
   function draw(current, move, fen, variation, search) {
     if (session !== current || fen !== current.fen) return;
     const window = current.overlay;
-    /* Zorunlu hamle (tek yasal hamle) ya da mat hamlesi / zorunlu mat varsa ok şeffaf mavi çizilir
-       ve boş alanda "ZORUNLU HAMLE" / "MAT HAMLESİ" / "ZORUNLU MAT" kartı açılır. */
+    /* Özel durum (mat hamlesi, zorunlu mat, tek kurtuluş, tek yasal hamle…) varsa ok şeffaf mavi çizilir
+       ve boş alanda ilgili başlıklı kart açılır; diğer durumlar (rakip matı, şah, çatal, terfi, pat…) kartla bildirilir. */
     const score = variation?.score;
-    const mateIn = score && score.type === 'mate' && score.value > 0 ? score.value : null;
-    const forced = forcedInfo(current.Chess, fen, move, mateIn);
-    const update = arrowUpdate(move, current.flipped, { forced: !!forced });
+    const engineMate = score && score.type === 'mate' ? score.value : null;
+    const situation = analyzeSituation(current.Chess, fen, move, engineMate);
+    const update = arrowUpdate(move, current.flipped, { forced: !!(situation && situation.blue) });
     const { strength, auto } = options;
     const stillCurrent = () => session === current && current.overlay === window && fen === current.fen &&
       strength === options.strength && (strength === 100 || auto === options.auto);
@@ -735,9 +690,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       showOverlayWindow(window);
       pushLiveMask(current);
       const range = moveDelayRange(new current.Chess(fen), variation, search);
-      current.suggestion = { move, fen, variation, forced, shownAt: performance.now(), randomDelayMs: sampleMoveDelay(range) };
-      status = (forced ? forcedTitle(forced) + ' · ' : '') + update.status;
-      if (!forced && !options.showInsights && current.insightWindow) hideOverlayWindow(current.insightWindow);
+      current.suggestion = { move, fen, variation, situation, shownAt: performance.now(), randomDelayMs: sampleMoveDelay(range) };
+      status = (situation ? situation.title + ' · ' : '') + update.status;
+      if (!situation && !options.showInsights && current.insightWindow) hideOverlayWindow(current.insightWindow);
       predictAfterSuggestion(current, move, fen);
       analyzeInsights(current, current.suggestion, variation);
     }).catch(() => { if (stillCurrent()) stop('Hamle oku çizilemedi.'); });
@@ -1004,4 +959,4 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     predictionError: session?.predictionError || false }) };
 }
 
-module.exports = { createChessOverlay, capturePage, unpackLiveMasks, forcedInfo, forcedLine, forcedTitle, arrowPage, arrowUpdate, predictionArrows, createEngine };
+module.exports = { createChessOverlay, capturePage, unpackLiveMasks, arrowPage, arrowUpdate, predictionArrows, createEngine };

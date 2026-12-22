@@ -92,32 +92,66 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   const s0 = a2[0], s9 = a2[9], s1 = a2[1]; ok(s9.some((v) => v === 1) && !s0.some((v) => v === 1) && s9.background.join() !== s1.background.join() && s9.shade !== undefined && !a2[63].some((v) => v === 2), 'readSquaresFromPixels: taş (ön plan) ve açık/koyu kare ayrımı');
   const covered = T.readSquaresFromPixels(buf, W, H, rect, false, (a, b) => a < 1 && b < 1);
   ok(covered[0].every((v) => v === 2) && covered[9].some((v) => v !== 2), 'readSquaresFromPixels: maskelenen kare (ok altında) okunmaz');
-  // ---- zorunlu hamle bilgisi (sahte chess.js) ----
-  const Fake = (legal, check, after) => function FakeChess() { this.moves = () => legal.map((m) => ({ ...m })); this.inCheck = () => !!check; this.move = () => after || null; this.isCheckmate = () => !!(after && after.mate); };
-  const only = O.forcedInfo(Fake([{ from: 'e1', to: 'f1', san: 'Kf1' }], true), 'x', 'e1f1');
-  ok(only && only.kind === 'only' && only.mate === null && only.san === 'Kf1' && only.check === true && only.uci === 'e1f1', 'forcedInfo: tek yasal hamle → zorunlu (kind only, SAN + şah)');
-  ok(O.forcedInfo(Fake([{ from: 'e1', to: 'f1', san: 'Kf1' }], false), 'x', 'e1f1').check === false, 'forcedInfo: şah yoksa check=false');
-  ok(O.forcedInfo(Fake([{ from: 'e2', to: 'e4', san: 'e4' }, { from: 'd2', to: 'd4', san: 'd4' }], false), 'x', 'e2e4') === null, 'forcedInfo: birden fazla yasal hamle (mat yok) → zorunlu değil');
-  { const pr1 = O.forcedInfo(Fake([{ from: 'e7', to: 'e8', promotion: 'q', san: 'e8=Q+' }], false), 'x', 'e7e8q'); ok(pr1 && pr1.uci === 'e7e8q' && pr1.san === 'e8=Q+' && pr1.kind === 'only', 'forcedInfo: terfi hamlesi (uci + san)'); }
-  ok(O.forcedInfo(Fake([{ from: 'e1', to: 'f1', san: 'Kf1' }], false), 'x', 'a2a4') === null, 'forcedInfo: öneri yasal değilse zorunlu değil');
-  ok(O.forcedInfo(Fake([], false), 'x', 'e2e4') === null && O.forcedInfo(() => { throw new Error('x'); }, 'x', 'e2e4') === null && O.forcedInfo(function () { this.moves = () => null; this.inCheck = () => false; }, 'x', 'e2e4') === null, 'forcedInfo: boş/bozuk veri güvenli');
-  // mat: anında şah mat, motorun zorunlu mat skoru (mate N), mat yoksa null
-  { const fm = O.forcedInfo(Fake([{ from: 'd5', to: 'b7', san: 'Qb7#' }, { from: 'a1', to: 'a2', san: 'Ra2' }], false, { san: 'Qb7#', mate: true }), 'x', 'd5b7');
-    ok(fm && fm.kind === 'mate' && fm.mate === 1 && fm.san === 'Qb7#' && fm.check === true && fm.uci === 'd5b7', 'forcedInfo: anında şah mat (birden çok yasal hamle olsa da) → kind mate, mate=1'); }
-  { const fm2 = O.forcedInfo(Fake([{ from: 'd5', to: 'b7', san: 'Qb7' }, { from: 'a1', to: 'a2', san: 'Ra2' }], false, { san: 'Qb7', mate: false }), 'x', 'd5b7', 3);
-    ok(fm2 && fm2.kind === 'mate' && fm2.mate === 3 && fm2.san === 'Qb7' && fm2.check === false, 'forcedInfo: motor zorunlu mat (score mate 3) → kind mate, mate=3'); }
-  ok(O.forcedInfo(Fake([{ from: 'd5', to: 'b7', san: 'Qb7' }, { from: 'a1', to: 'a2', san: 'Ra2' }], false, { san: 'Qb7', mate: false }), 'x', 'd5b7', null) === null, 'forcedInfo: mat yok ve tek yasal hamle de değilse zorunlu değil');
-  ok(O.forcedInfo(Fake([{ from: 'd5', to: 'b7', san: 'Qb7' }, { from: 'a1', to: 'a2', san: 'Ra2' }], false, { san: 'Qb7', mate: false }), 'x', 'd5b7', 1) === null, 'forcedInfo: mate 1 skoru ama chess.js mat demiyorsa uydurmaz');
-  ok(O.forcedInfo(Fake([{ from: 'd5', to: 'b7', san: 'Qb7' }, { from: 'a1', to: 'a2', san: 'Ra2' }], false, { san: 'Qb7' }), 'x', 'd5b7', -2) === null, 'forcedInfo: negatif mate (rakip mat ediyor) zorunlu mat sayılmaz');
-  { const fm3 = O.forcedInfo(Fake([{ from: 'e1', to: 'f1', san: 'Kf1' }], true, { san: 'Kf1#', mate: true }), 'x', 'e1f1', null); ok(fm3 && fm3.kind === 'mate' && fm3.mate === 1 && fm3.san === 'Kf1#', 'forcedInfo: tek yasal hamle aynı zamanda mat → mate öncelikli'); }
-  ok(O.forcedLine({ kind: 'only', san: 'Kf1', uci: 'e1f1', check: true }) === 'Kf1 oynanmalı · şahtan kurtulmak için tek yasal hamle' && O.forcedTitle({ kind: 'only' }) === 'ZORUNLU HAMLE', 'forcedLine/forcedTitle: şah durumu (tek yasal hamle)');
-  ok(O.forcedLine({ kind: 'only', san: 'e4', uci: 'e2e4', check: false }) === 'e4 oynanmalı · tek yasal hamle' && O.forcedLine(null) === '' && O.forcedTitle(null) === '' && O.forcedLine({ kind: 'only', uci: 'e2e4' }) === 'e2 → e4 oynanmalı · tek yasal hamle', 'forcedLine: normal zorunlu hamle + boş + SAN yoksa kareler');
-  ok(O.forcedLine({ kind: 'mate', san: 'Qb7#', uci: 'd5b7', check: true, mate: 1 }) === 'Qb7# oynanmalı · anında şah mat!' && O.forcedTitle({ kind: 'mate', mate: 1 }) === 'MAT HAMLESİ', 'forcedLine/forcedTitle: anında mat');
-  ok(O.forcedLine({ kind: 'mate', san: 'Qb7', uci: 'd5b7', check: false, mate: 3 }) === 'Qb7 oynanmalı · 3 hamlede zorunlu mat (rakip ne oynarsa oynasın)' && O.forcedTitle({ kind: 'mate', mate: 3 }) === 'ZORUNLU MAT', 'forcedLine/forcedTitle: zorunlu mat (3 hamlede, rakip ne oynarsa oynasın)');
-  ok(O.forcedLine({ kind: 'mate', uci: 'd5b7', mate: 2 }) === 'd5 → b7 oynanmalı · 2 hamlede zorunlu mat (rakip ne oynarsa oynasın)', 'forcedLine: mat + SAN yoksa kareler');
-  // ---- zorunlu hamle kartı + boş alan yerleşimi ----
+  // ---- özel durum analizi: analyzeSituation (sahte chess.js ile temel türler) ----
   const I = require('../../app/desktop/chess-insights.js'); const ip = I.insightPage();
-  ok(/id="forced-card"/.test(ip) && /id="forced-title"/.test(ip) && /id="forced-move"/.test(ip) && /#3d9ce0/.test(ip) && /#bfe6ff/.test(ip), 'insightPage: mavi zorunlu hamle/mat kartı (başlık ve metin ayrı öğeler)');
+  function Plan(opt) {
+    return function FakeChess() {
+      this.moves = () => (opt.legal || []).map((m) => ({ ...m }));
+      this.inCheck = () => !!opt.inCheck;
+      this.move = () => (opt.played || { san: opt.san || 'e4', color: 'w' });
+      this.fen = () => opt.afterFen || 'after';
+      this.isCheckmate = () => !!opt.mate;
+      this.isCheck = () => !!opt.checkNow;
+      this.isStalemate = () => !!opt.stale;
+    };
+  }
+  const multi = [{ from: 'e2', to: 'e4', san: 'e4' }, { from: 'd2', to: 'd4', san: 'd4' }];
+  { const s = I.analyzeSituation(Plan({ legal: [{ from: 'f3', to: 'f7', san: 'Qxf7#' }, multi[0]], played: { san: 'Qxf7#', color: 'w' }, mate: true, checkNow: true }), 'x', 'f3f7', null);
+    ok(s && s.kind === 'mate-now' && s.title === 'MAT HAMLESİ' && s.blue === true && s.tone === 'forced' && s.mate === 1 && s.lines[0] === 'Qxf7# oynanmalı · anında şah mat!', 'analyzeSituation: anında şah mat (mavi, MAT HAMLESİ)'); }
+  { const s = I.analyzeSituation(Plan({ legal: multi, played: { san: 'e4', color: 'w' }, afterFen: 'no-mate' }), 'x', 'e2e4', 3);
+    ok(s && s.kind === 'mate-n' && s.title === 'ZORUNLU MAT' && s.blue === true && s.tone === 'forced' && s.mate === 3 && s.lines[0] === 'e4 oynanmalı · 3 hamlede zorunlu mat (rakip ne oynarsa oynasın)', 'analyzeSituation: motorun zorunlu matı (N=3, mavi)'); }
+  { const s = I.analyzeSituation(Plan({ legal: multi, played: { san: 'e4', color: 'w' } }), 'x', 'e2e4', null); ok(s === null, 'analyzeSituation: mat/özel durum yoksa null'); }
+  { const s = I.analyzeSituation(Plan({ legal: [{ from: 'a1', to: 'b2', san: 'Kxb2' }], inCheck: true, played: { san: 'Kxb2', color: 'w' } }), 'x', 'a1b2', null);
+    ok(s && s.kind === 'only' && s.title === 'ZORUNLU HAMLE' && s.blue === true && s.lines[0] === 'Kxb2 oynanmalı · şahtan kurtulmak için tek yasal hamle' && s.check === true, 'analyzeSituation: tek yasal hamle (şahtan kurtuluş, mavi)'); }
+  { const s = I.analyzeSituation(Plan({ legal: [{ from: 'a1', to: 'b2', san: 'Kxb2' }], played: { san: 'Kxb2', color: 'w' } }), 'x', 'a1b2', null); ok(s && s.kind === 'only' && s.lines[0] === 'Kxb2 oynanmalı · tek yasal hamle', 'analyzeSituation: şah yokken tek yasal hamle'); }
+  { const s = I.analyzeSituation(Plan({ legal: multi, played: { san: 'e4', color: 'w' }, afterFen: 'no-mate' }), 'x', 'e2e4', -2);
+    ok(s && s.kind === 'lost' && s.title === 'RAKİP MAT EDİYOR' && s.blue === false && s.tone === 'danger' && s.lines[0] === 'e4 oynanmalı · en iyi direniş; rakip 2 hamlede zorunlu mat yapıyor', 'analyzeSituation: rakip zorunlu matı (kırmızı kart, mavi değil)'); }
+  { const s = I.analyzeSituation(Plan({ legal: [{ from: 'e1', to: 'd1', san: 'Kd1' }, { from: 'e1', to: 'f1', san: 'Kf1' }], inCheck: true, played: { san: 'Kd1', color: 'w' }, afterFen: 'no-mate' }), 'x', 'e1d1', null);
+    ok(s && s.kind === 'evade' && s.title === 'ŞAHI SAVUŞTURUR' && s.tone === 'info' && s.blue === false && s.lines[0] === 'Kd1 · şahı savuşturur', 'analyzeSituation: şahtayız, birden çok yasal hamle → ŞAHI SAVUŞTURUR (bilgi)'); }
+  { const s = I.analyzeSituation(Plan({ legal: multi, played: { san: 'e4', color: 'w' }, checkNow: true, afterFen: 'no-mate' }), 'x', 'e2e4', null);
+    ok(s && s.kind === 'check' && s.title === 'ŞAH ÇEKİYOR' && s.tone === 'info' && s.blue === false && s.lines[0] === 'e4 · rakip şahı savunmak zorunda', 'analyzeSituation: şah çekiyor (bilgi)'); }
+  { const s = I.analyzeSituation(Plan({ legal: [{ from: 'e7', to: 'e8', promotion: 'q', san: 'e8=Q' }, { from: 'a2', to: 'a3', san: 'a3' }], played: { san: 'e8=Q', color: 'w', promotion: 'q' }, afterFen: 'no-mate' }), 'x', 'e7e8q', null);
+    ok(s && s.kind === 'promotion' && s.title === 'TERFİ' && s.lines[0] === "e8=Q · piyon Vezir'e yükseliyor", 'analyzeSituation: terfi (bilgi)'); }
+  { const s = I.analyzeSituation(Plan({ legal: multi, played: { san: 'e4', color: 'w' }, stale: true, afterFen: 'no-mate' }), 'x', 'e2e4', null);
+    ok(s && s.kind === 'stalemate' && s.title === 'PAT' && s.tone === 'warn' && s.lines[0] === 'e4 · oyun patla berabere biter', 'analyzeSituation: pat (uyarı kartı)'); }
+  ok(I.analyzeSituation(Plan({ legal: [] }), 'x', 'e2e4', null) === null && I.analyzeSituation(Plan({ legal: multi }), 'x', 'a2a4', null) === null && I.analyzeSituation(() => { throw new Error('x'); }, 'x', 'e2e4', null) === null, 'analyzeSituation: boş/bozuk/yasal olmayan öneri güvenli');
+
+  // ---- gerçek chess.js varsa gerçek konumlarla senaryolar (yoksa ATLANDI) ----
+  let RealChess = null;
+  for (const cand of [process.env.KOVAN_CHESS_JS, process.env.APPDATA ? path.join(process.env.APPDATA, 'StatScan', 'kovan-chess', 'chess.js') : null, path.join(os.homedir(), 'AppData/Roaming/StatScan/kovan-chess/chess.js')].filter(Boolean)) {
+    try { if (fs.existsSync(cand)) { RealChess = require(cand).Chess; break; } } catch (e) { /* sonraki aday */ }
+  }
+  if (RealChess) {
+    const sit = (fen, mv, mate) => I.analyzeSituation(RealChess, fen, mv, mate == null ? null : mate);
+    { const s = sit('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 4 4', 'f3f7', 1); ok(s && s.kind === 'mate-now' && s.san === 'Qxf7#' && s.title === 'MAT HAMLESİ' && s.blue, 'gerçek konum: Qxf7# → MAT HAMLESİ (mavi)'); }
+    { const s = sit('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e2e4', 2); ok(s && s.kind === 'mate-n' && s.mate === 2 && s.lines[0] === 'e4 oynanmalı · 2 hamlede zorunlu mat (rakip ne oynarsa oynasın)', 'gerçek konum: motor mate 2 → ZORUNLU MAT'); }
+    { const s = sit('k7/8/8/8/8/8/1r6/K7 w - - 0 1', 'a1b2', null); ok(s && s.kind === 'only' && s.san === 'Kxb2' && s.lines[0] === 'Kxb2 oynanmalı · tek yasal hamle', 'gerçek konum: Kxb2 tek yasal hamle → ZORUNLU HAMLE'); }
+    { const s = sit('2n3k1/8/3B4/8/3P4/6b1/3qqPPP/B5K1 w - - 0 1', 'h2g3', null); ok(s && s.kind === 'save' && s.title === 'TEK KURTULUŞ' && s.blue && s.tone === 'forced' && s.lines[0] === 'hxg3 oynanmalı · yoksa rakip mat ediyor (tek kurtuluş)', 'gerçek konum: mat tehdidi + tek kurtuluş (hxg3) → TEK KURTULUŞ (mavi)'); }
+    { const s = sit('b5k1/8/8/2nqq2P/8/7R/5PPP/6K1 w - - 0 1', 'h3g3', null); ok(s && s.kind === 'save' && s.title === 'TEK KURTULUŞ' && s.blue && s.lines.length === 2 && /^Rg3\+ · rakip şahı savunmak zorunda$/.test(s.lines[1]), 'gerçek konum: tek kurtuluş + şah (iki satır) → ' + JSON.stringify(s && s.lines)); }
+    { const s = sit('4r1k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1', 'g1f1', null); ok(s && s.kind === 'save-any' && s.title === 'MAT TEHDİDİ' && s.tone === 'warn' && s.blue === false && s.lines[0] === 'Kf1 oynanmalı · rakip mat tehdit ediyordu; bu hamle savuşturur', 'gerçek konum: mat tehdidi var, birkaç savunma → MAT TEHDİDİ (uyarı kartı, mavi değil)'); }
+    { const s = sit('r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1', 'd5c7', null); ok(s && s.kind === 'check' && s.blue === false && s.lines[0] === 'Nc7+ · rakip şahı savunmak zorunda' && s.lines.some((l) => /çatal: kale a8, şah e8/.test(l)), 'gerçek konum: şah + çatal (çift satır) → ' + JSON.stringify(s && s.lines)); }
+    { const s = sit('3rk2r/8/8/6N1/8/8/8/4K3 w - - 0 1', 'g5f7', null); ok(s && s.lines.some((l) => /Nf7 · çatal: kale d8, kale h8/.test(l)) && s.notes.some((n) => n.kind === 'fork') && s.notes.every((n) => n.kind !== 'check'), 'gerçek konum: şah olmadan çatal (Nf7 → iki kale)'); }
+    { const s = sit('8/1P6/k7/8/8/8/8/4K3 w - - 0 1', 'b7b8q', null); ok(s && s.kind === 'promotion' && s.lines[0] === "b8=Q · piyon Vezir'e yükseliyor" && s.blue === false, 'gerçek konum: şah olmadan terfi → TERFİ kartı'); }
+    { const s = sit('8/2k4Q/8/3K4/8/8/8/8 w - - 0 1', 'h7c7', null); ok(s && s.kind === 'stalemate' && s.title === 'PAT' && s.tone === 'warn' && s.lines[0] === 'Qxc7 · oyun patla berabere biter', 'gerçek konum: Qxc7 pat → PAT kartı'); }
+    { const s = sit('4k3/8/8/8/8/8/4r3/4K3 w - - 0 1', 'e1d1', null); ok(s && s.kind === 'evade' && s.title === 'ŞAHI SAVUŞTURUR' && s.lines[0] === 'Kd1 · şahı savuşturur', 'gerçek konum: şahtayız, birden çok yasal hamle → ŞAHI SAVUŞTURUR'); }
+    { const s = sit('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'e2e4', -4); ok(s && s.kind === 'lost' && s.title === 'RAKİP MAT EDİYOR' && s.tone === 'danger' && s.blue === false && s.lines[0] === 'e4 oynanmalı · en iyi direniş; rakip 4 hamlede zorunlu mat yapıyor', 'gerçek konum: motor mate -4 → RAKİP MAT EDİYOR (kırmızı)'); }
+    { const s = sit('k7/8/8/8/8/8/1r6/K7 w - - 0 1', 'a1b2', -2); ok(s && s.kind === 'only' && s.blue && s.lines.length === 2 && /en iyi direniş; rakip 2 hamlede zorunlu mat/.test(s.lines[1]), 'gerçek konum: tek yasal hamle + rakip matı (mavi kart, ikinci satır uyarı)'); }
+    { const s = sit('4k3/8/8/8/8/8/4r3/4K3 w - - 0 1', 'e1e3', null); ok(s === null, 'gerçek konum: yasal olmayan öneri (şah iki kare gidemez) → null'); }
+  } else console.log('ATLANDI: gerçek chess.js bulunamadı (konum tabanlı senaryo kontrolleri)');
+
+  // ---- özel durum kartı + boş alan yerleşimi ----
+  ok(/id="forced-card"/.test(ip) && /id="forced-title"/.test(ip) && /id="forced-move"/.test(ip) && /#3d9ce0/.test(ip) && /#bfe6ff/.test(ip), 'insightPage: mavi özel durum kartı (başlık ve metin ayrı öğeler)');
+  ok(/white-space:pre-line/.test(ip) && /#forced-card\[data-tone="warn"\]/.test(ip) && /#forced-card\[data-tone="danger"\]/.test(ip) && /#forced-card\[data-tone="info"\]/.test(ip) && /#d05a5a/.test(ip) && /#c99a4a/.test(ip), 'insightPage: çok satırlı metin + uyarı (amber), tehlike (kırmızı), bilgi tonları');
   { const b = I.bannerBounds({ x: 500, y: 100, width: 800, height: 800 }, { x: 0, y: 0, width: 1920, height: 1040 }); ok(b && b.x === 294 && b.y === 100 && b.width === 200 && b.height === 88, 'bannerBounds: tahtanın solundaki boş sütun (' + JSON.stringify(b) + ')'); }
   { const b = I.bannerBounds({ x: 40, y: 100, width: 1768, height: 800 }, { x: 0, y: 0, width: 1920, height: 1040 }); ok(b && b.x === 1814 && b.width === 102 && b.height === 132, 'bannerBounds: sağdaki dar sütun (' + JSON.stringify(b) + ')'); }
   { const b = I.bannerBounds({ x: 40, y: 100, width: 920, height: 800 }, { x: 0, y: 0, width: 1000, height: 1000 }); ok(b && b.y === 906 && b.x === 40 && b.width === 920 && b.height === 64, 'bannerBounds: yan yer yoksa tahtanın altı (' + JSON.stringify(b) + ')'); }
@@ -126,7 +160,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   // ---- tick: mask değişkeni canlı akış dalından önce tanımlı olmalı (1.3.1 "mask is not defined" hatası) ----
   { const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/chess-overlay.js'), 'utf8'); const a = src.indexOf('async function tick(current)'), b = src.indexOf('function croppedMasks('); const tSrc = src.slice(a, b);
     ok(a > 0 && b > a && /const mask = mainMask \|\| replyMask/.test(tSrc) && tSrc.indexOf('const mask = mainMask || replyMask') < tSrc.indexOf('if (live) {') && (tSrc.match(/const mask =/g) || []).length === 1 && tSrc.indexOf('&& !mask)') > tSrc.indexOf('if (live) {'), 'tick: ok maskesi canlı akış dalından önce tanımlı (canlı akışta "mask is not defined" olmaz)'); }
-  // ---- zorunlu hamle akışı kaynak denetimi ----
-  { const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/chess-overlay.js'), 'utf8'); ok(/const score = variation\?\.score;/.test(src) && /score\.type === 'mate' && score\.value > 0 \? score\.value : null/.test(src) && /forcedInfo\(current\.Chess, fen, move, mateIn\)/.test(src) && /arrowUpdate\(move, current\.flipped, \{ forced: !!forced \}\)/.test(src) && /forcedMove: forced \? forcedLine\(forced\)/.test(src) && /forcedTitle: forced \? forcedTitle\(forced\)/.test(src) && /\(options\.showInsights \|\| !!forced\)/.test(src) && /forcedTitle\(forced\) \+ ' · '/.test(src), 'overlay: tek yasal hamle + mat hamlesi + motorun zorunlu mat skoru mavi ok/kart bağlı, kartlar kapalıyken de bildirim açık'); }
+  // ---- özel durum akışı kaynak denetimi ----
+  { const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/chess-overlay.js'), 'utf8'); ok(/const engineMate = score && score\.type === 'mate' \? score\.value : null;/.test(src) && /analyzeSituation\(current\.Chess, fen, move, engineMate\)/.test(src) && /arrowUpdate\(move, current\.flipped, \{ forced: !!\(situation && situation\.blue\) \}\)/.test(src) && /forcedMove: situation \? situation\.lines\.join\('\\n'\) : ''/.test(src) && /forcedTitle: situation \? situation\.title : ''/.test(src) && /forcedTone: situation \? situation\.tone : ''/.test(src) && /\(options\.showInsights \|\| !!situation\)/.test(src) && /situation\.title \+ ' · '/.test(src) && /forcedCard\.dataset\.tone = text\.forcedTone/.test(src), 'overlay: analyzeSituation bağlı (mavi ok yalnız blue türlerde; kart başlığı/satırları/tonu; kartlar kapalıyken de bildirim)'); }
   console.log(bad ? bad + ' HATA' : 'tüm testler geçti'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });
