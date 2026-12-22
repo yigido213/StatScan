@@ -1632,6 +1632,75 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 .pass-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pass-row button { white-space: nowrap; }
 .pass-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+/* Kovan hesabı (yerel): kenar çubuğu rozeti + hesap penceresi */
+.side-account { flex: none; margin-top: 2px; }
+.side-acc { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; transition: background-color .2s, border-color .2s; }
+.side-acc:hover { background: var(--surface2); border-color: var(--line); }
+.side-acc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acc-av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 800 15px/1 var(--f-body); color: #1b1007; background: linear-gradient(140deg, #f6b24a, #d68529); box-shadow: 0 0 0 2px color-mix(in srgb, #ffd9a0 28%, transparent), inset 0 1px 0 rgba(255,255,255,.35); letter-spacing: 0; user-select: none; }
+.acc-av[data-empty] { background: var(--surface2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.acc-av svg { width: 18px; height: 18px; }
+.acc-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.acc-txt b { font: 700 13.5px var(--f-body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc-txt small { font: 500 11px var(--f-body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.collapsed .side-account { width: 100%; }
+.app.collapsed .acc-txt { display: none; }
+.app.collapsed .side-acc { justify-content: center; padding: 6px 0; }
+@media (max-width: 899px) { .side-account { margin: 0; display: flex; align-items: center; } .side-acc { width: auto; padding: 0 2px; min-height: 50px; } .acc-txt { display: none; } .acc-av { width: 32px; height: 32px; font-size: 14px; } }
+.acc-dlg { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); padding: 0; width: min(420px, calc(100vw - 24px)); max-height: min(88vh, 720px); box-shadow: 0 30px 80px -20px color-mix(in srgb, var(--shadow) 65%, transparent); overflow: hidden; }
+.acc-dlg::backdrop { background: color-mix(in srgb, var(--shadow) 60%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.acc-dlg:not([open]) { display: none; }
+.acc-box { display: flex; flex-direction: column; max-height: inherit; }
+.acc-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 0; }
+.acc-brand { display: inline-flex; align-items: center; gap: 8px; font: 700 12px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.acc-logo { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(140deg, #f6b24a, #d68529); color: #1b1007; font: 900 13px var(--f-body); letter-spacing: 0; }
+.acc-logo-big { width: 46px; height: 46px; border-radius: 14px; font-size: 24px; box-shadow: 0 12px 30px -12px rgba(246,178,74,.7); }
+.acc-x { width: 34px; height: 34px; border-radius: 10px; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.acc-x:hover { background: var(--surface2); color: var(--ink); }
+#acc-body { padding: 6px 22px 22px; overflow-y: auto; display: grid; gap: 14px; }
+.acc-hero { text-align: center; display: grid; justify-items: center; gap: 6px; padding: 6px 0 2px; }
+.acc-hero .acc-av { width: 56px; height: 56px; font-size: 24px; }
+.acc-hero h2 { margin: 4px 0 0; font: 700 21px var(--f-body); letter-spacing: -.01em; }
+.acc-hero p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 36ch; }
+.acc-list { display: grid; gap: 6px; }
+.acc-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface2); color: var(--ink); text-align: left; cursor: pointer; font: inherit; transition: border-color .2s, background-color .2s; }
+button.acc-item:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+button.acc-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acc-item.acc-who { cursor: default; }
+.acc-item .acc-av { width: 32px; height: 32px; font-size: 14px; }
+.acc-item-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.acc-item-txt b { font: 600 14px var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-item-txt small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-item .acc-go { margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; }
+.acc-form { display: grid; gap: 10px; }
+.acc-field { display: grid; gap: 5px; }
+.acc-field label { font: 600 12.5px var(--f-body); color: var(--muted); }
+.acc-field input { width: 100%; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: 500 14.5px var(--f-body); }
+.acc-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.acc-pw { display: flex; gap: 6px; }
+.acc-pw input { flex: 1; min-width: 0; }
+.acc-pw button { white-space: nowrap; padding: 0 10px; border-radius: 11px; border: 1px solid var(--line); background: none; color: var(--muted); font: 600 12.5px var(--f-body); cursor: pointer; }
+.acc-pw button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.acc-err { margin: 0; padding: 8px 11px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--s3) 50%, var(--line)); background: color-mix(in srgb, var(--s3) 10%, transparent); color: var(--ink); font-size: 13px; font-weight: 600; }
+.acc-err[hidden] { display: none; }
+.acc-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.acc-btn { padding: 9px 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: 600 13.5px var(--f-body); cursor: pointer; }
+.acc-btn:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.acc-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.acc-btn.danger { color: var(--s3); border-color: color-mix(in srgb, var(--s3) 45%, var(--line)); background: none; }
+.acc-btn:disabled { opacity: .55; cursor: default; }
+.acc-btn:focus-visible, .acc-x:focus-visible, .acc-link:focus-visible, .acc-pw button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acc-link { padding: 0; border: 0; background: none; color: var(--accent); font: 600 13px var(--f-body); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.acc-link.acc-danger { color: var(--muted); font-weight: 500; }
+.acc-link.acc-danger:hover { color: var(--s3); }
+.acc-alt { display: flex; justify-content: center; gap: 6px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.acc-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.acc-profile-head { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.acc-profile-head .acc-av { width: 64px; height: 64px; font-size: 28px; margin-bottom: 4px; }
+.acc-profile-head b { font: 700 19px var(--f-body); overflow-wrap: anywhere; }
+.acc-profile-head > span:not(.acc-av) { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.acc-sub { margin: 4px 0 0; font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.acc-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 /* üst sekme çubuğu (Kovan 1.2.8): yatay sekmeler + yeni sekme düğmesi */
 .app { --ktab-h: 42px; }
 .tabbar { position: sticky; top: 0; z-index: 24; display: flex; align-items: flex-end; gap: 6px; min-height: var(--ktab-h); padding: 6px 10px 0; background: color-mix(in srgb, var(--bg) 82%, var(--surface)); border-bottom: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
@@ -1701,6 +1770,12 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
     <div class="side-owner" id="side-owner" aria-label="Sahip araçları" hidden></div>
     <button class="nav-item side-settings" id="side-settings" type="button" aria-haspopup="dialog" title="Ayarlar (Ctrl+,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l1.7-1.3-1.8-3.1-2 .8a7.6 7.6 0 0 0-2.6-1.5L14.4 3h-3.6l-.3 2.4A7.6 7.6 0 0 0 7.9 6.9l-2-.8-1.8 3.1 1.7 1.3a7.6 7.6 0 0 0 0 3l-1.7 1.3 1.8 3.1 2-.8a7.6 7.6 0 0 0 2.6 1.5l.3 2.4h3.6l.3-2.4a7.6 7.6 0 0 0 2.6-1.5l2 .8 1.8-3.1-1.7-1.3Z"/></svg><span>Ayarlar</span></button>
     <div class="side-foot"><span class="ver" id="side-ver"></span><span class="row"><button id="side-tray" type="button" aria-label="Dosya Tepsisi (Ctrl+Shift+D)" title="Dosya Tepsisi (Ctrl+Shift+D)" aria-haspopup="dialog" aria-controls="tray" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19v-5.5Z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg><span class="tray-count" id="side-tray-count" hidden>0</span></button><button id="side-theme" type="button" aria-label="Açık/koyu temayı değiştir" title="Açık/koyu tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Tema</span></button><button id="side-toggle" type="button" aria-expanded="true" aria-label="Kenar çubuğunu daralt" title="Kenar çubuğunu daralt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></span></div>
+    <div class="side-account" id="side-account-wrap">
+      <button id="side-account" class="side-acc" type="button" aria-haspopup="dialog" aria-controls="account-dlg" title="Giriş yap">
+        <span class="acc-av" id="side-acc-av" aria-hidden="true" data-empty="1"></span>
+        <span class="acc-txt"><b id="side-acc-name">Giriş yap</b><small id="side-acc-mail">Kovan hesabı</small></span>
+      </button>
+    </div>
   </aside>
   <div class="kstage" id="content">
 <div class="tabbar" id="tabbar" aria-label="Açık sekmeler">
@@ -1914,6 +1989,12 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
     <label class="sr" for="pass-in">Arşiv parolası</label>
     <div class="pass-row"><input id="pass-in" type="password" autocomplete="off" spellcheck="false" placeholder="Arşiv parolası"><button type="button" class="cv-btn" id="pass-eye" aria-pressed="false">Göster</button></div>
     <div class="pass-actions"><button type="button" class="cv-btn" id="pass-cancel">Vazgeç</button><button type="button" class="cv-btn cv-primary" id="pass-ok">Tara</button></div>
+  </div>
+</dialog>
+<dialog id="account-dlg" class="acc-dlg" aria-labelledby="acc-title">
+  <div class="acc-box">
+    <div class="acc-top"><span class="acc-brand"><span class="acc-logo" aria-hidden="true">K</span> Kovan Hesabı</span><button type="button" id="acc-close" class="acc-x" aria-label="Kapat">×</button></div>
+    <div id="acc-body"></div>
   </div>
 </dialog>
 <script>
@@ -10007,6 +10088,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Derlenmiş kod ({0} sınıf) hedef sürümün Minecraft/Loader API’siyle derlenmedi. Bu araç yalnızca bildirimi günceller; modun hedef sürümde ÇALIŞACAĞINI GARANTİ ETMEZ. Gerçek taşıma için kaynak kodun yeniden derlenmesi gerekir.': 'Compiled code ({0} classes) was not compiled against the target Minecraft/Loader API. This tool only updates the manifest; it does NOT GUARANTEE the mod will WORK on the target version. A real port requires recompiling the source code.'
     });
     /*#end-en-sectools*/
+    /* Kovan hesabı (yerel hesap) İngilizce karşılıkları */
+    Object.assign(EN, {
+      'Giriş yap': 'Sign in', 'Kovan hesabı': 'Kovan account', 'Kovan hesabı oluştur': 'Create a Kovan account',
+      'Hesap: {0}': 'Account: {0}', 'Hesap seçin': 'Choose an account', 'Kovan’da oturum açmak için bir hesap seç.': 'Choose an account to sign in to Kovan.',
+      'Hesabında değil misin?': 'Not your account?', 'Başka bir hesap kullan': 'Use another account', 'Kovan’da oturum açın': 'Sign in to Kovan',
+      'Hesaplar bu bilgisayarda saklanır; hiçbir bilgi hiçbir yere gönderilmez.': 'Accounts are stored on this device; nothing is sent anywhere.',
+      'E-posta': 'Email', 'Parola': 'Password', 'Parola (tekrar)': 'Confirm password', 'Göster': 'Show', 'Gizle': 'Hide', 'Geri': 'Back', 'Oturum aç': 'Sign in',
+      'Giriş yapılıyor…': 'Signing in…', 'Kovan hesabın yok mu?': 'Don’t have a Kovan account?', 'Hesap oluştur': 'Create account',
+      'Adını, e-postanı ve bir parola gir. Hesap yalnızca bu bilgisayarda saklanır.': 'Enter your name, email and a password. The account is stored only on this device.',
+      'Parolalar eşleşmiyor.': 'Passwords do not match.', 'Hesap oluşturuluyor…': 'Creating account…', 'Zaten hesabın var mı?': 'Already have an account?',
+      'Bu bilgisayarda oturum açık': 'Signed in on this device', 'Hesap ekle': 'Add account', 'Çıkış yap': 'Sign out', 'Bu bilgisayardaki diğer hesaplar': 'Other accounts on this device',
+      'Hesabı kaldır': 'Remove account', '“{0}” hesabı bu bilgisayardan silinecek. Onaylamak için parolanı gir.': 'The “{0}” account will be deleted from this device. Enter your password to confirm.',
+      'Kaldırılıyor…': 'Removing…', 'Hesaplar yalnızca bu bilgisayarda saklanır; hiçbir bilgi hiçbir yere gönderilmez.': 'Accounts are stored only on this device; nothing is sent anywhere.',
+      'E-posta veya parola hatalı.': 'Incorrect email or password.', 'Bu e-posta ile bir hesap zaten var.': 'An account with this email already exists.',
+      'Adını gir.': 'Enter your name.', 'Geçerli bir e-posta adresi gir.': 'Enter a valid email address.', 'Parola en az 6 karakter olmalı.': 'Password must be at least 6 characters.',
+      'Parola gerekli.': 'Password is required.', 'Bu bilgisayarda en fazla 8 hesap tutulabilir.': 'Up to 8 accounts can be kept on this device.', 'Hesap bulunamadı.': 'Account not found.',
+      'İşlem tamamlanamadı. Tekrar dene.': 'The operation could not be completed. Try again.', 'Parola hatalı.': 'Incorrect password.'
+    });
     let lang = 'tr'; try { if (localStorage.getItem('kovan.lang') === 'en') lang = 'en'; } catch (e) { /* depolama yok */ }
     function lookup(k) { return Object.prototype.hasOwnProperty.call(EN, k) ? EN[k] : undefined; }
     function fill(s, a) { return s.replace(/\{(\d+)\}/g, (m, i) => (a[+i] !== undefined ? a[+i] : m)); }
@@ -10025,7 +10124,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #tray, #tray-overlay, #pass-dlg, #app-mccreator, #tabbar, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-fotokirp, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-peinspect, #app-jarinspect, #app-startup, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #account-dlg, #pal, #tray, #tray-overlay, #pass-dlg, #app-mccreator, #tabbar, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-fotokirp, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-peinspect, #app-jarinspect, #app-startup, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -10095,7 +10194,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.2.8';
+  const KOVAN_VER = '1.2.9';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -15757,11 +15856,238 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const slot = $('#name-slot'); const f = mk('form', { class: 'nameform' }, '<label class="sr" for="name-in">Kullanıcı adı</label><input id="name-in" maxlength="24" autocomplete="off" spellcheck="false"><button type="submit" class="primary" data-tone="positive">Kaydet</button><button type="button" id="name-reset">Varsayılan</button><button type="button" id="name-cancel">Vazgeç</button>');
       const old = slot.firstChild; slot.replaceChildren(f); const inp = $('#name-in'); inp.value = user; inp.focus(); inp.select();
       const close = (focusBtn) => { slot.replaceChildren(old); if (focusBtn) old.focus(); };
-      f.addEventListener('submit', (e) => { e.preventDefault(); const v = inp.value.trim().replace(/\s+/g, ' ').slice(0, 24); if (v && v !== user) { applyName(v); LS.set('kovan.user', v === DEFAULT_USER ? null : v); } close(true); });
-      $('#name-reset').addEventListener('click', () => { applyName(DEFAULT_USER); LS.set('kovan.user', null); close(true); }); $('#name-cancel').addEventListener('click', () => close(true));
+      const signed = KovanAccount.isSignedIn(); if (signed) $('#name-reset').hidden = true;
+      f.addEventListener('submit', async (e) => { e.preventDefault(); const v = inp.value.trim().replace(/\s+/g, ' ').slice(0, 24); if (v && v !== user) { if (signed) await KovanAccount.rename(v); else { applyName(v); LS.set('kovan.user', v === DEFAULT_USER ? null : v); } } close(true); });
+      $('#name-reset').addEventListener('click', () => { if (signed) { close(true); return; } applyName(DEFAULT_USER); LS.set('kovan.user', null); close(true); }); $('#name-cancel').addEventListener('click', () => close(true));
       f.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(true); } });
     }
     $('#name-edit').addEventListener('click', editName);
+    /* ---- Kovan hesabı (yerel): hesap oluştur / oturum aç / çıkış / hesap değiştir.
+       Depolama: masaüstünde host (userData/kovan-hesaplar.json, parola scrypt özetiyle), tarayıcıda localStorage (PBKDF2-SHA256 özeti).
+       Parola hiçbir yerde düz metin tutulmaz, ağa gönderilmez. Kenar çubuğunun altındaki rozet adın ilk harfini gösterir. ---- */
+    const KovanAccount = (function () {
+      const dlgA = $('#account-dlg'), bodyA = $('#acc-body');
+      const AH = window.statscanHost && typeof window.statscanHost.hesapState === 'function' ? window.statscanHost : null;
+      const KEY_A = 'kovan.hesaplar', KEY_S = 'kovan.hesap.aktif';
+      const st = { accounts: [], active: null, ready: false };
+      let mode = 'signin', picked = '', manual = false, busy = false, showPw = false, prevFocus = null;
+      const initialOf = (name) => { const s = String(name || '').trim(); if (!s) return '?'; const c = Array.from(s)[0]; try { return c.toLocaleUpperCase('tr-TR'); } catch (e) { return c.toUpperCase(); } };
+      const cleanName = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 40);
+      const cleanEmail = (v) => String(v == null ? '' : v).trim().toLowerCase().slice(0, 120);
+      const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      const ERR = { bad: 'E-posta veya parola hatalı.', exists: 'Bu e-posta ile bir hesap zaten var.', name: 'Adını gir.', email: 'Geçerli bir e-posta adresi gir.', password: 'Parola en az 6 karakter olmalı.', pw: 'Parola gerekli.', limit: 'Bu bilgisayarda en fazla 8 hesap tutulabilir.', missing: 'Hesap bulunamadı.', operation: 'İşlem tamamlanamadı. Tekrar dene.', wrong: 'Parola hatalı.' };
+      const errText = (code) => KT(ERR[code] || ERR.operation);
+      const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
+      const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
+      const unb64 = (s) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+      const subtle = () => (window.crypto && window.crypto.subtle ? window.crypto.subtle : null);
+      async function pbkdf2(password, saltB64) {
+        const S = subtle(); if (!S) throw new Error('crypto');
+        const key = await S.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+        const bits = await S.deriveBits({ name: 'PBKDF2', salt: unb64(saltB64), iterations: 150000, hash: 'SHA-256' }, key, 256);
+        return hex(new Uint8Array(bits));
+      }
+      const pubOf = (a) => ({ id: a.id, name: a.name, email: a.email, initial: initialOf(a.name), createdAt: a.createdAt || 0 });
+      const storeRead = () => { try { const a = JSON.parse(localStorage.getItem(KEY_A) || '[]'); const accounts = Array.isArray(a) ? a.filter((x) => x && x.id && x.email && x.name && x.salt && x.hash) : []; const aid = localStorage.getItem(KEY_S); return { accounts, activeId: accounts.some((x) => x.id === aid) ? aid : null }; } catch (e) { return { accounts: [], activeId: null }; } };
+      const storeWrite = (o) => { try { localStorage.setItem(KEY_A, JSON.stringify(o.accounts)); if (o.activeId) localStorage.setItem(KEY_S, o.activeId); else localStorage.removeItem(KEY_S); } catch (e) { /* depolama yok */ } };
+      const pub = (o) => { const cur = o.accounts.find((x) => x.id === o.activeId) || null; return { ok: true, activeId: cur ? cur.id : null, active: cur ? pubOf(cur) : null, accounts: o.accounts.map(pubOf) }; };
+      async function fallbackCall(ch, arg) {
+        if (ch === 'hesap:state') return pub(storeRead());
+        if (ch === 'hesap:register') {
+          arg = arg || {}; const name = cleanName(arg.name), email = cleanEmail(arg.email), password = String(arg.password || '');
+          if (!name) return { error: 'name' }; if (!EMAIL_RE.test(email)) return { error: 'email' }; if (password.length < 6 || password.length > 128) return { error: 'password' };
+          if (!subtle()) return { error: 'operation' };
+          const o = storeRead(); if (o.accounts.some((x) => x.email === email)) return { error: 'exists' }; if (o.accounts.length >= 8) return { error: 'limit' };
+          const salt = b64(crypto.getRandomValues(new Uint8Array(16))), hash = await pbkdf2(password, salt), id = hex(crypto.getRandomValues(new Uint8Array(8)));
+          o.accounts.push({ id, name, email, salt, hash, createdAt: Date.now() }); o.activeId = id; storeWrite(o); return pub(o);
+        }
+        if (ch === 'hesap:login') {
+          arg = arg || {}; const email = cleanEmail(arg.email), password = String(arg.password || '');
+          if (!email || !password || !subtle()) return { error: 'bad' };
+          const o = storeRead(), acc = o.accounts.find((x) => x.email === email);
+          if (!acc || (await pbkdf2(password, acc.salt)) !== acc.hash) return { error: 'bad' };
+          o.activeId = acc.id; storeWrite(o); return pub(o);
+        }
+        if (ch === 'hesap:logout') { const o = storeRead(); o.activeId = null; storeWrite(o); return pub(o); }
+        if (ch === 'hesap:switch') { const o = storeRead(); if (typeof arg !== 'string' || !o.accounts.some((x) => x.id === arg)) return { error: 'missing' }; o.activeId = arg; storeWrite(o); return pub(o); }
+        if (ch === 'hesap:rename') { const o = storeRead(), cur = o.accounts.find((x) => x.id === o.activeId); if (!cur) return { error: 'missing' }; const n = cleanName(arg); if (!n) return { error: 'name' }; cur.name = n; storeWrite(o); return pub(o); }
+        if (ch === 'hesap:remove') {
+          arg = arg || {}; const o = storeRead(), acc = o.accounts.find((x) => x.id === arg.id); if (!acc) return { error: 'missing' };
+          const pw = String(arg.password || ''); if (!pw || !subtle() || (await pbkdf2(pw, acc.salt)) !== acc.hash) return { error: 'bad' };
+          o.accounts = o.accounts.filter((x) => x.id !== acc.id); if (o.activeId === acc.id) o.activeId = null; storeWrite(o); return pub(o);
+        }
+        return { error: 'operation' };
+      }
+      async function api(ch, arg) {
+        try {
+          if (AH) {
+            if (ch === 'hesap:state') return await AH.hesapState();
+            if (ch === 'hesap:register') return await AH.hesapRegister(arg);
+            if (ch === 'hesap:login') return await AH.hesapLogin(arg);
+            if (ch === 'hesap:logout') return await AH.hesapLogout();
+            if (ch === 'hesap:switch') return await AH.hesapSwitch(arg);
+            if (ch === 'hesap:rename') return await AH.hesapRename(arg);
+            if (ch === 'hesap:remove') return await AH.hesapRemove(arg);
+          }
+          return await fallbackCall(ch, arg);
+        } catch (e) { return { error: 'operation' }; }
+      }
+      function setState(r) { if (!r || r.error) return null; st.accounts = Array.isArray(r.accounts) ? r.accounts : []; st.active = r.active && r.active.id ? r.active : null; st.ready = true; paintChip(); return r; }
+      function paintChip() {
+        const btn = $('#side-account'); if (!btn) return;
+        const av = $('#side-acc-av'), nm = $('#side-acc-name'), em = $('#side-acc-mail'), a = st.active;
+        btn.classList.toggle('on', !!a);
+        if (a) {
+          av.removeAttribute('data-empty'); av.textContent = a.initial || initialOf(a.name);
+          nm.textContent = a.name; em.textContent = a.email;
+          const lab = KT('Hesap: {0}', a.name) + ' · ' + a.email; btn.title = lab; btn.setAttribute('aria-label', lab);
+        } else {
+          av.setAttribute('data-empty', '1'); av.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c.8-4.2 3.4-6.3 7.2-6.3s6.4 2.1 7.2 6.3"/></svg>';
+          nm.textContent = KT('Giriş yap'); em.textContent = KT('Kovan hesabı'); btn.title = KT('Giriş yap'); btn.setAttribute('aria-label', KT('Giriş yap'));
+        }
+      }
+      const localName = () => (LS.get('kovan.user') || '').trim().slice(0, 24) || DEFAULT_USER;
+      function applyGreeting() { applyName(st.active ? st.active.name : localName()); }
+      const hasDlg = !!(dlgA && typeof dlgA.showModal === 'function');
+      const isOpen = () => !!(dlgA && (dlgA.open || dlgA.hasAttribute('open')));
+      function focusFirst() {
+        if (!isOpen() || !bodyA) return;
+        const target = bodyA.querySelector('input:not([type=hidden])') || bodyA.querySelector('#acc-submit') || bodyA.querySelector('.acc-item') || bodyA.querySelector('.acc-btn, .acc-link') || dlgA.querySelector('#acc-close');
+        if (target) { try { target.focus(); if (target.select && target.tagName === 'INPUT' && target.type !== 'checkbox') target.select(); } catch (e) { /* yoksay */ } }
+      }
+      function openAccount(m) {
+        if (!dlgA) return;
+        mode = m || (st.active ? 'profile' : 'signin'); picked = ''; manual = false; busy = false; showPw = false; prevFocus = document.activeElement;
+        const setDlg = $('#settings'); if (setDlg && setDlg.open) { try { setDlg.close(); } catch (e) { /* yoksay */ } }
+        try { palClose(false); } catch (e) { /* yoksay */ }
+        renderAccount();
+        if (hasDlg) { if (!dlgA.open) dlgA.showModal(); } else dlgA.setAttribute('open', '');
+        focusFirst();
+      }
+      function closeAccount() { if (!dlgA) return; if (hasDlg) { if (dlgA.open) dlgA.close(); } else dlgA.removeAttribute('open'); }
+      function avatar(a) { const s = mk('span', { class: 'acc-av', 'aria-hidden': 'true' }, null); s.textContent = a.initial || initialOf(a.name); return s; }
+      function accItem(a, onClick, go) {
+        const b = mk('button', { type: 'button', class: 'acc-item' }); b.append(avatar(a));
+        const t = mk('span', { class: 'acc-item-txt' }); const nb = mk('b', {}, null), ns = mk('small', {}, null); nb.textContent = a.name; ns.textContent = a.email; t.append(nb, ns); b.append(t);
+        if (go) b.append(mk('span', { class: 'acc-go', 'aria-hidden': 'true' }, '›'));
+        b.addEventListener('click', onClick); return b;
+      }
+      function field(labelText, ctl, forId) { const f = mk('div', { class: 'acc-field' }); const l = mk('label', forId ? { for: forId } : {}, null); l.textContent = labelText; f.append(l, ctl); return f; }
+      function pwField(input, id) { const wrap = mk('div', { class: 'acc-pw' }), eye = mk('button', { type: 'button', 'aria-pressed': showPw ? 'true' : 'false' }, null); eye.textContent = KT(showPw ? 'Gizle' : 'Göster'); eye.addEventListener('click', () => { showPw = !showPw; input.type = showPw ? 'text' : 'password'; eye.textContent = KT(showPw ? 'Gizle' : 'Göster'); eye.setAttribute('aria-pressed', showPw ? 'true' : 'false'); input.focus(); }); wrap.append(input, eye); return field(KT('Parola'), wrap, id); }
+      function hero(logoBig, title, text) { const h = mk('div', { class: 'acc-hero' }); if (logoBig) h.append(mk('span', { class: 'acc-logo acc-logo-big', 'aria-hidden': 'true' }, 'K')); const t = mk('h2', { id: 'acc-title' }, null); t.textContent = title; const p = mk('p', {}, null); p.textContent = text; h.append(t, p); return h; }
+      function altRow(text, linkText, onClick) { const alt = mk('div', { class: 'acc-alt' }), q = mk('span', {}, null), b = mk('button', { type: 'button', class: 'acc-link' }, null); q.textContent = text; b.textContent = linkText; b.addEventListener('click', onClick); alt.append(q, b); return alt; }
+      function renderAccount() { if (!bodyA) return; bodyA.replaceChildren(); bodyA.scrollTop = 0; if (mode === 'profile') return renderProfile(); if (mode === 'signup') return renderSignup(); if (mode === 'remove') return renderRemove(); return renderSignin(); }
+      function renderSignin() {
+        const acc = picked ? st.accounts.find((a) => a.id === picked) : null;
+        if (!acc && !manual && st.accounts.length) {
+          bodyA.append(hero(false, KT('Hesap seçin'), KT('Kovan’da oturum açmak için bir hesap seç.')));
+          const list = mk('div', { class: 'acc-list' }); st.accounts.forEach((a) => list.append(accItem(a, () => { picked = a.id; showPw = false; renderAccount(); focusFirst(); }, true)));
+          bodyA.append(list, altRow(KT('Hesabında değil misin?'), KT('Başka bir hesap kullan'), () => { manual = true; picked = ''; showPw = false; renderAccount(); focusFirst(); }));
+          return;
+        }
+        bodyA.append(hero(true, KT('Kovan’da oturum açın'), KT('Hesaplar bu bilgisayarda saklanır; hiçbir bilgi hiçbir yere gönderilmez.')));
+        const form = mk('form', { class: 'acc-form', novalidate: '' });
+        let emailIn = null;
+        if (acc) { const who = mk('div', { class: 'acc-item acc-who' }); who.append(avatar(acc)); const t = mk('span', { class: 'acc-item-txt' }), nb = mk('b', {}, null), ns = mk('small', {}, null); nb.textContent = acc.name; ns.textContent = acc.email; t.append(nb, ns); who.append(t); form.append(who); }
+        else { emailIn = mk('input', { id: 'acc-email', type: 'email', inputmode: 'email', autocomplete: 'username', spellcheck: 'false', maxlength: '120', placeholder: 'ornek@gmail.com' }); form.append(field(KT('E-posta'), emailIn, 'acc-email')); }
+        const pwIn = mk('input', { id: 'acc-pw', type: showPw ? 'text' : 'password', autocomplete: 'current-password', maxlength: '128' }); form.append(pwField(pwIn, 'acc-pw'));
+        const errEl = mk('p', { class: 'acc-err', role: 'alert', hidden: '' }); form.append(errEl);
+        const acts = mk('div', { class: 'acc-actions' });
+        if (acc) { const back = mk('button', { type: 'button', class: 'acc-btn' }, null); back.textContent = KT('Geri'); back.addEventListener('click', () => { picked = ''; showPw = false; renderAccount(); focusFirst(); }); acts.append(back); }
+        else if (manual && st.accounts.length) { const back = mk('button', { type: 'button', class: 'acc-btn' }, null); back.textContent = KT('Geri'); back.addEventListener('click', () => { manual = false; picked = ''; renderAccount(); focusFirst(); }); acts.append(back); }
+        const sub = mk('button', { type: 'submit', class: 'acc-btn primary', id: 'acc-submit' }, null); sub.textContent = KT('Oturum aç'); acts.append(sub); form.append(acts);
+        form.append(altRow(KT('Kovan hesabın yok mu?'), KT('Hesap oluştur'), () => { mode = 'signup'; picked = ''; manual = false; showPw = false; renderAccount(); focusFirst(); }));
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault(); if (busy) return;
+          const email = acc ? acc.email : cleanEmail(emailIn.value), password = pwIn.value; errEl.hidden = true;
+          const fail = (m) => { errEl.textContent = m; errEl.hidden = false; };
+          if (!EMAIL_RE.test(email)) { fail(KT(ERR.email)); emailIn.focus(); return; }
+          if (!password) { fail(KT(ERR.pw)); pwIn.focus(); return; }
+          busy = true; sub.disabled = true; sub.textContent = KT('Giriş yapılıyor…');
+          const r = await api('hesap:login', { email, password }); busy = false;
+          if (r && !r.error) { setState(r); applyGreeting(); closeAccount(); return; }
+          sub.disabled = false; sub.textContent = KT('Oturum aç'); fail(errText(r && r.error)); pwIn.focus(); pwIn.select();
+        });
+        bodyA.append(form);
+      }
+      function renderSignup() {
+        bodyA.append(hero(true, KT('Kovan hesabı oluştur'), KT('Adını, e-postanı ve bir parola gir. Hesap yalnızca bu bilgisayarda saklanır.')));
+        const form = mk('form', { class: 'acc-form', novalidate: '' });
+        const nameIn = mk('input', { id: 'acc-name', type: 'text', autocomplete: 'name', maxlength: '40', spellcheck: 'false' });
+        const emailIn = mk('input', { id: 'acc-email', type: 'email', inputmode: 'email', autocomplete: 'username', spellcheck: 'false', maxlength: '120', placeholder: 'ornek@gmail.com' });
+        const pwIn = mk('input', { id: 'acc-pw', type: showPw ? 'text' : 'password', autocomplete: 'new-password', maxlength: '128' });
+        const pw2In = mk('input', { id: 'acc-pw2', type: showPw ? 'text' : 'password', autocomplete: 'new-password', maxlength: '128' });
+        form.append(field(KT('Ad'), nameIn, 'acc-name'), field(KT('E-posta'), emailIn, 'acc-email'), pwField(pwIn, 'acc-pw'), field(KT('Parola (tekrar)'), pw2In, 'acc-pw2'));
+        const errEl = mk('p', { class: 'acc-err', role: 'alert', hidden: '' }); form.append(errEl);
+        const acts = mk('div', { class: 'acc-actions' });
+        const back = mk('button', { type: 'button', class: 'acc-btn' }, null); back.textContent = KT('Geri'); back.addEventListener('click', () => { mode = 'signin'; showPw = false; renderAccount(); focusFirst(); }); acts.append(back);
+        const sub = mk('button', { type: 'submit', class: 'acc-btn primary', id: 'acc-submit' }, null); sub.textContent = KT('Hesap oluştur'); acts.append(sub); form.append(acts);
+        form.append(altRow(KT('Zaten hesabın var mı?'), KT('Oturum aç'), () => { mode = 'signin'; picked = ''; manual = false; showPw = false; renderAccount(); focusFirst(); }));
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault(); if (busy) return;
+          const name = cleanName(nameIn.value), email = cleanEmail(emailIn.value), password = pwIn.value; errEl.hidden = true;
+          const fail = (m, inp) => { errEl.textContent = m; errEl.hidden = false; if (inp) inp.focus(); };
+          if (!name) { fail(KT(ERR.name), nameIn); return; }
+          if (!EMAIL_RE.test(email)) { fail(KT(ERR.email), emailIn); return; }
+          if (password.length < 6 || password.length > 128) { fail(KT(ERR.password), pwIn); return; }
+          if (password !== pw2In.value) { fail(KT('Parolalar eşleşmiyor.'), pw2In); return; }
+          busy = true; sub.disabled = true; sub.textContent = KT('Hesap oluşturuluyor…');
+          const r = await api('hesap:register', { name, email, password }); busy = false;
+          if (r && !r.error) { setState(r); applyGreeting(); closeAccount(); return; }
+          sub.disabled = false; sub.textContent = KT('Hesap oluştur'); fail(errText(r && r.error), r && r.error === 'email' ? emailIn : r && r.error === 'name' ? nameIn : pwIn);
+        });
+        bodyA.append(form);
+      }
+      function renderProfile() {
+        const a = st.active; if (!a) { mode = 'signin'; return renderSignin(); }
+        const h = mk('h2', { id: 'acc-title', class: 'sr' }, null); h.textContent = KT('Kovan hesabı'); bodyA.append(h);
+        const head = mk('div', { class: 'acc-profile-head' }); head.append(avatar(a));
+        const nb = mk('b', {}, null), email = mk('span', {}, null), note = mk('span', { class: 'acc-note' }, null); nb.textContent = a.name; email.textContent = a.email; note.textContent = KT('Bu bilgisayarda oturum açık'); head.append(nb, email, note); bodyA.append(head);
+        const row = mk('div', { class: 'acc-row' });
+        const add = mk('button', { type: 'button', class: 'acc-btn', id: 'acc-add' }, null); add.textContent = KT('Hesap ekle'); add.addEventListener('click', () => { mode = 'signup'; showPw = false; renderAccount(); focusFirst(); });
+        const out = mk('button', { type: 'button', class: 'acc-btn', id: 'acc-logout' }, null); out.textContent = KT('Çıkış yap'); out.addEventListener('click', async () => { out.disabled = true; const r = await api('hesap:logout'); setState(r); applyGreeting(); mode = 'signin'; picked = ''; manual = false; showPw = false; renderAccount(); focusFirst(); });
+        row.append(add, out); bodyA.append(row);
+        const others = st.accounts.filter((x) => x.id !== a.id);
+        if (others.length) {
+          const sub = mk('p', { class: 'acc-sub' }, null); sub.textContent = KT('Bu bilgisayardaki diğer hesaplar'); bodyA.append(sub);
+          const list = mk('div', { class: 'acc-list' }); others.forEach((o) => list.append(accItem(o, async () => { const r = await api('hesap:switch', o.id); if (setState(r)) { applyGreeting(); renderAccount(); focusFirst(); } }, true)));
+          bodyA.append(list);
+        }
+        const tip = mk('p', { class: 'acc-note' }, null); tip.textContent = KT('Hesaplar yalnızca bu bilgisayarda saklanır; hiçbir bilgi hiçbir yere gönderilmez.'); bodyA.append(tip);
+        const row2 = mk('div', { class: 'acc-row' }); const rm = mk('button', { type: 'button', class: 'acc-link acc-danger', id: 'acc-remove' }, null); rm.textContent = KT('Hesabı kaldır'); rm.addEventListener('click', () => { mode = 'remove'; showPw = false; renderAccount(); focusFirst(); }); row2.append(rm); bodyA.append(row2);
+      }
+      function renderRemove() {
+        const a = st.active; if (!a) { mode = 'signin'; return renderSignin(); }
+        bodyA.append(hero(false, KT('Hesabı kaldır'), KT('“{0}” hesabı bu bilgisayardan silinecek. Onaylamak için parolanı gir.', a.name)));
+        const form = mk('form', { class: 'acc-form', novalidate: '' });
+        const pwIn = mk('input', { id: 'acc-pw', type: 'password', autocomplete: 'current-password', maxlength: '128' }); form.append(field(KT('Parola'), pwIn, 'acc-pw'));
+        const errEl = mk('p', { class: 'acc-err', role: 'alert', hidden: '' }); form.append(errEl);
+        const acts = mk('div', { class: 'acc-actions' });
+        const back = mk('button', { type: 'button', class: 'acc-btn' }, null); back.textContent = KT('Vazgeç'); back.addEventListener('click', () => { mode = 'profile'; renderAccount(); focusFirst(); }); acts.append(back);
+        const del = mk('button', { type: 'submit', class: 'acc-btn danger', id: 'acc-remove-ok' }, null); del.textContent = KT('Hesabı kaldır'); acts.append(del); form.append(acts);
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault(); if (busy) return; errEl.hidden = true;
+          const fail = (m) => { errEl.textContent = m; errEl.hidden = false; };
+          if (!pwIn.value) { fail(KT(ERR.pw)); pwIn.focus(); return; }
+          busy = true; del.disabled = true; del.textContent = KT('Kaldırılıyor…');
+          const r = await api('hesap:remove', { id: a.id, password: pwIn.value }); busy = false; del.disabled = false; del.textContent = KT('Hesabı kaldır');
+          if (r && !r.error) { setState(r); applyGreeting(); mode = 'signin'; picked = ''; manual = false; renderAccount(); focusFirst(); return; }
+          fail(errText(r && r.error === 'bad' ? 'wrong' : r && r.error)); pwIn.focus(); pwIn.select();
+        });
+        bodyA.append(form);
+      }
+      async function refresh() { const r = await api('hesap:state'); return setState(r); }
+      async function rename(name) { const v = cleanName(name); if (!v) return null; const r = await api('hesap:rename', v); if (r && !r.error && setState(r)) { applyGreeting(); return st.active ? st.active.name : null; } return null; }
+      if (dlgA) {
+        const accBtn = $('#side-account'); if (accBtn) accBtn.addEventListener('click', () => openAccount());
+        const xBtn = $('#acc-close'); if (xBtn) xBtn.addEventListener('click', closeAccount);
+        dlgA.addEventListener('click', (e) => { if (e.target === dlgA) closeAccount(); });
+        dlgA.addEventListener('close', () => { if (prevFocus && prevFocus.focus && document.contains(prevFocus)) { try { prevFocus.focus(); } catch (e) { /* yoksay */ } } });
+      }
+      try { window.KovanAccount = { open: openAccount, close: closeAccount, refresh, rename, initialOf, isSignedIn: () => !!st.active, state: () => ({ accounts: st.accounts.slice(), active: st.active }) }; } catch (e) { /* yoksay */ }
+      const ready = refresh().then((r) => { if (r && st.active && user !== st.active.name) applyGreeting(); return r; });
+      return { open: openAccount, close: closeAccount, refresh, rename, initialOf, isSignedIn: () => !!st.active, state: () => ({ accounts: st.accounts.slice(), active: st.active }), ready };
+    })();
     /* ---- Ayarlar penceresi (sol alt dugme, Ctrl+,) ---- */
     const dlg = $('#settings'), sBtn = $('#side-settings'); const host = window.statscanHost && window.statscanHost.settingsGet ? window.statscanHost : null; let sBuilt = false, sPrev = null; const S = {};
     const hasDlg = typeof dlg.showModal === 'function';
@@ -15816,7 +16142,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       g1.append(sRow('fx', 'Arayüz animasyonları', 'Sayfa geçişleri, kart efektleri, dalga ve arka plan hareketleri. Kapalıyken arayüz sabit kalır. Sistem "hareketi azalt" ayarı her durumda önceliklidir.', sSwitch('fx', LS.get('kovan.fx') !== '0', (c) => { LS.set('kovan.fx', c.checked ? null : '0'); if (c.checked) document.documentElement.removeAttribute('data-fx'); else document.documentElement.setAttribute('data-fx', 'off'); })));
       if (window.KovanFlow && window.KovanFlow.supported) { const flB = mk('button', { type: 'button', id: 'st-flowedit' }, 'Düzenle…'); flB.addEventListener('click', () => { closeSettings(); window.KovanFlow.openManage(); }); g1.append(sRow('flowedit', 'Uygulama Akışını düzenle', 'Uygulama ekle, sırala, yeniden adlandır, kaldır.', flB)); }
       const nm = mk('input', { id: 'st-name', maxlength: '24', autocomplete: 'off', spellcheck: 'false' }); nm.value = user; const nmWrap = mk('span', { class: 'sinline' }); const nmSave = mk('button', { type: 'button' }, 'Kaydet'); const nmReset = mk('button', { type: 'button' }, 'Varsayılan'); nmWrap.append(nm, nmSave, nmReset);
-      const saveName = (v) => { v = v.trim().replace(/\s+/g, ' ').slice(0, 24); if (!v) { nm.value = user; return; } applyName(v); nm.value = v; LS.set('kovan.user', v === DEFAULT_USER ? null : v); };
+      const saveName = (v) => { v = v.trim().replace(/\s+/g, ' ').slice(0, 24); if (!v) { nm.value = user; return; } if (KovanAccount.isSignedIn()) { nm.value = v; KovanAccount.rename(v).then((n) => { nm.value = n ? n.slice(0, 24) : user; }); return; } applyName(v); nm.value = v; LS.set('kovan.user', v === DEFAULT_USER ? null : v); };
       nmSave.addEventListener('click', () => saveName(nm.value)); nmReset.addEventListener('click', () => saveName(DEFAULT_USER)); nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveName(nm.value); } });
       const nmRow = sRow('name', 'Kullanıcı adı', 'Home karşılamasında görünür (24 karaktere kadar). Yalnızca bu cihazda saklanır.', nmWrap); nmRow.querySelector('label').setAttribute('for', 'st-name'); g1.append(nmRow);
       const lg = mk('select', { id: 'st-lang' }, '<option value="tr">Türkçe</option><option value="en">English</option>'); lg.value = KL.lang; lg.addEventListener('change', () => KL.set(lg.value));

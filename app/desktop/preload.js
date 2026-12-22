@@ -219,5 +219,13 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   updDownload: (id) => call('upd:download', String(id)),
   updApply: (id) => call('upd:apply', String(id)),
   storeGet: (k) => call('store:get', String(k)),
-  storeSet: (k, v) => call('store:set', String(k), String(v))
+  storeSet: (k, v) => call('store:set', String(k), String(v)),
+  /* Kovan hesabi (yerel): parola yalnizca giris/kayit/kaldirma icin host'a gider; ozet/parola arayuze donmez */
+  hesapState: () => call('hesap:state'),
+  hesapRegister: (r) => call('hesap:register', { name: String((r && r.name) || ''), email: String((r && r.email) || ''), password: String((r && r.password) || '') }),
+  hesapLogin: (r) => call('hesap:login', { email: String((r && r.email) || ''), password: String((r && r.password) || '') }),
+  hesapLogout: () => call('hesap:logout'),
+  hesapSwitch: (id) => call('hesap:switch', String(id || '')),
+  hesapRename: (name) => call('hesap:rename', String(name || '')),
+  hesapRemove: (r) => call('hesap:remove', { id: String((r && r.id) || ''), password: String((r && r.password) || '') })
 }));

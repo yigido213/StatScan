@@ -3952,6 +3952,95 @@ function riskyList(ui) {
 
 function errObj(e) { return { error: (e && e.code) || 'error', message: String((e && e.message) || e), status: (e && e.status) || 500, extra: (e && e.extra) || null }; }
 
+/* --- Kovan hesabi (yerel): hesaplar bu bilgisayarda userData/kovan-hesaplar.json icinde tutulur.
+ * Parolalar scrypt ile ozetlenir (rastgele tuz), duz metin saklanmaz; ozetler arayuze hic donmez.
+ * Ag yok, dosya/komut erisimi yok; yalnizca kayit/giris/cikis/hesap degistirme/ad degistirme/kaldirma. --- */
+const HESAPMOD = (() => {
+  'use strict';
+  const crypto = require('crypto');
+  const FILE = 'kovan-hesaplar.json';
+  const MAX_ACCOUNTS = 8;
+  const LIM = { name: 40, email: 120, password: 128, minPassword: 6 };
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const cleanName = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, LIM.name);
+  const cleanEmail = (v) => String(v == null ? '' : v).trim().toLowerCase().slice(0, LIM.email);
+  const initialOf = (name) => { const s = String(name || '').trim(); if (!s) return '?'; const c = Array.from(s)[0]; try { return c.toLocaleUpperCase('tr-TR'); } catch (e) { return c.toUpperCase(); } };
+  const hashPw = (password, salt) => crypto.scryptSync(String(password), Buffer.from(String(salt), 'hex'), 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+  const sameHash = (a, b) => { const x = Buffer.from(String(a || ''), 'hex'), y = Buffer.from(String(b || ''), 'hex'); return x.length > 0 && x.length === y.length && crypto.timingSafeEqual(x, y); };
+  const publicOf = (a) => ({ id: a.id, name: a.name, email: a.email, initial: initialOf(a.name), createdAt: a.createdAt || 0 });
+  const fail = (code, message) => ({ error: code, message });
+
+  function createHesapHost(deps) {
+    deps = deps || {};
+    const dir = deps.dataDir;
+    if (!dir) throw new Error('dataDir gerekli');
+    const file = path.join(dir, FILE);
+    const read = () => {
+      try {
+        const o = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const accounts = o && Array.isArray(o.accounts) ? o.accounts.filter((a) => a && typeof a.id === 'string' && typeof a.email === 'string' && typeof a.name === 'string' && typeof a.salt === 'string' && typeof a.hash === 'string' && /^[0-9a-f]+$/i.test(a.salt) && /^[0-9a-f]+$/i.test(a.hash)) : [];
+        return { v: 1, accounts, activeId: accounts.some((a) => a.id === o.activeId) ? o.activeId : null };
+      } catch (e) { return { v: 1, accounts: [], activeId: null }; }
+    };
+    const write = (st) => {
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = file + '.' + process.pid + '.' + crypto.randomBytes(3).toString('hex') + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(st, null, 1), { mode: 0o600 });
+      fs.renameSync(tmp, file);
+      try { fs.chmodSync(file, 0o600); } catch (e) { /* Windows */ }
+    };
+    const state = (st) => { const cur = st.accounts.find((a) => a.id === st.activeId) || null; return { ok: true, activeId: cur ? cur.id : null, active: cur ? publicOf(cur) : null, accounts: st.accounts.map(publicOf) }; };
+
+    const handlers = {
+      'hesap:state': async () => state(read()),
+      'hesap:register': async (_e, input) => {
+        try {
+          input = input && typeof input === 'object' ? input : {};
+          const name = cleanName(input.name), email = cleanEmail(input.email), password = typeof input.password === 'string' ? input.password : '';
+          if (!name) return fail('name', 'Adını gir.');
+          if (!EMAIL_RE.test(email)) return fail('email', 'Geçerli bir e-posta adresi gir.');
+          if (password.length < LIM.minPassword) return fail('password', 'Parola en az 6 karakter olmalı.');
+          if (password.length > LIM.password) return fail('password', 'Parola çok uzun.');
+          const st = read();
+          if (st.accounts.some((a) => a.email === email)) return fail('exists', 'Bu e-posta ile bir hesap zaten var.');
+          if (st.accounts.length >= MAX_ACCOUNTS) return fail('limit', 'Bu bilgisayarda en fazla 8 hesap tutulabilir.');
+          const salt = crypto.randomBytes(16).toString('hex');
+          const acc = { id: crypto.randomBytes(8).toString('hex'), name, email, salt, hash: hashPw(password, salt), createdAt: Date.now() };
+          st.accounts.push(acc); st.activeId = acc.id; write(st);
+          return state(st);
+        } catch (e) { return fail('operation', 'Hesap oluşturulamadı.'); }
+      },
+      'hesap:login': async (_e, input) => {
+        try {
+          input = input && typeof input === 'object' ? input : {};
+          const email = cleanEmail(input.email), password = typeof input.password === 'string' ? input.password : '';
+          if (!email || !password) return fail('bad', 'E-posta veya parola hatalı.');
+          const st = read(); const acc = st.accounts.find((a) => a.email === email);
+          if (!acc || !sameHash(acc.hash, hashPw(password, acc.salt))) return fail('bad', 'E-posta veya parola hatalı.');
+          st.activeId = acc.id; write(st);
+          return state(st);
+        } catch (e) { return fail('operation', 'Giriş yapılamadı.'); }
+      },
+      'hesap:logout': async () => { try { const st = read(); st.activeId = null; write(st); return state(st); } catch (e) { return fail('operation', 'Çıkış yapılamadı.'); } },
+      'hesap:switch': async (_e, id) => { try { const st = read(); if (typeof id !== 'string' || !st.accounts.some((a) => a.id === id)) return fail('missing', 'Hesap bulunamadı.'); st.activeId = id; write(st); return state(st); } catch (e) { return fail('operation', 'Hesap değiştirilemedi.'); } },
+      'hesap:rename': async (_e, name) => { try { const st = read(); const acc = st.accounts.find((a) => a.id === st.activeId); if (!acc) return fail('missing', 'Oturum açık değil.'); const n = cleanName(name); if (!n) return fail('name', 'Adını gir.'); acc.name = n; write(st); return state(st); } catch (e) { return fail('operation', 'Ad değiştirilemedi.'); } },
+      'hesap:remove': async (_e, input) => {
+        try {
+          input = input && typeof input === 'object' ? input : {};
+          const st = read(); const acc = st.accounts.find((a) => a.id === input.id);
+          if (!acc) return fail('missing', 'Hesap bulunamadı.');
+          const password = typeof input.password === 'string' ? input.password : '';
+          if (!password || !sameHash(acc.hash, hashPw(password, acc.salt))) return fail('bad', 'Parola hatalı.');
+          st.accounts = st.accounts.filter((x) => x.id !== acc.id); if (st.activeId === acc.id) st.activeId = null; write(st);
+          return state(st);
+        } catch (e) { return fail('operation', 'Hesap kaldırılamadı.'); }
+      }
+    };
+    return { handlers, file };
+  }
+  return { createHesapHost, cleanName, cleanEmail, initialOf, LIM, MAX_ACCOUNTS, FILE };
+})();
+
 /* deps: { service, confirm(msg)->Promise<boolean>, openExternal(url), showItemInFolder(path), spawn, configPath, enableDeps, version } */
 /* ---------- Klasor izleme (yalnizca okur, calistirmaz) ---------- */
 function createWatcher(deps) {
@@ -4447,6 +4536,8 @@ function createHost(deps) {
     'history:list': async (_e, o) => watcher.historyList(o),
     'history:clear': async () => { if (deps.confirm) { const ok = await deps.confirm({ title: 'Tarama geçmişi silinsin mi?', message: 'Listelenen tüm tarama kayıtları silinir. Dosyalara dokunulmaz. Silinen içerikler klasör izlemede yeniden görülürse bir kez daha taranır ve bildirilebilir.', ok: 'Geçmişi sil', danger: true, cancel: 'Vazgeç' }); if (!ok) return { canceled: true }; } return watcher.historyClear() ? { ok: true } : { error: 'write', message: 'Tarama geçmişi silinemedi.' }; }
   });
+  /* Kovan hesabi (yerel): kullanici hesaplari userData/kovan-hesaplar.json icinde; parola ozetleri arayuze donmez (bkz. HESAPMOD) */
+  if (deps.hesap && deps.hesap.dataDir) { const hh = HESAPMOD.createHesapHost({ dataDir: deps.hesap.dataDir }); Object.assign(handlers, hh.handlers); }
   /* kalici ayar deposu: yalnizca bilinen anahtarlar, yalnizca dize degerler, boyut sinirli, atomik yazim */
   if (deps.storePath) {
     const KEYS = new Set(['policy', 'watch']); const readStore = () => { try { const o = JSON.parse(fs.readFileSync(deps.storePath, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
@@ -4457,9 +4548,9 @@ function createHost(deps) {
   let access = null;
   if (deps.access && deps.access.dataDir) {
     access = ACCESSMOD.createAccessHost(Object.assign({ downloadsDir: deps.downloadsDir, showItemInFolder: deps.showItemInFolder }, deps.access)); Object.assign(handlers, access.handlers);
-    for (const [k, fn] of Object.entries(handlers)) { if (/^(access|owner|notes|settings):|^app:/.test(k)) continue; handlers[k] = async (...a) => (access.isBlocked() ? { error: 'blocked', message: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.' } : fn(...a)); }
+    for (const [k, fn] of Object.entries(handlers)) { if (/^(access|owner|notes|settings|hesap):|^app:/.test(k)) continue; handlers[k] = async (...a) => (access.isBlocked() ? { error: 'blocked', message: 'Bu kurulumun erişimi geliştirici tarafından kapatıldı.' } : fn(...a)); }
   }
   return { handlers, obf, access, closeMcServer: () => mc?.shutdown(), closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
 }
 
-module.exports = { createHost, startupModule: STARTMOD, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD };
+module.exports = { createHost, startupModule: STARTMOD, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD, hesapModule: HESAPMOD };
