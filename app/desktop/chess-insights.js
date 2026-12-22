@@ -105,6 +105,23 @@ function insightBounds(board, area) {
   return { x: useLeft ? board.x - 6 - width : board.x + board.width + 6, y, width, height };
 }
 
+/* Zorunlu hamle bildirimi için boş alan: önce tahtanın yanındaki ince sütun, yoksa tahtanın altı/üstü. */
+function bannerBounds(board, area) {
+  if (!board || !area) return null;
+  const left = board.x - area.x - 10, right = area.x + area.width - board.x - board.width - 10;
+  const useLeft = left >= 52, sideWidth = Math.min(200, useLeft ? left : right);
+  if (Number.isFinite(sideWidth) && sideWidth >= 52 && area.height >= 84) {
+    const height = Math.min(area.height, sideWidth < 110 ? 132 : 88);
+    const y = Math.max(area.y, Math.min(board.y, area.y + area.height - height));
+    return { x: useLeft ? board.x - 6 - sideWidth : board.x + board.width + 6, y, width: sideWidth, height };
+  }
+  const below = area.y + area.height - (board.y + board.height) - 8;
+  if (below >= 56) return { x: board.x, y: board.y + board.height + 6, width: board.width, height: Math.min(below, 64) };
+  const above = board.y - area.y - 8;
+  if (above >= 56) { const height = Math.min(above, 64); return { x: board.x, y: board.y - height - 6, width: board.width, height }; }
+  return null;
+}
+
 function insightPage() {
   return `<!doctype html><html lang="tr"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -119,12 +136,16 @@ h2{font-size:1rem;color:#ffe6cb}
 p{margin-top:5px;font-size:.87rem;line-height:1.25}
 #outcome{color:#ffd39e}
 #threat-card{border-color:#ae6d67}#threat-card h2{color:#ffc5bc}
+#forced-card{border-color:#3d9ce0;background:#0d2236;box-shadow:0 0 0 1px rgba(116,206,255,.22)}
+#forced-card h1{color:#bfe6ff;letter-spacing:.04em}
+#forced-card p{color:#d9efff;font-size:.9rem;margin-top:4px}
 @media(max-width:100px){:root{font-size:11px}section{padding:5px}p{margin-top:4px}}
 </style>
+<section id="forced-card" hidden><h1 id="forced-title">ZORUNLU HAMLE</h1><p id="forced-move"></p></section>
 <section id="mate-card" hidden><h1 id="mate"></h1></section>
 <section id="trap-card" hidden><h2>Tuzak Analizi</h2><p id="capture"></p><p id="outcome"></p><p id="defense"></p></section>
 <section id="reason-card" hidden><h2>Bu Hamle Neden İyi?</h2><p id="reason"></p></section>
 <section id="threat-card" hidden><h2>Rakibin Tehdidi</h2><p id="threat"></p></section>`;
 }
 
-module.exports = { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, insightPage };
+module.exports = { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, insightBounds, bannerBounds, insightPage };

@@ -21,7 +21,7 @@ function netOf(repo, over) {
     getJson: async (u) => { repo.calls.push(u); const p = u.replace('https://api.github.com', '');
       if (over.fail) throw new Error(over.fail);
       if (p === R0 + '/git/ref/heads/main') return { object: { sha: repo.commit } };
-      if (p === R0 + '/git/commits/' + repo.commit) return { tree: { sha: repo.rootT }, message: 'Ilk satir\nikinci satir' };
+      if (p === R0 + '/git/commits/' + repo.commit) return { tree: { sha: repo.rootT }, message: 'Ilk satir\nikinci satir', author: { date: '2026-12-23T10:00:00Z' } };
       if (p === R0 + '/git/trees/' + repo.rootT) return { tree: [{ path: 'CLAUDE.md', type: 'blob', mode: '100644', sha: 'a'.repeat(40) }, { path: 'app', type: 'tree', mode: '040000', sha: repo.appTree }], truncated: false };
       if (p === R0 + '/git/trees/' + repo.appTree + '?recursive=1') { const t = repo.ents.map((e) => Object.assign({}, e)); return { tree: over.tree ? over.tree(t) : t, truncated: !!over.truncated }; }
       throw new Error('beklenmeyen: ' + p); },
@@ -54,6 +54,7 @@ const bdirOf = (ud, tree) => path.join(ud, 'kovan-repo', 'builds', tree.slice(0,
   let ud = fresh(); let repo = mkRepo(GOOD); let net = netOf(repo);
   ok(R.pickBoot({ dataDir: ud }) === null, 'pickBoot: kurulum yokken null (uygulamayla gelen calisir)');
   let r = await chk(ud, net); ok(r.status === 'staged' && r.commit === repo.commit && r.tree === repo.appTree && r.msg === 'Ilk satir', 'check: ilk kurulum hazirlandi, commit mesajinin ilk satiri geldi');
+  ok(r.notes === 'Ilk satir\nikinci satir' && r.date === '2026-12-23T10:00:00Z' && Array.isArray(r.changed) && r.changed.length === Object.keys(GOOD).length, 'check: tam commit iletisi (notes), tarih (date) ve degisen dosyalar (changed) sonuca eklenir');
   ok(Object.keys(GOOD).every((p) => fs.readFileSync(path.join(bdirOf(ud, repo.appTree), p)).equals(toBuf(GOOD[p]))), 'check: tum dosyalar bayt bayt ayni yazildi');
   ok(!fs.readdirSync(path.join(ud, 'kovan-repo', 'builds')).some((x) => /^staging-/.test(x)), 'check: gecici staging klasoru kalmadi');
   ok(repo.calls.every((u) => /^https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//.test(u)) && repo.calls.some((u) => u.indexOf('/' + repo.commit + '/app/') > 0), "check: yalniz GitHub adresleri, dosyalar commit sha'sina sabit");
@@ -74,12 +75,21 @@ const bdirOf = (ud, tree) => path.join(ud, 'kovan-repo', 'builds', tree.slice(0,
   { const udc = fresh(); const rpc = mkRepo(GOOD); const nt = netOf(rpc); let asked = null;
     let rd = await chk(udc, Object.assign({}, nt, { confirmDownload: async (i) => { asked = i; return false; } }));
     ok(rd.status === 'declined' && asked && asked.commit === rpc.commit && asked.files === Object.keys(GOOD).length && asked.bytes > 0, 'check: onay reddedilince declined doner, soru dosya sayisi/boyut tasir');
+    ok(asked.notes === 'Ilk satir\nikinci satir' && asked.date === '2026-12-23T10:00:00Z' && Array.isArray(asked.changed) && asked.changed.length === Object.keys(GOOD).length, 'check: onay verisi notes/date/changed tasir (ilk kurulumda tum dosyalar)');
     ok(!rpc.calls.some((u) => /raw\./.test(u)) && !fs.existsSync(path.join(udc, 'kovan-repo', 'builds')) , 'check: reddedilince hicbir dosya indirilmez/yazilmaz');
     const prog = []; rd = await chk(udc, Object.assign({}, nt, { confirmDownload: async () => true, onProgress: (d, t) => prog.push([d, t]) }));
     ok(rd.status === 'staged' && prog.length === Object.keys(GOOD).length + 1 && prog[0][0] === 0 && prog[prog.length - 1][0] === prog[prog.length - 1][1] && prog.every((q, k) => k === 0 || q[0] >= prog[k - 1][0]), 'check: onay sonrasi iner, ilerleme 0 -> toplam artarak raporlanir');
     let aa = false; const rpc2 = mkRepo(Object.assign({}, GOOD, { 'dyn/README.md': '# 9' })); rd = await chk(udc, Object.assign({}, netOf(rpc2), { confirmDownload: async () => { aa = true; return true; }, onProgress: () => { throw new Error('arayuz coktu'); } }));
     ok(aa && rd.status === 'staged', 'check: onProgress hata atsa da indirme bozulmaz');
     const rpc3 = mkRepo(Object.assign({}, GOOD, { 'dyn/README.md': '# 10' })); let ask3 = 0; await chk(udc, Object.assign({}, netOf(rpc3), {})); ok(ask3 === 0, 'check: confirmDownload verilmezse (otomatik denetim) sormadan indirir'); }
+
+  // --- açıklama: commit gövdesi (notes), tarih, değişen dosyalar ---
+  { const udn = fresh(); const rp1 = mkRepo(GOOD); await chk(udn, Object.assign({}, netOf(rp1), { confirmDownload: async () => true }));
+    const rp2 = mkRepo(Object.assign({}, GOOD, { 'desktop/host.js': "'use strict'; module.exports = { v: 9 };" })); let a2 = null; const r2 = await chk(udn, Object.assign({}, netOf(rp2), { confirmDownload: async (i) => { a2 = i; return true; } }));
+    ok(r2.status === 'staged' && a2 && a2.changed.length === 1 && a2.changed[0] === 'desktop/host.js' && a2.notes === 'Ilk satir\nikinci satir' && a2.date === '2026-12-23T10:00:00Z' && r2.notes === 'Ilk satir\nikinci satir', 'check: güncellemede changed yalnız değişen dosyayı (host.js) verir; notes/date onayda ve sonuçta');
+    const pb = R.pickBoot({ dataDir: udn }); ok(pb && pb.info.notes === 'Ilk satir\nikinci satir' && pb.info.date === '2026-12-23T10:00:00Z' && R.status(udn).current.notes === 'Ilk satir\nikinci satir', 'pickBoot/status: notes ve date korunur');
+    const G3 = Object.assign({}, GOOD, { 'desktop/host.js': "'use strict'; module.exports = { v: 9 };" }); delete G3['dyn/README.md']; const rp3 = mkRepo(G3); let a3 = null; const r3 = await chk(udn, Object.assign({}, netOf(rp3), { confirmDownload: async (i) => { a3 = i; return true; } }));
+    ok(r3.status === 'staged' && a3 && a3.changed.length === 1 && a3.changed[0] === 'dyn/README.md (kaldırıldı)', 'check: kaldırılan dosya changed listesinde "(kaldırıldı)" ile görünür (' + JSON.stringify(a3 && a3.changed) + ')'); }
 
   // --- geri alma ---
   b = R.pickBoot({ dataDir: ud }); ok(b && b.info.tree === repo3.appTree, 'pickBoot: 3. surum (acilis 1)'); b = R.pickBoot({ dataDir: ud }); ok(b && b.info.tree === repo3.appTree, 'pickBoot: 3. surum (acilis 2, markGood yok)');

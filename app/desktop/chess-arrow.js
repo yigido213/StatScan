@@ -66,6 +66,8 @@ function arrowPage() {
     + '<defs>'
     + '<linearGradient id="arrowFill" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">'
     + '<stop offset="0" stop-color="#ffe9b8"/><stop offset=".5" stop-color="#ffc266"/><stop offset="1" stop-color="#ff9338"/></linearGradient>'
+    + '<linearGradient id="arrowForced" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0">'
+    + '<stop offset="0" stop-color="#d6f1ff"/><stop offset=".5" stop-color="#74ceff"/><stop offset="1" stop-color="#2f93ff"/></linearGradient>'
     + '<filter id="arrowShadow" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy=".055" stdDeviation=".055" flood-color="#000" flood-opacity=".5"/></filter>'
     + '</defs>'
     + '<g id="arrow-layer" visibility="hidden" filter="url(#arrowShadow)">'
@@ -77,21 +79,33 @@ function arrowPage() {
     + '</svg>';
 }
 
-function arrowUpdate(move, flipped) {
+/* Ok çizimi: normalde altın→turuncu; zorunlu hamlede şeffaf mavi (opt.forced). */
+function arrowUpdate(move, flipped, opt) {
   const points = arrowPoints(move, flipped);
   const [x1, y1, x2, y2] = points;
   const path = arrowOutline(points);
   const promotion = PROMOTION_NAMES[move[4]];
   const badge = promotion ? { x: x2 < 4 ? x2 + .62 : x2 - 2.42, y: y2 - .23 } : null;
-  const data = JSON.stringify({ x1, y1, x2, y2, path, badge, label: promotion ? promotion + ' seç' : '' });
+  const forced = !!(opt && opt.forced);
+  const data = JSON.stringify({ x1, y1, x2, y2, path, badge, label: promotion ? promotion + ' seç' : '', forced });
   const script = `(() => {
     const data = ${data};
-    document.getElementById('arrow').setAttribute('d', data.path);
-    document.getElementById('arrow-halo').setAttribute('d', data.path);
-    const grad = document.getElementById('arrowFill');
-    grad.setAttribute('x1', data.x1); grad.setAttribute('y1', data.y1);
-    grad.setAttribute('x2', data.x2); grad.setAttribute('y2', data.y2);
-    document.getElementById('arrow-layer').setAttribute('visibility', 'visible');
+    const arrow = document.getElementById('arrow'), halo = document.getElementById('arrow-halo');
+    arrow.setAttribute('d', data.path);
+    halo.setAttribute('d', data.path);
+    const paint = data.forced ? 'url(#arrowForced)' : 'url(#arrowFill)';
+    arrow.setAttribute('fill', paint); arrow.setAttribute('stroke', paint);
+    const dark = data.forced ? '#07223a' : '#241205';
+    halo.setAttribute('fill', dark); halo.setAttribute('stroke', dark);
+    halo.setAttribute('fill-opacity', data.forced ? '.85' : '.9'); halo.setAttribute('stroke-opacity', data.forced ? '.85' : '.9');
+    for (const id of ['arrowFill', 'arrowForced']) {
+      const grad = document.getElementById(id);
+      grad.setAttribute('x1', data.x1); grad.setAttribute('y1', data.y1);
+      grad.setAttribute('x2', data.x2); grad.setAttribute('y2', data.y2);
+    }
+    const layer = document.getElementById('arrow-layer');
+    layer.setAttribute('opacity', data.forced ? '.8' : '1');
+    layer.setAttribute('visibility', 'visible');
     const promotion = document.getElementById('promotion');
     promotion.setAttribute('visibility', data.badge ? 'visible' : 'hidden');
     if (data.badge) {
@@ -100,7 +114,7 @@ function arrowUpdate(move, flipped) {
     }
   })()`;
   const status = 'Hamle: ' + move.slice(0, 2) + ' → ' + move.slice(2, 4) + (promotion ? ' · ' + promotion + ' seç' : '');
-  return { script, mask: arrowMask(points, badge), promotion, status, points, badge };
+  return { script, mask: arrowMask(points, badge), promotion, status, points, badge, forced };
 }
 
 const PROMOTION_NAMES = { q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At' };

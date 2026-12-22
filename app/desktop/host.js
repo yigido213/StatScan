@@ -3112,6 +3112,19 @@ const REPOMOD = (() => {
       for (const r of rels) { const m = meta.files[r]; const buf = fs.readFileSync(path.join(dir, ...r.split('/'))); if (buf.length !== m.size || sha1Blob(buf) !== m.sha) return false; } return true;
     } catch (e) { return false; }
   }
+  /* Güncelleme açıklaması için: çalışan (önceki) yapıya göre değişen dosyalar (yeni/değişmiş + kaldırılmış). Meta yoksa tüm dosyalar. */
+  function changedList(dataDir, st, files) {
+    try {
+      const prevDir = st.current && path.join(buildsOf(dataDir), st.current.dir);
+      let meta = null;
+      if (prevDir) { try { meta = JSON.parse(fs.readFileSync(path.join(prevDir, META), 'utf8')); } catch (e) { meta = null; } }
+      const old = meta && meta.files && typeof meta.files === 'object' ? meta.files : null;
+      if (!old) return files.map((f) => f.path);
+      const out = files.filter((f) => !old[f.path] || old[f.path].sha !== f.sha).map((f) => f.path);
+      for (const p of Object.keys(old)) if (!files.some((f) => f.path === p)) out.push(p + ' (kaldırıldı)');
+      return out.slice(0, 40);
+    } catch (e) { return []; }
+  }
   function rollbackState(st, why) {
     if (st.current) { st.bad = st.bad.concat(st.current.tree).filter((x, i, a) => a.indexOf(x) === i).slice(-LIM.bad); st.lastRollback = { tree: st.current.tree, why: String(why || '').slice(0, 200), at: Date.now() }; }
     st.current = st.previous && !st.bad.includes(st.previous.tree) ? st.previous : null; st.previous = null; st.boot = null; return st;
@@ -3128,14 +3141,14 @@ const REPOMOD = (() => {
         if (!buildOk(dataDir, cur)) { st = rollbackState(st, 'dosyalar dogrulanamadi'); writeState(dataDir, st); continue; }
         const same = st.boot && st.boot.tree === cur.tree; const tries = same ? st.boot.tries : 0;
         if (tries >= LIM.tries) { st = rollbackState(st, 'arka arkaya ' + tries + ' acilis tamamlanamadi'); writeState(dataDir, st); continue; }
-        st.boot = { tree: cur.tree, tries: tries + 1 }; writeState(dataDir, st); return { root: path.join(buildsOf(dataDir), cur.dir), info: { tree: cur.tree, commit: cur.commit, msg: cur.msg || '' } };
+        st.boot = { tree: cur.tree, tries: tries + 1 }; writeState(dataDir, st); return { root: path.join(buildsOf(dataDir), cur.dir), info: { tree: cur.tree, commit: cur.commit, msg: cur.msg || '', notes: cur.notes || '', date: cur.date || '' } };
       } return null;
     } catch (e) { return null; }
   }
   function markGood(dataDir, tree) { try { const st = readState(dataDir); if (st.boot && st.boot.tree === tree) { st.boot.tries = 0; writeState(dataDir, st); } } catch (e) { /* yoksay */ } }
   function rollback(dataDir, why) { try { const st = rollbackState(readState(dataDir), why); writeState(dataDir, st); pruneBuilds(dataDir, st); return st.current ? { tree: st.current.tree } : null; } catch (e) { return null; } }
   function reset(dataDir) { try { fs.rmSync(rootOf(dataDir), { recursive: true, force: true }); return true; } catch (e) { return false; } }
-  function status(dataDir) { const st = readState(dataDir); return { current: st.current ? { tree: st.current.tree, commit: st.current.commit, msg: st.current.msg || '', at: st.current.at || 0 } : null, hasPrevious: !!st.previous, bad: st.bad.length, lastRollback: st.lastRollback }; }
+  function status(dataDir) { const st = readState(dataDir); return { current: st.current ? { tree: st.current.tree, commit: st.current.commit, msg: st.current.msg || '', notes: st.current.notes || '', date: st.current.date || '', at: st.current.at || 0 } : null, hasPrevious: !!st.previous, bad: st.bad.length, lastRollback: st.lastRollback }; }
 
   /* Agac listesini dogrular; gecerli dosya listesi doner, sorun varsa Error firlatir (mesajda yol yok). */
   function validateTree(entries) {
@@ -3182,16 +3195,21 @@ const REPOMOD = (() => {
     const ref = await getJson(API + R + '/git/ref/heads/' + SRC.branch); const commit = ref && ref.object && ref.object.sha; if (!SHA_RE.test(commit || '')) throw new Error('GitHub yaniti anlasilamadi (dal).');
     if (st.checked && st.checked.commit === commit) { if (st.bad.includes(st.checked.tree)) return { status: 'blocked', commit, tree: st.checked.tree }; if (st.current && st.current.tree === st.checked.tree && buildOk(dataDir, st.current)) return { status: 'current', commit, tree: st.current.tree }; }
     const cm = await getJson(API + R + '/git/commits/' + commit); const rt = cm && cm.tree && cm.tree.sha; if (!SHA_RE.test(rt || '')) throw new Error('GitHub yaniti anlasilamadi (commit).');
-    const msg = String(cm.message || '').split('\n')[0].slice(0, 160);
+    /* Güncelleme açıklaması: ilk satır kısa özet (msg); tam commit iletisi (notes) Markdown tablo/başlık/liste içerebilir. */
+    const fullMsg = String(cm.message || '').replace(/\r\n?/g, '\n').trim();
+    const msg = fullMsg.split('\n')[0].slice(0, 160);
+    const notes = fullMsg.slice(0, 6000);
+    const date = typeof (cm.author && cm.author.date) === 'string' ? cm.author.date.slice(0, 40) : '';
     const root = await getJson(API + R + '/git/trees/' + rt); if (!root || !Array.isArray(root.tree) || root.truncated) throw new Error('Depo kok agaci okunamadi.');
     const ent = root.tree.find((e) => e && e.path === SRC.dir && e.type === 'tree' && e.mode === '040000'); if (!ent || !SHA_RE.test(ent.sha)) throw new Error('Depoda "' + SRC.dir + '" klasoru bulunamadi.'); const tree = ent.sha;
     st.checked = { commit, tree };
-    if (st.bad.includes(tree)) { writeState(dataDir, st); return { status: 'blocked', commit, tree, msg }; }
-    if (st.current && st.current.tree === tree && buildOk(dataDir, st.current)) { writeState(dataDir, st); return { status: 'current', commit, tree, msg }; }
+    if (st.bad.includes(tree)) { writeState(dataDir, st); return { status: 'blocked', commit, tree, msg, notes, date }; }
+    if (st.current && st.current.tree === tree && buildOk(dataDir, st.current)) { writeState(dataDir, st); return { status: 'current', commit, tree, msg, notes, date }; }
     const t = await getJson(API + R + '/git/trees/' + tree + '?recursive=1'); if (!t || t.truncated) throw new Error('Depo app/ agaci okunamadi.'); const files = validateTree(t.tree);
     const totalBytes = files.reduce((n, f) => n + f.size, 0);
+    const changed = changedList(dataDir, st, files);
     /* Elle denetimde indirmeden once kullaniciya sorulur (deps.confirmDownload); reddedilirse hicbir sey yazilmaz, sonraki denetim yine sorar. */
-    if (deps.confirmDownload && !(await deps.confirmDownload({ commit, tree, msg, files: files.length, bytes: totalBytes }))) return { status: 'declined', commit, tree, msg };
+    if (deps.confirmDownload && !(await deps.confirmDownload({ commit, tree, msg, notes, date, changed, files: files.length, bytes: totalBytes }))) return { status: 'declined', commit, tree, msg, notes, date };
     deps.onDownload?.(); let doneBytes = 0; try { deps.onProgress?.(0, totalBytes); } catch { /* arayuz hatasi indirmeyi bozmaz */ }
     const previousDir = st.current && path.join(buildsOf(dataDir), st.current.dir);
     const verified = (buf, f) => Buffer.isBuffer(buf) && buf.length === f.size && sha1Blob(buf) === f.sha;
@@ -3226,8 +3244,8 @@ const REPOMOD = (() => {
       for (const { f, buf } of got) { const dest = path.join(stage, ...f.path.split('/')); if (!dest.startsWith(stage + path.sep)) throw new Error('Gecersiz yol.'); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, buf); meta.files[f.path] = { sha: f.sha, size: f.size }; }
       fs.writeFileSync(path.join(stage, META), JSON.stringify(meta)); fs.rmSync(final, { recursive: true, force: true }); fs.renameSync(stage, final);
     } catch (e) { try { fs.rmSync(stage, { recursive: true, force: true }); } catch (e2) { /* yoksay */ } throw new Error('Yeni surum diske yazilamadi: ' + String(e && e.message || e).slice(0, 120)); }
-    if (st.current && st.current.tree !== tree) st.previous = st.current; st.current = { tree, commit, dir: dirName, at: now(), msg }; st.boot = { tree, tries: 0 };
-    writeState(dataDir, st); pruneBuilds(dataDir, st); return { status: 'staged', commit, tree, msg };
+    if (st.current && st.current.tree !== tree) st.previous = st.current; st.current = { tree, commit, dir: dirName, at: now(), msg, notes, date }; st.boot = { tree, tries: 0 };
+    writeState(dataDir, st); pruneBuilds(dataDir, st); return { status: 'staged', commit, tree, msg, notes, date, changed };
   }
   return { check, pickBoot, markGood, rollback, reset, status, validateTree, syntaxCheck, sha1Blob, buildOk, readState, LIM, SRC, REQUIRED };
 })();

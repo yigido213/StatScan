@@ -1,6 +1,6 @@
 'use strict';
 /* Satranç oku (chess-arrow.js) + canlı yakalama sayfası (capturePage) + kare okuma (readSquaresFromPixels) testleri. Electron gerektirmez. */
-const os = require('os'), path = require('path');
+const os = require('os'), path = require('path'), fs = require('fs');
 const A = require('../../app/desktop/chess-arrow.js');
 const O = require('../../app/desktop/chess-overlay.js');
 const T = require('../../app/desktop/chess-tracker.js');
@@ -36,8 +36,12 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   ok(/id="arrow-layer"/.test(page) && /id="arrow" /.test(page) && /id="arrow-halo"/.test(page) && /linearGradient id="arrowFill"/.test(page) && /feDropShadow/.test(page) && /preserveAspectRatio="none"/.test(page), 'arrowPage: iki katmanlı (koyu hat + degrade dolgu), gölge, 8x8 svg');
   ok(!/id="origin"/.test(page) && /Content-Security-Policy/.test(page) && /id="promotion"/.test(page), 'arrowPage: eski nokta yok, CSP ve terfi rozeti var');
   const u = A.arrowUpdate('e2e4', false);
-  ok(/document\.getElementById\('arrow'\)\.setAttribute\('d'/.test(u.script) && /arrowFill/.test(u.script) && /arrow-layer/.test(u.script) && u.status === 'Hamle: e2 → e4' && u.points.length === 4 && u.badge === null && typeof u.mask === 'function' && !u.promotion, 'arrowUpdate: betik + durum + maske + noktalar');
+  ok(/getElementById\('arrow'\)/.test(u.script) && /setAttribute\('d', data\.path\)/.test(u.script) && /arrowFill/.test(u.script) && /arrow-layer/.test(u.script) && u.status === 'Hamle: e2 → e4' && u.points.length === 4 && u.badge === null && typeof u.mask === 'function' && !u.promotion && u.forced === false, 'arrowUpdate: betik + durum + maske + noktalar');
   const uq = A.arrowUpdate('e7e8q', false); ok(uq.promotion === 'Vezir' && uq.badge && /Vezir seç/.test(uq.script) && /· Vezir seç/.test(uq.status), 'arrowUpdate: terfi rozeti');
+  // ---- zorunlu hamle oku: şeffaf mavi degrade ----
+  const uf = A.arrowUpdate('g1f3', false, { forced: true });
+  ok(uf.forced === true && /arrowForced/.test(uf.script) && /'opacity', data\.forced \? '\.8' : '1'/.test(uf.script) && /#07223a/.test(uf.script) && uf.status === 'Hamle: g1 → f3' && !uf.promotion, 'arrowUpdate(forced): mavi degrade + koyu mavi hat + %80 opaklık, durum metni aynı');
+  ok(/linearGradient id="arrowForced"/.test(page) && /#74ceff/.test(page) && /linearGradient id="arrowFill"/.test(page) && /#ffc266/.test(page), 'arrowPage: normal (altın) ve zorunlu (mavi) degrade tanımlı');
   // Playwright varsa betiği gerçek DOM'da çalıştır
   let chromium = null; try { chromium = require('playwright').chromium; } catch (e) { /* yok */ }
   if (chromium) {
@@ -53,6 +57,13 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
     ok(st2.prom === 'visible' && st2.text === 'Vezir seç' && /translate\(/.test(st2.tr), 'DOM: terfi yazısı görünür');
     await pg.evaluate((markup) => { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 8 8'); svg.innerHTML = markup; document.body.append(svg); }, pr.markup);
     ok(await pg.evaluate(() => { const svg = document.querySelector('body > svg:last-of-type'); return svg && svg.querySelectorAll('path').length === 3 && svg.querySelectorAll('text').length === 3; }), 'DOM: tahmin okları eklenir');
+    await pg.evaluate((script) => { (0, eval)(script); }, uf.script);
+    const stf = await pg.evaluate(() => ({ fill: document.getElementById('arrow').getAttribute('fill'), op: document.getElementById('arrow-layer').getAttribute('opacity'), halo: document.getElementById('arrow-halo').getAttribute('fill'), gx: document.getElementById('arrowForced').getAttribute('x1') }));
+    ok(stf.fill === 'url(#arrowForced)' && stf.op === '.8' && stf.halo === '#07223a' && stf.gx !== null, 'DOM: zorunlu hamlede ok şeffaf mavi çizilir (' + JSON.stringify(stf) + ')');
+    await pg.evaluate((script) => { (0, eval)(script); }, u.script);
+    const stn = await pg.evaluate(() => ({ fill: document.getElementById('arrow').getAttribute('fill'), op: document.getElementById('arrow-layer').getAttribute('opacity'), halo: document.getElementById('arrow-halo').getAttribute('fill') }));
+    ok(stn.fill === 'url(#arrowFill)' && stn.op === '1' && stn.halo === '#241205', 'DOM: normal hamlede ok altın degradeye döner (' + JSON.stringify(stn) + ')');
+    await pg.evaluate((script) => { (0, eval)(script); }, uf.script);
     await pg.screenshot({ path: path.join(os.tmpdir(), 'kovan-chess-arrow-test.png') });
     ok(!errs.length, 'DOM: betik hatası yok ' + errs.slice(0, 2).join(' | ')); await b.close();
   } else console.log('ATLANDI: playwright yok (DOM betiği çalıştırılmadı)');
@@ -81,5 +92,29 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   const s0 = a2[0], s9 = a2[9], s1 = a2[1]; ok(s9.some((v) => v === 1) && !s0.some((v) => v === 1) && s9.background.join() !== s1.background.join() && s9.shade !== undefined && !a2[63].some((v) => v === 2), 'readSquaresFromPixels: taş (ön plan) ve açık/koyu kare ayrımı');
   const covered = T.readSquaresFromPixels(buf, W, H, rect, false, (a, b) => a < 1 && b < 1);
   ok(covered[0].every((v) => v === 2) && covered[9].some((v) => v !== 2), 'readSquaresFromPixels: maskelenen kare (ok altında) okunmaz');
+  // ---- zorunlu hamle bilgisi (sahte chess.js) ----
+  const Fake = (legal, check) => function FakeChess() { this.moves = () => legal.map((m) => ({ ...m })); this.inCheck = () => !!check; };
+  const only = O.forcedInfo(Fake([{ from: 'e1', to: 'f1', san: 'Kf1' }], true), 'x', 'e1f1');
+  ok(only && only.san === 'Kf1' && only.check === true && only.uci === 'e1f1', 'forcedInfo: tek yasal hamle → zorunlu (SAN + şah)');
+  ok(O.forcedInfo(Fake([{ from: 'e1', to: 'f1', san: 'Kf1' }], false), 'x', 'e1f1').check === false, 'forcedInfo: şah yoksa check=false');
+  ok(O.forcedInfo(Fake([{ from: 'e2', to: 'e4', san: 'e4' }, { from: 'd2', to: 'd4', san: 'd4' }], false), 'x', 'e2e4') === null, 'forcedInfo: birden fazla yasal hamle → zorunlu değil');
+  { const pr1 = O.forcedInfo(Fake([{ from: 'e7', to: 'e8', promotion: 'q', san: 'e8=Q+' }], false), 'x', 'e7e8'); ok(pr1 && pr1.uci === 'e7e8q' && pr1.san === 'e8=Q+', 'forcedInfo: terfi hamlesi (uci + san)'); }
+  ok(O.forcedInfo(Fake([{ from: 'e1', to: 'f1', san: 'Kf1' }], false), 'x', 'a2a4') === null, 'forcedInfo: öneri tek hamleyle uyuşmazsa zorunlu değil');
+  ok(O.forcedInfo(Fake([], false), 'x', 'e2e4') === null && O.forcedInfo(() => { throw new Error('x'); }, 'x', 'e2e4') === null && O.forcedInfo(function () { this.moves = () => null; this.inCheck = () => false; }, 'x', 'e2e4') === null, 'forcedInfo: boş/bozuk veri güvenli');
+  ok(O.forcedLine({ san: 'Kf1', uci: 'e1f1', check: true }) === 'Kf1 oynanmalı · şahtan kurtulmak için tek yasal hamle', 'forcedLine: şah durumu metni');
+  ok(O.forcedLine({ san: 'e4', uci: 'e2e4', check: false }) === 'e4 oynanmalı · tek yasal hamle' && O.forcedLine(null) === '' && O.forcedLine({ uci: 'e2e4' }) === 'e2 → e4 oynanmalı · tek yasal hamle', 'forcedLine: normal zorunlu hamle + boş + SAN yoksa kareler');
+  // ---- zorunlu hamle kartı + boş alan yerleşimi ----
+  const I = require('../../app/desktop/chess-insights.js'); const ip = I.insightPage();
+  ok(/id="forced-card"/.test(ip) && /id="forced-title">ZORUNLU HAMLE</.test(ip) && /id="forced-move"/.test(ip) && /#3d9ce0/.test(ip) && /#bfe6ff/.test(ip), 'insightPage: mavi ZORUNLU HAMLE kartı');
+  { const b = I.bannerBounds({ x: 500, y: 100, width: 800, height: 800 }, { x: 0, y: 0, width: 1920, height: 1040 }); ok(b && b.x === 294 && b.y === 100 && b.width === 200 && b.height === 88, 'bannerBounds: tahtanın solundaki boş sütun (' + JSON.stringify(b) + ')'); }
+  { const b = I.bannerBounds({ x: 40, y: 100, width: 1768, height: 800 }, { x: 0, y: 0, width: 1920, height: 1040 }); ok(b && b.x === 1814 && b.width === 102 && b.height === 132, 'bannerBounds: sağdaki dar sütun (' + JSON.stringify(b) + ')'); }
+  { const b = I.bannerBounds({ x: 40, y: 100, width: 920, height: 800 }, { x: 0, y: 0, width: 1000, height: 1000 }); ok(b && b.y === 906 && b.x === 40 && b.width === 920 && b.height === 64, 'bannerBounds: yan yer yoksa tahtanın altı (' + JSON.stringify(b) + ')'); }
+  { const b = I.bannerBounds({ x: 40, y: 100, width: 920, height: 800 }, { x: 0, y: 30, width: 1000, height: 872 }); ok(b && b.y === 32 && b.height === 62 && b.width === 920, 'bannerBounds: alt yoksa tahtanın üstü (' + JSON.stringify(b) + ')'); }
+  ok(I.bannerBounds({ x: 0, y: 0, width: 800, height: 800 }, { x: 0, y: 0, width: 800, height: 800 }) === null, 'bannerBounds: hiç boş alan yoksa null');
+  // ---- tick: mask değişkeni canlı akış dalından önce tanımlı olmalı (1.3.1 "mask is not defined" hatası) ----
+  { const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/chess-overlay.js'), 'utf8'); const a = src.indexOf('async function tick(current)'), b = src.indexOf('function croppedMasks('); const tSrc = src.slice(a, b);
+    ok(a > 0 && b > a && /const mask = mainMask \|\| replyMask/.test(tSrc) && tSrc.indexOf('const mask = mainMask || replyMask') < tSrc.indexOf('if (live) {') && (tSrc.match(/const mask =/g) || []).length === 1 && tSrc.indexOf('&& !mask)') > tSrc.indexOf('if (live) {'), 'tick: ok maskesi canlı akış dalından önce tanımlı (canlı akışta "mask is not defined" olmaz)'); }
+  // ---- zorunlu hamle akışı kaynak denetimi ----
+  { const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/chess-overlay.js'), 'utf8'); ok(/forced = forcedInfo\(current\.Chess, fen, move\)/.test(src) && /arrowUpdate\(move, current\.flipped, \{ forced: !!forced \}\)/.test(src) && /forcedMove: forced \? forcedLine\(forced\)/.test(src) && /\(options\.showInsights \|\| !!forced\)/.test(src) && /ZORUNLU HAMLE · /.test(src), 'overlay: zorunlu hamlede mavi ok, kart metni ve şah/kart kapalıyken bildirim bağlı'); }
   console.log(bad ? bad + ' HATA' : 'tüm testler geçti'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });

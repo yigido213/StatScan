@@ -343,20 +343,49 @@ button[data-tone]:hover:not(:disabled) { background:color-mix(in srgb,var(--acti
 button[data-tone]:focus-visible { outline:2px solid var(--action-line); outline-offset:3px; }
 button[data-tone]:disabled { opacity:.55; }
 #kovan-message {
-  box-sizing:border-box; width:min(520px, calc(100vw - 32px)); max-height:calc(100dvh - 32px);
-  margin:auto; overflow:auto; padding:24px; border:1px solid var(--line); border-radius:16px;
+  box-sizing:border-box; width:min(560px, calc(100vw - 32px)); max-height:calc(100dvh - 32px);
+  margin:auto; overflow:auto; padding:26px 28px; border:1px solid var(--line); border-radius:18px;
   background:var(--surface); color:var(--ink); box-shadow:0 22px 75px #0006;
 }
+/* Güncelleme açıklaması gibi zengin içerikli (tablo/başlık/liste) pencereler daha geniş ve büyük yazılı olur. */
+#kovan-message[data-rich="1"] { width:min(880px, calc(100vw - 32px)); padding:30px 34px; }
 #kovan-message::backdrop { background:rgb(10 7 5 / .67); backdrop-filter:blur(3px); }
-.kovan-message-header { display:flex; align-items:center; gap:12px; }
+.kovan-message-header { display:flex; align-items:center; gap:14px; }
 .kovan-message-icon {
-  display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:10px;
-  border:1px solid var(--line); color:var(--accent); background:var(--surface2); font:700 19px var(--f-mono);
+  display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:11px;
+  border:1px solid var(--line); color:var(--accent); background:var(--surface2); font:700 20px var(--f-mono);
 }
 #kovan-message[data-kind="error"] .kovan-message-icon { color:var(--s3); }
-#kovan-message-title { margin:0; font-size:18px; line-height:1.3; overflow-wrap:anywhere; }
-#kovan-message-body { margin:14px 0 0; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
-.kovan-message-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
+#kovan-message-title { margin:0; font-size:21px; line-height:1.3; overflow-wrap:anywhere; }
+#kovan-message[data-rich="1"] #kovan-message-title { font-size:25px; }
+#kovan-message-body { margin:16px 0 0; color:var(--muted); font-size:15.5px; line-height:1.6; overflow-wrap:anywhere; }
+#kovan-message-body[hidden] { display:none; }
+.km-lead { margin:0 0 12px; color:var(--ink); font-size:16.5px; font-weight:650; line-height:1.45; }
+#kovan-message[data-rich="1"] .km-lead { font-size:18px; }
+.km-p { margin:0 0 12px; }
+.km-p:last-child { margin-bottom:0; }
+.km-h { margin:20px 0 8px; color:var(--ink); font:700 18px/1.35 var(--f-body); letter-spacing:-.01em; }
+h4.km-h { font-size:15.5px; margin-top:16px; }
+.km-h:first-child { margin-top:0; }
+.km-list { margin:8px 0 14px; padding-left:24px; display:grid; gap:6px; }
+.km-list li::marker { color:var(--accent); }
+.km-hr { margin:16px 0; border:0; border-top:1px solid var(--line); }
+.km-tablewrap { margin:14px 0; border:1px solid var(--line); border-radius:14px; overflow-x:auto; background:color-mix(in srgb, var(--surface2) 55%, transparent); }
+.km-table { width:100%; border-collapse:collapse; font-size:15.5px; line-height:1.55; }
+.km-table th, .km-table td { padding:12px 16px; text-align:left; vertical-align:top; border-bottom:1px solid color-mix(in srgb, var(--line) 75%, transparent); overflow-wrap:anywhere; }
+.km-table thead th { color:var(--ink); background:var(--surface2); font:700 12px/1.3 var(--f-mono); letter-spacing:.09em; text-transform:uppercase; white-space:nowrap; }
+.km-table tbody td { color:var(--muted); }
+.km-table tbody td:first-child { color:var(--ink); font-weight:650; }
+.km-table tbody tr:last-child > * { border-bottom:0; }
+#kovan-message-body strong { color:var(--ink); font-weight:700; }
+#kovan-message-body code { font:600 13.5px/1.4 var(--f-mono); padding:1px 6px; border-radius:6px; background:var(--surface2); color:var(--ink); border:1px solid color-mix(in srgb, var(--line) 70%, transparent); overflow-wrap:anywhere; }
+.kovan-message-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin-top:22px; }
+#kovan-message[data-rich="1"] .kovan-message-actions button { padding:10px 18px; font-size:14.5px; }
+@media (max-width: 600px) {
+  #kovan-message, #kovan-message[data-rich="1"] { padding:20px 18px; }
+  .km-table th, .km-table td { padding:9px 11px; font-size:14px; }
+  #kovan-message-body { font-size:15px; }
+}
 #kovan-update-progress {
   position:fixed; right:16px; bottom:16px; z-index:1000; pointer-events:none;
   padding:10px 14px; border:1px solid var(--line); border-radius:10px;

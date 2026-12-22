@@ -146,6 +146,29 @@ function start(ctx) {
     });
     return job.promise;
   }
+  function fmtUpdateDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso); if (Number.isNaN(d.getTime())) return '';
+    try { return d.toLocaleString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+  }
+  /* Güncelleme açıklaması (Markdown): commit gövdesi (tablo/başlık/liste olabilir) + özet tablo.
+     Arayüzdeki kovanMessage tabloları, başlıkları, listeleri, kalın yazıyı ve `kod` biçimini çizer. */
+  function updateNotes(info) {
+    const full = String((info && (info.notes || info.msg)) || '').replace(/\r\n?/g, '\n').trim();
+    const body = full.split('\n').slice(1).join('\n').trim();
+    const parts = [];
+    if (body) parts.push(body);
+    const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+    const rows = [];
+    const commit = String((info && info.commit) || '').slice(0, 7);
+    const date = fmtUpdateDate(info && info.date);
+    if (commit || date) rows.push('| Sürüm | ' + [commit, date].filter(Boolean).join(' · ') + ' |');
+    if (info && Number.isFinite(info.files) && Number.isFinite(info.bytes)) rows.push('| Boyut | ' + mb(info.bytes) + ' · ' + info.files + ' dosya |');
+    const changed = info && Array.isArray(info.changed) ? info.changed.filter((x) => typeof x === 'string').slice(0, 30) : [];
+    if (changed.length) rows.push('| Değişen dosyalar | ' + changed.map((p) => '`' + p + '`').join(', ') + ' |');
+    if (rows.length) parts.push('| Bilgi | Değer |\n| --- | --- |\n' + rows.join('\n'));
+    return parts.join('\n\n');
+  }
   async function runUpdate(job) {
     try {
       const cfg = appConfig();
@@ -157,14 +180,14 @@ function start(ctx) {
         else if (job.manual) showMessage({ type: 'info', title: 'Güncelleme', message: 'StatScan güncel.', detail: 'Sürüm ' + ctx.version + (r.latest ? ' (sunucudaki en yeni: ' + r.latest + ')' : '') });
         return;
       }
-      const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
       const r = await repoModule.check({
         dataDir: userData,
         /* Yalniz elle denetimde sorulur; acilistaki otomatik denetim eskisi gibi dogrudan indirir */
         confirmDownload: async (i) => {
           if (!job.manual) return true;
           updateProgress(job, 'asking');
-          return showMessage({ type: 'info', ok: 'İndir', cancel: 'Sonra', title: 'Yeni sürüm var', message: 'Sürüm ' + i.commit.slice(0, 7) + ' indirilsin mi?', detail: (i.msg ? i.msg + '\n\n' : '') + 'Toplam ' + mb(i.bytes) + ' (' + i.files + ' dosya); değişmeyen dosyalar yeniden indirilmez. İndirme bitince yeniden başlatman istenir.' });
+          const info = updateNotes(i);
+          return showMessage({ type: 'info', ok: 'İndir', cancel: 'Sonra', title: 'Yeni sürüm var', message: 'Sürüm ' + i.commit.slice(0, 7) + ' indirilsin mi?', detail: (info ? info + '\n\n' : '') + 'Değişmeyen dosyalar yeniden indirilmez. İndirme bitince yeniden başlatman istenir.' });
         },
         onDownload: () => updateProgress(job, 'preparing'),
         onProgress: (done, total) => updateProgress(job, 'downloading', { done, total })
@@ -175,7 +198,7 @@ function start(ctx) {
       const restartPending = r.status === 'current' && r.tree !== ctx.repo?.tree;
       if (r.status === 'declined') return;
       if (r.status === 'staged' && job.manual && job.autoRestart) await restartNow();
-      else if (r.status === 'staged' || (job.manual && restartPending)) await offerRestart(s7, r.msg);
+      else if (r.status === 'staged' || (job.manual && restartPending)) await offerRestart(s7, updateNotes(r) || r.msg);
       else if (job.manual) showMessage({ type: 'info', title: 'Güncelleme', message: r.status === 'blocked' ? 'Bu sürüm daha önce açılmadı, geri alındı.' : 'Kovan güncel.', detail: r.status === 'blocked' ? 'Depodaki son sürüm (' + s7 + ') açılışta sorun çıkardığı için kullanılmıyor; düzeltilmiş yeni bir sürüm gelince otomatik indirilir.' : 'GitHub deposundaki son sürüm: ' + s7 + (ctx.repo ? ' (çalışan: ' + ctx.repo.commit.slice(0, 7) + ')' : '') });
     } catch (e) { if (job.manual) showError('Güncelleme başarısız', String(e && e.message || e)); }
   }
