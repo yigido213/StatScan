@@ -10,28 +10,29 @@ function archiveOutputName(filename) {
   return name;
 }
 
-async function readArchiveTreeEntry(bytes, entry) {
-  const data = await readEntry(bytes, entry, entry.size);
-  if (data.length !== entry.size || mzCrc(data) !== entry.crc) throw new Error('Arşiv girdisinin bütünlüğü doğrulanamadı.');
+async function readArchiveTreeEntry(bytes, entry, key) {
+  const data = await readEntry(bytes, entry, entry.size, key);
+  if (data.length !== entry.size || (!(entry.aes && entry.crc === 0) && mzCrc(data) !== entry.crc)) throw new Error('Arşiv girdisinin bütünlüğü doğrulanamadı.');
   return data;
 }
 
-async function readArchiveTreeBlob(file, entry) {
+async function readArchiveTreeBlob(file, entry, key) {
   if (!Number.isSafeInteger(entry.off) || entry.off < 0 || entry.off + 30 > file.size) {
     throw new Error('Arşiv girdisinin başlığı geçersiz.');
   }
   // A local ZIP header has at most 65,535 bytes each for the name and extra fields.
   const end = entry.off + 30 + 2 * 65535 + entry.csize;
   const bytes = new Uint8Array(await file.slice(entry.off, end).arrayBuffer());
-  return readArchiveTreeEntry(bytes, { ...entry, off: 0 });
+  return readArchiveTreeEntry(bytes, { ...entry, off: 0 }, key);
 }
 
 function archiveTreeItems(source) {
   return source.entries.map((entry) => {
     const result = archiveEntryResults.get(entry);
-    const canRead = !entry.dir && !entry.enc && Number.isSafeInteger(entry.size) &&
+    const rm = entry.realMethod != null ? entry.realMethod : entry.method;
+    const canRead = !entry.dir && (!entry.enc || (typeof source.key === 'string' && source.key.length > 0)) && Number.isSafeInteger(entry.size) &&
       entry.size >= 0 && entry.size <= ARCHIVE_TREE_ENTRY_LIMIT && Number.isSafeInteger(entry.csize) &&
-      entry.csize >= 0 && entry.csize <= ARCHIVE_TREE_ENTRY_LIMIT + 1e6 && (entry.method === 0 || entry.method === 8);
+      entry.csize >= 0 && entry.csize <= ARCHIVE_TREE_ENTRY_LIMIT + 1e6 && (rm === 0 || rm === 8);
     return {
       path: entry.name,
       filename: archiveOutputName(entry.name),

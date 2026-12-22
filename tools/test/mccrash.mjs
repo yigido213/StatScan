@@ -33,8 +33,7 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const url = pathToFileURL(HTML).href;
-  await page.goto(url);
-  await page.locator('#toolgrid [data-open="mccrash"]').click();
+  await page.goto(url + '#/mccrash');
   const root = page.locator('#app-mccrash');
   await root.waitFor({ state: 'visible' });
   const encoded = Buffer.from(log);

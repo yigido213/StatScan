@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   mcServerOpen: (name) => call('mcserver:open', name),
   mcServerRestart: (name) => call('mcserver:restart', name),
   mcServerRemove: (name) => call('mcserver:remove', name),
+  mcServerScan: (name) => call('mcserver:scan', name),
   mcCreatorLoad: () => call('mccreator:load'),
   mcCreatorSave: workspace => call('mccreator:save', workspace),
   mcCreatorGenerate: input => call('mccreator:generate', input),

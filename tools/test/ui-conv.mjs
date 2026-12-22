@@ -26,24 +26,25 @@ const b = await chromium.launch(launchOptions);
 const ctx = await b.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
 const appHtml = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../app/StatScan.html');
 const version = fs.readFileSync(appHtml, 'utf8').match(/const KOVAN_VER = '([^']+)'/)[1];
-await pg.goto(pathToFileURL(appHtml).href); await pg.waitForTimeout(300);
+await pg.goto(pathToFileURL(appHtml).href + '#/home'); await pg.waitForTimeout(300);
 ok((await pg.textContent('#side-ver')) === version, 'kenar çubuğu sürümü: ' + version);
 ok((await pg.textContent('#home-facts')).includes('Kovan ' + version), 'Home: Kovan ' + version);
-await pg.selectOption('#home-pin-select', 'statscan');
+await pg.click('#pin-edit');
+await pg.selectOption('#home-pin-select', 'jarinspect');
 await pg.click('#home-pin-add');
-await pg.selectOption('#home-pin-select', 'lolcounter');
+await pg.selectOption('#home-pin-select', 'ocr');
 await pg.click('#home-pin-add');
 await pg.reload();
 const pins = pg.locator('#home-pin-list');
-ok(await pins.locator('.toolcard[data-open=statscan]').isVisible() &&
-  await pins.locator('.toolcard[data-open=lolcounter]').isVisible(), 'ana sayfa: sabitlenen araçlar yeniden yüklemede durur');
-await pins.locator('.toolcard[data-open=statscan]').click();
-await pg.locator('#app-statscan').waitFor({ state: 'visible' });
-ok(await pg.locator('#app-statscan').isVisible(), 'ana sayfa: sabitlenen araç açılır');
+ok(await pins.locator('.toolcard[data-open=jarinspect]').isVisible() &&
+  await pins.locator('.toolcard[data-open=ocr]').isVisible(), 'ana sayfa: sabitlenen araçlar yeniden yüklemede durur');
+await pins.locator('.toolcard[data-open=jarinspect]').click();
+await pg.locator('#app-jarinspect').waitFor({ state: 'visible' });
+ok(await pg.locator('#app-jarinspect').isVisible(), 'ana sayfa: sabitlenen araç açılır');
 await pg.evaluate(() => { location.hash = '#/home'; });
-await pins.getByRole('button', { name: 'StatScan sabitlemesini kaldır' }).click();
-ok(await pins.locator('.toolcard[data-open=statscan]').count() === 0 &&
-  await pg.locator('#home-pin-select option[value="statscan"]').count() === 1, 'ana sayfa: kaldırılan araç tekrar seçilebilir');
+await pins.getByRole('button', { name: 'Jar Inspector sabitlemesini kaldır' }).click();
+ok(await pins.locator('.toolcard[data-open=jarinspect]').count() === 0 &&
+  await pg.locator('#home-pin-select option[value="jarinspect"]').count() === 1, 'ana sayfa: kaldırılan araç tekrar seçilebilir');
 // doku paketi
 await pg.evaluate(() => { location.hash = '#/texpack'; }); await pg.waitForTimeout(150); ok(await pg.evaluate(() => !document.querySelector("#app-texpack").hidden && document.querySelector("#app-home").hidden), "doku paketi sayfası açıldı");
 ok((await pg.title()) === 'Texture Pack Converter · Kovan', 'başlık');

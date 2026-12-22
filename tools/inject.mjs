@@ -22,6 +22,7 @@ for (const f of files) {
   const code = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\s+$/, '');
   block += `/*#region ${name}*/\n${code}\n/*#endregion ${name}*/\n`;
 }
-html = html.replace(ANCHOR + '\n', () => ANCHOR + '\n' + block);
+if (html.includes(ANCHOR + '\r\n')) html = html.replace(ANCHOR + '\r\n', () => ANCHOR + '\n' + block);
+else html = html.replace(ANCHOR + '\n', () => ANCHOR + '\n' + block);
 fs.writeFileSync(htmlPath, html);
 console.log('inject ok:', files.join(', '), '| html', html.length);

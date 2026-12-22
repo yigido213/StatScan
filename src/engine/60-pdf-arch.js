@@ -59,12 +59,66 @@ async function analyzeGzip(u8, name, st, depth) {
   else if (depth + 1 <= cfg.depth && cfg.parse) { kids.push(await scanBuffer(d.slice(), name.replace(/\.gz$/i, '') + ' (açılmış)', st, depth + 1)); L.push(led('gz', 'gzip açma ve içeriği tarama', 'done', d.length + ' bayt')); } else limitHit(st, 'depth', 'Derinlik/mod sınırı nedeniyle gzip içeriği taranmadı.');
   return { findings: F, info, children: kids, analyses: L };
 }
+function rarVint(u8, p, end) { let v = 0, s = 0, n = 0; while (p < end && n < 9) { const b = u8[p++]; v += (b & 0x7f) * Math.pow(2, s); s += 7; n++; if (!(b & 0x80)) return { v, p, n }; } return { v, p, n, bad: true }; }
+function rarEncInfo(u8) {
+  const out = { rar: true, locked: false, header: false, files: 0, version: '1.5–4.x' };
+  let enc = false;
+  const isV5 = u8.length >= 8 && u8[6] === 1 && u8[7] === 0;
+  if (isV5) {
+    out.version = '5.x';
+    let p = 8; const end = u8.length;
+    for (let guard = 0; guard < 20000 && p + 6 <= end; guard++) {
+      const hs = rarVint(u8, p + 4, end); if (hs.bad || hs.v < 2 || hs.v > 0x1000000) break;
+      const hdrStart = hs.p, hdrEnd = hdrStart + hs.v; if (hdrEnd > end) break;
+      const ty = rarVint(u8, hdrStart, hdrEnd); if (ty.bad) break;
+      const hf = rarVint(u8, ty.p, hdrEnd); if (hf.bad) break;
+      let q = hf.p, extraSize = 0, dataSize = 0;
+      if (hf.v & 1) { const x = rarVint(u8, q, hdrEnd); if (x.bad) break; extraSize = x.v; q = x.p; }
+      if (hf.v & 2) { const x = rarVint(u8, q, hdrEnd); if (x.bad) break; dataSize = x.v; q = x.p; }
+      if (ty.v === 4) { out.header = true; enc = true; }
+      else if (ty.v === 2) {
+        const ff = rarVint(u8, q, hdrEnd);
+        if (!ff.bad) { q = ff.p; const us = rarVint(u8, q, hdrEnd);
+          if (!us.bad) { q = us.p; const at = rarVint(u8, q, hdrEnd);
+            if (!at.bad) { q = at.p; if (ff.v & 2) q += 4; if (ff.v & 4) q += 4; const ci = rarVint(u8, q, hdrEnd);
+              if (!ci.bad) { q = ci.p; const ho = rarVint(u8, q, hdrEnd);
+                if (!ho.bad) { q = ho.p; const nl = rarVint(u8, q, hdrEnd);
+                  if (!nl.bad) { q = nl.p + nl.v;
+                    if (extraSize > 0 && q <= hdrEnd) { const exEnd = Math.min(hdrEnd, q + extraSize); let r = q, fet = 0;
+                      for (let g2 = 0; g2 < 64 && r < exEnd; g2++) { const rs = rarVint(u8, r, exEnd); if (rs.bad || rs.v < 1) break; const rt = rarVint(u8, rs.p, exEnd); if (rt.bad) break; if (rt.v === 1) { fet = 1; break; } let nx = rs.p + rs.v; if (nx > exEnd) nx = r + rs.v; if (nx <= r) break; r = nx; }
+                      if (fet) { out.files++; enc = true; }
+                    }
+                  } } } } } }
+      } else if (ty.v === 5) break;
+      const next = hdrEnd + dataSize; if (next <= p) break; p = next;
+    }
+  } else {
+    let p = 7; const end = u8.length;
+    for (let guard = 0; guard < 20000 && p + 7 <= end; guard++) {
+      const ty = u8[p + 2], fl = u8[p + 3] | (u8[p + 4] << 8), sz = u8[p + 5] | (u8[p + 6] << 8);
+      if (sz < 7 || p + sz > end) break;
+      if (ty === 0x73) { if (fl & 0x0080) { out.header = true; enc = true; } }
+      else if (ty === 0x74) { if (fl & 0x0004) { out.files++; enc = true; } }
+      else if (ty === 0x7b) break;
+      let next = p + sz; if (fl & 0x8000) { if (p + sz + 4 > end) break; next += u8[p + sz] | (u8[p + sz + 1] << 8) | (u8[p + sz + 2] << 16) | (u8[p + sz + 3] << 24); }
+      if (next <= p) break; p = next;
+    }
+  }
+  out.locked = enc;
+  return out;
+}
 async function analyzeTar(u8, name, st, depth) { const F = []; const kids = []; const ents = tarList(u8) || []; const info = { kind: 'TAR arşivi', entries: ents.slice(0, 200).map((e) => ({ n: e.name, size: e.size })) }; const n = await analyzeTarFiles(u8, name, st, depth, ents, F, kids); return { findings: F, info, children: kids, analyses: [led('tar', 'TAR içeriği (' + ents.length + ' girdi; ' + n + ' dosya tarandı)', 'done', 'yalnızca çalıştırılabilir/betik/ikili türler taranır')] }; }
 /* CAB / RAR / 7z ust bilgi */
 function analyzeContainerHdr(u8, kind, name, st) {
   const F = []; const L = []; const info = { kind: kind.toUpperCase() + ' arşivi' };
   if (kind === 'cab') { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); if (u8.length > 36) { const cOff = dv.getUint32(16, true), nF = dv.getUint16(28, true), flags = dv.getUint16(30, true); const names = []; let p = cOff; if (flags & 4) { p = 36 + (dv.getUint16(36, true) ? 0 : 0); } let q = 36; if (flags & 4) q += 4 + dv.getUint16(34, true) * 0 + 0; for (let i = 0; i < nF && p + 16 < u8.length && i < 300; i++) { let j = p + 16, s = ''; while (j < u8.length && u8[j] && s.length < 200) s += String.fromCharCode(u8[j++]); names.push(s); p = j + 1; } info.entries = names.map((n) => ({ n })); info.files = nF; const bad = names.filter((n) => /\.\.[\\/]|^[\\/]|^[A-Za-z]:/.test(n)); const exe = names.filter((n) => /\.(?:exe|dll|scr|bat|cmd|ps1|vbs|js|hta|lnk|msi|sys|inf)$/i.test(n)); if (bad.length) F.push(mk('tar_traversal', 'high', 14, 'CAB’da yol atlama girdisi', 'Girdi adları “..\\” ya da mutlak yol içeriyor (CVE-2018-20250 tipi çıkarma saldırısı).', 'Açma.', bad.slice(0, 3), 'arch', { basis: 'fact', mitre: ['T1574'] })); if (exe.length) F.push(mk('arch_has_exe', 'info', 2, 'CAB içinde çalıştırılabilir/betik dosyalar (' + exe.length + ')', 'İçerik açılıp taranmadı; yalnızca dosya adları listelendi.', 'Açıp ayrıca tara.', exe.slice(0, 5), 'arch', { basis: 'fact' })); L.push(led('cab', 'CAB dosya listesi (başlık)', 'partial', nF + ' dosya adı okundu; içerik (MSZIP/LZX) açılmaz')); } }
-  else if (kind === 'rar') { const v5 = u8[6] === 1; let enc = false; if (v5) { enc = u8[7] === 4; } else { enc = u8.length > 12 && !!((u8[10] | (u8[11] << 8)) & 0x0080); } info.rarVersion = v5 ? '5.x' : '1.5–4.x'; if (enc) F.push(mk('arch_encrypted', 'low', 6, 'RAR başlıkları şifreli (parolalı arşiv)', 'Dosya adları ve içerik parola olmadan okunamıyor. Zararlı e-postalar tarayıcıları atlatmak için sıkça parolalı arşiv kullanır; kurumsal kullanımı da yaygındır.', 'Parola mesaj metninde verilmişse arşivi izole ortamda aç ve içeriği tara.', [], 'obf', { basis: 'fact', mitre: ['T1027.013'] })); L.push(led('rar', 'RAR üst bilgi (sürüm, başlık şifreleme)', 'partial', 'içerik/dosya listesi çıkarılmaz; arşivi açıp tara')); }
+  else if (kind === 'rar') {
+    const enc = rarEncInfo(u8); info.encryption = enc; info.rarVersion = enc.version;
+    if (enc.locked) {
+      F.push(mk('arch_encrypted', 'low', 6, enc.header ? 'RAR arşivi parola korumalı (başlıklar şifreli)' : 'RAR arşivinde parola korumalı girdiler', 'Dosya adları ve içerik parola olmadan okunamıyor. Zararlı e-postalar tarayıcıları atlatmak için sıkça parolalı arşiv kullanır; kurumsal kullanımı da yaygındır.', 'Arşivi izole ortamda açıp içindeki dosyaları StatScan’e bırak; RAR bu uygulamada açılamıyor.', [enc.header ? 'başlıklar şifreli' : enc.files + ' şifreli girdi'], 'obf', { basis: 'fact', mitre: ['T1027.013'] }));
+    }
+    L.push(led('rar', 'RAR üst bilgi (sürüm, başlık şifreleme)', 'partial', 'içerik/dosya listesi çıkarılmaz; arşivi açıp tara'));
+  }
   else { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); if (u8.length >= 32) { const nOff = Number(dv.getBigUint64(12, true)), nLen = Number(dv.getBigUint64(20, true)); const hdrAt = 32 + nOff; info.sevenZip = { next: nOff, len: nLen }; if (hdrAt + 1 <= u8.length && u8[hdrAt] === 0x17) F.push(mk('arch_encrypted', 'low', 4, '7z başlığı sıkıştırılmış/şifreli olabilir', 'Üst başlık kodlanmış (EncodedHeader). Bu sıradan sıkıştırma da olabilir; AES parolası ancak içerik açılırken kesinleşir.', 'Arşivi güvenli ortamda aç.', [], 'obf', { basis: 'heuristic' })); } L.push(led('7z', '7z üst bilgi', 'partial', 'içerik açılmaz; arşivi açıp tara')); }
   return { findings: F, info, children: [], analyses: L };
 }

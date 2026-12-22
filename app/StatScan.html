@@ -1581,6 +1581,85 @@ html[data-fx="off"] .upd-bar *, html[data-fx="off"] .upd-pop, html[data-fx="off"
   #app-lolcounter .bz-match:nth-child(2n) { --bzx-s: 1; } #app-lolcounter .bz-match:nth-child(3n) { --bzx-s: 2; } #app-lolcounter .bz-match:nth-child(5n) { --bzx-s: 3; }
 }
 html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::before, html[data-fx="off"] #app-lolcounter *::after { animation: none !important; transition: none !important; }
+/* ===== Kovan 1.2.7 · Dosya Tepsisi, yan yana paneller, parola penceresi ===== */
+.side-foot { flex-wrap: wrap; row-gap: 6px; }
+.side-foot .row { flex-wrap: wrap; justify-content: flex-end; }
+.side-foot button { position: relative; }
+#side-tray, #side-split { padding: 6px 8px; }
+#side-tray[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+#side-split[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.tray-count { font: 700 10.5px var(--f-mono); color: var(--accent); font-style: normal; }
+.tray-ov { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--shadow) 55%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); pointer-events: none; }
+.tray-ov-box { display: grid; justify-items: center; gap: 8px; padding: 28px 36px; border: 2px dashed var(--accent); border-radius: 18px; background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--ink); text-align: center; max-width: min(440px, 88vw); }
+.tray-ov-box b { font: 700 20px var(--f-body); }
+.tray-ov-box span { color: var(--muted); font-size: 13.5px; }
+.tray { position: fixed; top: 0; right: 0; bottom: 0; z-index: 75; width: min(390px, 100vw); display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -30px color-mix(in srgb, var(--shadow) 70%, transparent); }
+.tray[hidden] { display: none !important; }
+.tray-head { display: flex; align-items: center; gap: 8px; padding: 14px 14px 12px; border-bottom: 1px solid var(--line); }
+.tray-head h2 { margin: 0; flex: 1; min-width: 0; font: 700 17px var(--f-body); }
+.tray-head h2 small { margin-left: 6px; color: var(--muted); font: 500 12px var(--f-mono); }
+.tray-head button { padding: 6px 10px; font-size: 12.5px; }
+.tray-hint { margin: 0; padding: 10px 14px 0; color: var(--muted); font-size: 12.5px; }
+.tray-list { list-style: none; margin: 0; padding: 10px 12px 14px; display: grid; gap: 8px; align-content: start; overflow-y: auto; flex: 1; min-height: 0; }
+.tray-empty { margin: 0; padding: 22px 14px; color: var(--muted); font-size: 13.5px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; }
+.tray-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); }
+.tray-item .tray-meta { min-width: 0; }
+.tray-item .tray-name { display: block; font: 600 13.5px var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tray-item .tray-sub { display: block; color: var(--muted); font: 500 11.5px var(--f-mono); margin-top: 2px; }
+.tray-item .tray-x { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 8px; font-size: 16px; line-height: 1; }
+.tray-item .tray-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tray-item .tray-actions select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 13px var(--f-body); }
+.tray-item .tray-actions button { padding: 6px 10px; font-size: 12.5px; }
+.tray-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.tray-foot .cv-btn { flex: 1; min-width: 120px; }
+.mc-scan-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font: 600 11px var(--f-mono); letter-spacing: .02em; white-space: nowrap; color: var(--muted); vertical-align: middle; }
+.mc-scan-badge[data-band="clean"] { color: var(--s0); border-color: color-mix(in srgb, var(--s0) 55%, var(--line)); background: color-mix(in srgb, var(--s0) 10%, transparent); }
+.mc-scan-badge[data-band="suspicious"] { color: var(--s3); border-color: color-mix(in srgb, var(--s3) 60%, var(--line)); background: color-mix(in srgb, var(--s3) 12%, transparent); }
+.mc-scan-badge[data-band="pending"] { opacity: .75; }
+.mccreate-scan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.mc-scan-label { color: var(--muted); }
+.mc-scan-score { font: 600 11px var(--f-mono); color: var(--muted); }
+.mc-scan-note { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.mcserver-profile .mc-scan-badge { margin-top: 6px; }
+#pass-dlg { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); padding: 0; width: min(440px, calc(100vw - 24px)); box-shadow: 0 30px 80px -20px color-mix(in srgb, var(--shadow) 65%, transparent); }
+#pass-dlg::backdrop { background: color-mix(in srgb, var(--shadow) 60%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+#pass-dlg:not([open]) { display: none; }
+.pass-box { padding: 20px; display: grid; gap: 10px; }
+.pass-box h2 { margin: 0; font: 700 19px var(--f-body); }
+.pass-box p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.pass-box .pass-err { color: var(--s3); font-weight: 600; }
+.pass-row { display: flex; gap: 8px; }
+.pass-row input { flex: 1; min-width: 0; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: 500 14.5px var(--f-body); }
+.pass-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pass-row button { white-space: nowrap; }
+.pass-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+/* yan yana paneller: tek panel varsayilani degismez, yalnizca .split acikken grid */
+.kstage > .split-head, .kstage > #split-bar { display: none; }
+.kstage.split { display: grid; grid-template-columns: minmax(0, calc((100% - 12px) * var(--split, .5))) 12px minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; }
+.kstage.split > section[data-pane="a"] { grid-column: 1; grid-row: 2; min-width: 0; }
+.kstage.split > section[data-pane="b"] { grid-column: 3; grid-row: 2; min-width: 0; }
+.kstage.split > .split-head { grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 6; }
+.kstage.split > .split-head[hidden] { display: none !important; }
+#split-head-a { grid-column: 1; }
+#split-head-b { grid-column: 3; }
+.split-head .split-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.split-head.active .split-title { color: var(--accent); }
+.split-head .split-x { padding: 3px 9px; font-size: 12px; line-height: 1.4; }
+.kstage.split > #split-bar { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; align-self: stretch; cursor: col-resize; touch-action: none; user-select: none; color: var(--muted); position: sticky; top: 0; height: 100vh; }
+.kstage.split > #split-bar::before { content: ''; width: 2px; height: 100%; border-radius: 2px; background: var(--line); transition: background-color .15s; }
+.kstage.split > #split-bar:hover::before, .kstage.split > #split-bar:focus-visible::before, .kstage.split > #split-bar.drag::before { background: var(--accent); }
+.kstage.split > #split-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.kstage.split > section.home { padding-inline: clamp(14px, 2.2vw, 26px); }
+.kstage.split #app-statscan { overflow-x: clip; }
+@media (max-width: 899px) {
+  .kstage.split { display: block; }
+  .kstage.split > .split-head, .kstage.split > #split-bar { display: none !important; }
+  .kstage.split > section[data-pane] { grid-column: auto; grid-row: auto; }
+  .tray { width: min(100vw, 390px); }
+  .tray-ov { bottom: 64px; }
+  #side-split { display: none !important; }
+  #side-theme span { display: none; }
+}
 </style>
 <link rel="stylesheet" href="theme/workspace.css">
 </head>
@@ -1622,9 +1701,12 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
     <nav class="side-nav" id="side-nav" aria-label="Bölümler"></nav>
     <div class="side-owner" id="side-owner" aria-label="Sahip araçları" hidden></div>
     <button class="nav-item side-settings" id="side-settings" type="button" aria-haspopup="dialog" title="Ayarlar (Ctrl+,)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l1.7-1.3-1.8-3.1-2 .8a7.6 7.6 0 0 0-2.6-1.5L14.4 3h-3.6l-.3 2.4A7.6 7.6 0 0 0 7.9 6.9l-2-.8-1.8 3.1 1.7 1.3a7.6 7.6 0 0 0 0 3l-1.7 1.3 1.8 3.1 2-.8a7.6 7.6 0 0 0 2.6 1.5l.3 2.4h3.6l.3-2.4a7.6 7.6 0 0 0 2.6-1.5l2 .8 1.8-3.1-1.7-1.3Z"/></svg><span>Ayarlar</span></button>
-    <div class="side-foot"><span class="ver" id="side-ver"></span><span class="row"><button id="side-theme" type="button" aria-label="Açık/koyu temayı değiştir" title="Açık/koyu tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Tema</span></button><button id="side-toggle" type="button" aria-expanded="true" aria-label="Kenar çubuğunu daralt" title="Kenar çubuğunu daralt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></span></div>
+    <div class="side-foot"><span class="ver" id="side-ver"></span><span class="row"><button id="side-tray" type="button" aria-label="Dosya Tepsisi (Ctrl+Shift+D)" title="Dosya Tepsisi (Ctrl+Shift+D)" aria-haspopup="dialog" aria-controls="tray" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19v-5.5Z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg><span class="tray-count" id="side-tray-count" hidden>0</span></button><button id="side-split" type="button" aria-pressed="false" aria-label="Yan yana panelleri aç" title="Yan yana paneller (yan yana aç)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/></svg></button><button id="side-theme" type="button" aria-label="Açık/koyu temayı değiştir" title="Açık/koyu tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Tema</span></button><button id="side-toggle" type="button" aria-expanded="true" aria-label="Kenar çubuğunu daralt" title="Kenar çubuğunu daralt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></span></div>
   </aside>
   <div class="kstage" id="content">
+<div class="split-head" id="split-head-a" hidden><span class="split-title"></span></div>
+<div class="split-head" id="split-head-b" hidden><span class="split-title"></span><button type="button" class="cv-btn split-x" id="split-close-b">Kapat ×</button></div>
+<div id="split-bar" role="separator" aria-orientation="vertical" aria-label="Panelleri yeniden boyutlandır" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="-1" hidden></div>
 <section class="home" id="app-home" aria-labelledby="home-title">
   <header class="work-hero">
     <div class="hero-copy">
@@ -1817,6 +1899,23 @@ html[data-fx="off"] #app-lolcounter *, html[data-fx="off"] #app-lolcounter *::be
 </div>
 <dialog class="settings" id="settings" aria-labelledby="settings-title"><div class="settings-box"><header><div><span class="eyebrow">Kovan</span><h2 class="editorial" id="settings-title">Uygulama <em>ayarları.</em></h2></div><button type="button" id="settings-close" aria-label="Ayarlar penceresini kapat">Kapat</button></header><div id="settings-body"></div></div></dialog>
 <div class="pal" id="pal" hidden><div class="pal-box" role="dialog" aria-modal="true" aria-label="Komut paleti"><input id="pal-q" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" placeholder="Araç veya komut ara…" autocomplete="off" spellcheck="false"><ul id="pal-list" role="listbox" aria-label="Sonuçlar"></ul><div class="pal-hint">↑↓ seç · Enter çalıştır · Esc kapat</div></div></div>
+<div class="tray-ov" id="tray-overlay" hidden aria-hidden="true"><div class="tray-ov-box"><b>Dosyaları Tepsiye bırak</b><span>StatScan ile tara ya da Jar Inspector, OCR, PE Inspector gibi bir araca gönder.</span></div></div>
+<aside class="tray" id="tray" role="dialog" aria-modal="false" aria-labelledby="tray-title" hidden>
+  <div class="tray-head"><h2 id="tray-title">Dosya Tepsisi <small id="tray-n">0</small></h2><button type="button" class="cv-btn" id="tray-clear">Temizle</button><button type="button" class="cv-btn" id="tray-close" aria-label="Dosya Tepsisini kapat">Kapat</button></div>
+  <p class="tray-hint">Dosyaları pencereye sürükleyip bırak ya da aşağıdan bir araç seç. Dosyalar yalnızca bellekte tutulur, hiçbir yere gönderilmez.</p>
+  <ul class="tray-list" id="tray-list" aria-label="Tepsideki dosyalar"></ul>
+  <div class="tray-foot"><button type="button" class="cv-btn cv-primary" id="tray-scan-all" data-tone="positive">Tümünü StatScan ile tara</button></div>
+</aside>
+<dialog id="pass-dlg" aria-labelledby="pass-title" aria-describedby="pass-desc">
+  <div class="pass-box">
+    <h2 id="pass-title">Parola korumalı arşiv</h2>
+    <p id="pass-desc">Bu arşiv parolayla şifrelenmiş. Parolayı biliyorsan gir; arşiv bu cihazdan çıkmadan çözülüp taranır.</p>
+    <p id="pass-err" class="pass-err" role="alert" hidden>Parola yanlış.</p>
+    <label class="sr" for="pass-in">Arşiv parolası</label>
+    <div class="pass-row"><input id="pass-in" type="password" autocomplete="off" spellcheck="false" placeholder="Arşiv parolası"><button type="button" class="cv-btn" id="pass-eye" aria-pressed="false">Göster</button></div>
+    <div class="pass-actions"><button type="button" class="cv-btn" id="pass-cancel">Vazgeç</button><button type="button" class="cv-btn cv-primary" id="pass-ok">Tara</button></div>
+  </div>
+</dialog>
 <script>
 /* StatScan engine: saf JS, tarayicida calisir, dosyayi calistirmaz, ag kullanmaz. */
 (function (root) {
@@ -1862,6 +1961,96 @@ async function inflateRaw(u8, cap) {
   const out = new Uint8Array(tot); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
   return out;
 }
+/* ---------- parola korumali ZIP: ZipCrypto + WinZip AES (saf JS, senkron) ---------- */
+const ZC_T = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c >>> 0; } return t; })();
+function zcInit(pw) { const k = { a: 0x12345678, b: 0x23456789, c: 0x34567890 }; const bytes = strBytes(pw); for (let i = 0; i < bytes.length; i++) zcUpdate(k, bytes[i]); return k; }
+function zcUpdate(k, x) { k.a = (k.a >>> 8) ^ ZC_T[(k.a ^ x) & 0xff]; k.b = (Math.imul((k.b + (k.a & 0xff)) >>> 0, 134775813) + 1) >>> 0; k.c = (k.c >>> 8) ^ ZC_T[(k.c ^ (k.b >>> 24)) & 0xff]; }
+function zcDecryptByte(k, c) { const t = (k.c | 2) & 0xffff; const p = (c ^ ((t * (t ^ 1)) >>> 8)) & 0xff; zcUpdate(k, p); return p; }
+function sha1(u8) {
+  const n = u8.length, padLen = (((n + 8) >>> 6) << 6) + 64, m = new Uint8Array(padLen); m.set(u8); m[n] = 0x80;
+  const dv = new DataView(m.buffer); dv.setUint32(padLen - 8, Math.floor(n / 536870912), false); dv.setUint32(padLen - 4, (n << 3) >>> 0, false);
+  let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0; const w = new Uint32Array(80);
+  for (let o = 0; o < padLen; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4, false);
+    for (let i = 16; i < 80; i++) { const x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]; w[i] = (x << 1) | (x >>> 31); }
+    let a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (let i = 0; i < 80; i++) {
+      let f, k;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; } else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; } else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; } else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+      const t = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) >>> 0; e = d; d = c; c = (b << 30) | (b >>> 2); b = a; a = t;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+  }
+  const out = new Uint8Array(20); const odv = new DataView(out.buffer); odv.setUint32(0, h0); odv.setUint32(4, h1); odv.setUint32(8, h2); odv.setUint32(12, h3); odv.setUint32(16, h4); return out;
+}
+function hmacSha1(key, data) {
+  const k = key.length > 64 ? sha1(key) : key; const ip = new Uint8Array(64 + data.length); for (let i = 0; i < 64; i++) ip[i] = (k[i] || 0) ^ 0x36; ip.set(data, 64); const inner = sha1(ip);
+  const op = new Uint8Array(64 + 20); for (let i = 0; i < 64; i++) op[i] = (k[i] || 0) ^ 0x5c; op.set(inner, 64); return sha1(op);
+}
+function pbkdf2Sha1(pw, salt, iters, dkLen) {
+  const out = new Uint8Array(dkLen); const blocks = Math.ceil(dkLen / 20); const buf = new Uint8Array(salt.length + 4); buf.set(salt);
+  for (let bi = 1; bi <= blocks; bi++) {
+    buf[salt.length] = (bi >>> 24) & 255; buf[salt.length + 1] = (bi >>> 16) & 255; buf[salt.length + 2] = (bi >>> 8) & 255; buf[salt.length + 3] = bi & 255;
+    let u = hmacSha1(pw, buf), t = u.slice();
+    for (let i = 1; i < iters; i++) { u = hmacSha1(pw, u); for (let j = 0; j < 20; j++) t[j] ^= u[j]; }
+    out.set(t.subarray(0, Math.min(20, dkLen - (bi - 1) * 20)), (bi - 1) * 20);
+  }
+  return out;
+}
+const AES_SBOX = (() => { const S = new Uint8Array(256); let p = 1, q = 1; do { p = (p ^ (p << 1) ^ (p & 0x80 ? 0x1B : 0)) & 0xFF; q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 0xFF; if (q & 0x80) q ^= 0x09; const x = q ^ ((q << 1) | (q >>> 7)) ^ ((q << 2) | (q >>> 6)) ^ ((q << 3) | (q >>> 5)) ^ ((q << 4) | (q >>> 4)); S[p] = (x ^ 0x63) & 0xFF; } while (p !== 1); S[0] = 0x63; return S; })();
+function aesExpand(key) {
+  const Nk = key.length / 4, Nr = Nk + 6, w = new Uint32Array(4 * (Nr + 1)); const Sb = AES_SBOX;
+  for (let i = 0; i < Nk; i++) w[i] = ((key[4 * i] << 24) | (key[4 * i + 1] << 16) | (key[4 * i + 2] << 8) | key[4 * i + 3]) >>> 0;
+  let rcon = 1;
+  for (let i = Nk; i < w.length; i++) {
+    let t = w[i - 1];
+    if (i % Nk === 0) { t = ((t << 8) | (t >>> 24)) >>> 0; t = (((Sb[(t >>> 24) & 255] << 24) | (Sb[(t >>> 16) & 255] << 16) | (Sb[(t >>> 8) & 255] << 8) | Sb[t & 255]) ^ (rcon << 24)) >>> 0; rcon = ((rcon << 1) ^ (rcon & 0x80 ? 0x1B : 0)) & 0xFF; }
+    else if (Nk > 6 && i % Nk === 4) { t = ((Sb[(t >>> 24) & 255] << 24) | (Sb[(t >>> 16) & 255] << 16) | (Sb[(t >>> 8) & 255] << 8) | Sb[t & 255]) >>> 0; }
+    w[i] = (w[i - Nk] ^ t) >>> 0;
+  }
+  return { w, Nr };
+}
+function aesEncryptBlock(exp, input) {
+  const w = exp.w, Nr = exp.Nr, s = new Uint8Array(input), Sb = AES_SBOX;
+  for (let c = 0; c < 4; c++) { const k = w[c]; s[4 * c] ^= k >>> 24; s[4 * c + 1] ^= (k >>> 16) & 255; s[4 * c + 2] ^= (k >>> 8) & 255; s[4 * c + 3] ^= k & 255; }
+  for (let r = 1; r <= Nr; r++) {
+    for (let i = 0; i < 16; i++) s[i] = Sb[s[i]];
+    let t = s[1]; s[1] = s[5]; s[5] = s[9]; s[9] = s[13]; s[13] = t;
+    t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
+    t = s[15]; s[15] = s[11]; s[11] = s[7]; s[7] = s[3]; s[3] = t;
+    if (r < Nr) for (let c = 0; c < 4; c++) { const i = 4 * c, a0 = s[i], a1 = s[i + 1], a2 = s[i + 2], a3 = s[i + 3]; const x0 = ((a0 << 1) ^ (a0 & 0x80 ? 0x1B : 0)) & 255, x1 = ((a1 << 1) ^ (a1 & 0x80 ? 0x1B : 0)) & 255, x2 = ((a2 << 1) ^ (a2 & 0x80 ? 0x1B : 0)) & 255, x3 = ((a3 << 1) ^ (a3 & 0x80 ? 0x1B : 0)) & 255; s[i] = x0 ^ x1 ^ a1 ^ a2 ^ a3; s[i + 1] = a0 ^ x1 ^ x2 ^ a2 ^ a3; s[i + 2] = a0 ^ a1 ^ x2 ^ x3 ^ a3; s[i + 3] = x0 ^ a0 ^ a1 ^ a2 ^ x3; }
+    for (let c = 0; c < 4; c++) { const k = w[r * 4 + c]; s[4 * c] ^= k >>> 24; s[4 * c + 1] ^= (k >>> 16) & 255; s[4 * c + 2] ^= (k >>> 8) & 255; s[4 * c + 3] ^= k & 255; }
+  }
+  return s;
+}
+function aesCtr(keyBytes, ct) {
+  const exp = aesExpand(keyBytes); const out = new Uint8Array(ct.length); const ctr = new Uint8Array(16);
+  for (let off = 0, blk = 1; off < ct.length; off += 16, blk++) {
+    let v = blk; for (let i = 0; i < 8; i++) { ctr[i] = v & 255; v = Math.floor(v / 256); }
+    const ks = aesEncryptBlock(exp, ctr); const n = Math.min(16, ct.length - off); for (let i = 0; i < n; i++) out[off + i] = ct[off + i] ^ ks[i];
+  }
+  return out;
+}
+function zipPassError() { const er = new Error('Parola yanlış'); er.code = 'zipWrongPassword'; return er; }
+function zipCheckPassword(u8, e, password) {
+  if (!(e.off >= 0) || e.off + 30 > u8.length) return false;
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  if (dv.getUint32(e.off, true) !== 0x04034b50) return false;
+  const nl = dv.getUint16(e.off + 26, true), el = dv.getUint16(e.off + 28, true);
+  const s = e.off + 30 + nl + el; if (s + e.csize > u8.length) return false;
+  const raw = u8.subarray(s, s + e.csize);
+  try {
+    if (e.aes) {
+      const kl = e.aesKeyLen || 16, saltLen = kl / 2; if (raw.length < saltLen + 12) return false;
+      const dk = pbkdf2Sha1(strBytes(password), raw.subarray(0, saltLen), 1000, kl * 2 + 2);
+      return dk[dk.length - 2] === raw[saltLen] && dk[dk.length - 1] === raw[saltLen + 1];
+    }
+    if (raw.length < 12) return false;
+    const keys = zcInit(password); let last = 0; for (let i = 0; i < 12; i++) last = zcDecryptByte(keys, raw[i]);
+    const check = ((e.flag || 0) & 8) ? ((dv.getUint16(e.off + 10, true) >>> 8) & 255) : ((e.crc >>> 24) & 255);
+    return last === check;
+  } catch (_) { return false; }
+}
 function readZip(u8) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   let eocd = -1;
@@ -1881,25 +2070,63 @@ function readZip(u8) {
     const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
     let off = dv.getUint32(p + 42, true);
     const name = td8.decode(u8.subarray(p + 46, p + 46 + nl));
-    if (size === 0xffffffff || csize === 0xffffffff || off === 0xffffffff) {
+    let aes = false, aesVersion = 0, aesStrength = 0, aesKeyLen = 16, realMethod = method;
+    {
       let q = p + 46 + nl; const end = q + el;
-      while (q + 4 <= end) { const id = dv.getUint16(q, true), sz = dv.getUint16(q + 2, true); if (id === 1) { let r = q + 4; if (size === 0xffffffff) { size = Number(dv.getBigUint64(r, true)); r += 8; } if (csize === 0xffffffff) { csize = Number(dv.getBigUint64(r, true)); r += 8; } if (off === 0xffffffff) { off = Number(dv.getBigUint64(r, true)); } } q += 4 + sz; }
+      while (q + 4 <= end) {
+        const id = dv.getUint16(q, true), sz = dv.getUint16(q + 2, true);
+        if (id === 1 && (size === 0xffffffff || csize === 0xffffffff || off === 0xffffffff)) { let r = q + 4; if (size === 0xffffffff) { size = Number(dv.getBigUint64(r, true)); r += 8; } if (csize === 0xffffffff) { csize = Number(dv.getBigUint64(r, true)); r += 8; } if (off === 0xffffffff) { off = Number(dv.getBigUint64(r, true)); } }
+        else if (id === 0x9901 && sz >= 7 && q + 4 + 7 <= end) {
+          const vendor = String.fromCharCode(u8[q + 6], u8[q + 7]);
+          if (vendor === 'AE') { aes = true; aesVersion = dv.getUint16(q + 4, true); aesStrength = u8[q + 8]; realMethod = dv.getUint16(q + 9, true); aesKeyLen = aesStrength === 3 ? 32 : aesStrength === 2 ? 24 : 16; }
+        }
+        q += 4 + sz;
+      }
     }
-    entries.push({ name, method, csize, size, off, crc, enc: !!(flag & 1), dir: name.endsWith('/') });
+    entries.push({ name, method, csize, size, off, crc, flag, enc: !!(flag & 1) || aes, dir: name.endsWith('/'), aes, aesVersion, aesStrength, aesKeyLen, realMethod });
     p += 46 + nl + el + cl;
   }
   return entries;
 }
-async function readEntry(u8, e, cap) {
+function crc32u(u) { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = ZC_T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+async function readEntry(u8, e, cap, key) {
   if (!(e.off >= 0) || e.off + 30 > u8.length) throw new Error('bozuk yerel baslik');
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   if (dv.getUint32(e.off, true) !== 0x04034b50) throw new Error('bozuk yerel baslik');
   const nl = dv.getUint16(e.off + 26, true), el = dv.getUint16(e.off + 28, true);
   const s = e.off + 30 + nl + el; if (s > u8.length || s + e.csize > u8.length + 0) throw new Error('bozuk girdi boyutu');
-  const raw = u8.subarray(s, s + e.csize);
-  if (e.method === 0) { if (raw.length > cap) throw new Error('limit'); return raw; }
-  if (e.method === 8) return inflateRaw(raw, cap);
-  throw new Error('desteklenmeyen sikistirma ' + e.method);
+  let raw = u8.subarray(s, s + e.csize);
+  let method = e.method, wasEnc = false;
+  if (e.aes) {
+    wasEnc = true;
+    if (typeof key !== 'string' || !key) { const er = new Error('Parola gerekli'); er.code = 'zipNeedsPassword'; throw er; }
+    const kl = e.aesKeyLen || 16, saltLen = kl / 2;
+    if (raw.length < saltLen + 12) throw zipPassError();
+    const dk = pbkdf2Sha1(strBytes(key), raw.subarray(0, saltLen), 1000, kl * 2 + 2);
+    if (dk[dk.length - 2] !== raw[saltLen] || dk[dk.length - 1] !== raw[saltLen + 1]) throw zipPassError();
+    const ct = raw.subarray(saltLen + 2, raw.length - 10);
+    const mac = hmacSha1(dk.subarray(kl, kl * 2), ct), got = raw.subarray(raw.length - 10);
+    for (let i = 0; i < 10; i++) if (mac[i] !== got[i]) throw zipPassError();
+    raw = aesCtr(dk.subarray(0, kl), ct); method = e.realMethod;
+  } else if (e.enc) {
+    wasEnc = true;
+    if (typeof key !== 'string' || !key) { const er = new Error('Parola gerekli'); er.code = 'zipNeedsPassword'; throw er; }
+    if (raw.length < 12) throw zipPassError();
+    const keys = zcInit(key); let last = 0;
+    for (let i = 0; i < 12; i++) last = zcDecryptByte(keys, raw[i]);
+    const check = ((e.flag || 0) & 8) ? ((dv.getUint16(e.off + 10, true) >>> 8) & 255) : ((e.crc >>> 24) & 255);
+    if (last !== check) throw zipPassError();
+    const dec = new Uint8Array(raw.length - 12);
+    for (let i = 0; i < dec.length; i++) dec[i] = zcDecryptByte(keys, raw[12 + i]);
+    raw = dec; method = e.realMethod != null ? e.realMethod : method;
+  }
+  let out;
+  if (method === 0) { if (raw.length > cap) throw new Error('limit'); out = raw; }
+  else if (method === 8) {
+    try { out = await inflateRaw(raw, cap); } catch (er) { if (wasEnc && er && er.message !== 'limit') throw zipPassError(); throw er; }
+  } else throw new Error('desteklenmeyen sikistirma ' + method);
+  if (wasEnc && e.crc !== 0 && e.crc != null && out.length === (e.size >>> 0)) { if (crc32u(out) !== (e.crc >>> 0)) throw zipPassError(); }
+  return out;
 }
 
 const archiveDownloads = new WeakMap();
@@ -1912,7 +2139,7 @@ async function scanArchiveEntry(u8, entry, bytes, name, st, depth) {
   const result = await scanBuffer(bytes, name, st, depth);
   if (st.keepArchiveDownloads) {
     archiveEntryResults.set(entry, result);
-    rememberArchiveDownload(result, entry.name, () => readArchiveTreeEntry(u8, entry));
+    rememberArchiveDownload(result, entry.name, () => readArchiveTreeEntry(u8, entry, st.zipKey || undefined));
   }
   return result;
 }
@@ -2083,7 +2310,7 @@ function limitHit(st, kind, msg) { if (kind === 'depth') skip(st, 'depth'); st.p
 async function readBudget(u8, e, st) {
   if (st.bytes >= st.cfg.maxTotal) { limitHit(st, 'bytes', 'Toplam açılmış veri sınırına ulaşıldı (' + fmtN(st.cfg.maxTotal) + '); kalan girdiler okunmadı.'); skip(st, 'bytes'); st.stop = true; throw new Error('toplam'); }
   const cap = Math.min(st.entryCap, st.cfg.maxTotal - st.bytes);
-  let d; try { d = await readEntry(u8, e, cap); } catch (er) { if (er && er.message === 'limit') { limitHit(st, 'entry', 'Boyut sınırını aşan girdi(ler) atlandı (tek girdi sınırı ' + fmtN(st.entryCap) + ').'); skip(st, 'entrysize'); } else { st.unreadable++; skip(st, 'unreadable'); } throw er; }
+  let d; try { d = await readEntry(u8, e, cap, e.enc ? st.zipKey : undefined); } catch (er) { if (er && (er.code === 'zipWrongPassword' || er.code === 'zipNeedsPassword')) throw er; if (er && er.message === 'limit') { limitHit(st, 'entry', 'Boyut sınırını aşan girdi(ler) atlandı (tek girdi sınırı ' + fmtN(st.entryCap) + ').'); skip(st, 'entrysize'); } else { st.unreadable++; skip(st, 'unreadable'); } throw er; }
   st.bytes += d.length; return d;
 }
 const fmtN = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.round(n / 1e3) + ' KB');
@@ -2815,7 +3042,8 @@ function quickApi(t, api, where, cn) {
   if (t.includes('java/net/Socket')) mark('sock');
   if (t.includes('openConnection') || t.includes('java/net/http/HttpClient')) mark('urlconn');
 }
-async function analyzeJar(u8, entries, st, depth, name) {
+async function analyzeJar(u8, entries, st, depth, name, keyOk) {
+  if (keyOk === undefined) keyOk = true;
   const cfg = st.cfg; const F = []; const info = { kind: 'JAR', entries: entries.length, classes: 0 };
   const hits = newHits(); const api = new Map(); const apiWhere = new Map(); const children = []; const fl = flowNew();
   const iocs = newIoc(); const ctx = { st, hits, F, kids: children, name, depth, seen: new Set(), count: 0 };
@@ -2850,7 +3078,7 @@ async function analyzeJar(u8, entries, st, depth, name) {
       continue;
     }
     if (/(^|\/)\.\.(\/|$)/.test(e.name)) F.push(mk('zip_slip', 'high', 25, 'Yol atlama (zip‑slip) girdisi', 'Arşivde “../” içeren bir yol var; açılırken dışarıya yazabilir. Bu araç hiçbir dosyayı diske açmaz, bellekte okur.', 'Bu arşivi bir arşiv yöneticisiyle açma.', [e.name], 'arch'));
-    if (e.enc) { st.notes.add('Şifreli girdiler var, içerikleri taranamadı.'); skip(st, 'enc'); continue; }
+    if (e.enc && !keyOk) { st.notes.add('Şifreli girdiler var, içerikleri taranamadı (parola girilmedi veya yanlış).'); skip(st, 'enc'); continue; }
     if (ext === 'class') {
       if (st.classCount >= cfg.maxClasses) { limitHit(st, 'classes', 'Sınıf sayısı sınırına ulaşıldı (' + cfg.maxClasses + '); kalan sınıflar okunmadı.'); skip(st, 'classcap'); continue; }
       const d = await rd(e); if (!d) continue; clsBytes += d.length; st.classCount++; st.stats.classes++;
@@ -3037,7 +3265,7 @@ async function scanBuffer(u8, name, st, depth) {
   depth = depth || 0; const cfg = st.cfg; await pace(st, 'Taranıyor', null); st.stats.files++;
   const res = { name, path: name, size: u8.length, type: '', sha256: null, sha1: null, entropy: +entropy(u8).toFixed(2), score: 0, verdict: '', findings: [], info: {}, children: [] };
   res.sha256 = await digest('SHA-256', u8); if (depth === 0) res.sha1 = await digest('SHA-1', u8);
-  const ck = res.sha256 ? cfg.id + ':' + res.sha256 : null;
+  const ck = res.sha256 ? cfg.id + (st.zipKey ? ':p:' + st.zipKey : '') + ':' + res.sha256 : null;
   if (ck && depth > 0 && st.cache.has(ck)) {
     const cached = st.cache.get(ck);
     const duplicate = Object.assign({}, cached, { name, path: name, deduped: true });
@@ -3055,17 +3283,39 @@ async function scanBuffer(u8, name, st, depth) {
     if (kind === 'pe') { const r = await analyzePE(u8, name, st, depth); F = F.concat(r.findings); res.info = r.info; res.type = r.info.kind || 'PE'; res.children = r.children; ANL = r.analyses || []; if (r.info && r.info.signed) ANL.push(led('sig', 'Authenticode: gömülü özet tutarlılığı', cfg.parse ? 'done' : 'skipped', cfg.parse ? '' : 'Hızlı modda yapılmaz'), led('sigchain', 'Authenticode: sertifika zinciri, iptal, zaman damgası, imza matematiği', 'unsupported', 'Yapılmaz; Windows’ta Özellikler → Dijital İmzalar ile doğrula')); }
     else if (kind === 'zip') {
       let entries = readZip(u8);
+      const encEntries = entries.filter((e) => e.enc && !e.dir);
+      const encAes = encEntries.some((e) => e.aes), encZipC = encEntries.some((e) => !e.aes);
+      let keyOk = true, zipLocked = false, zipWrong = false;
+      if (encEntries.length) {
+        const probe = encEntries[0];
+        if (typeof st.zipKey !== 'string' || !st.zipKey) { zipLocked = true; keyOk = false; }
+        else if (!zipCheckPassword(u8, probe, st.zipKey)) { zipWrong = true; keyOk = false; }
+        else {
+          try { await readEntry(u8, probe, Math.min(cfg.entryCap, 4e6), st.zipKey); }
+          catch (er) {
+            if (er && er.code === 'zipWrongPassword') { zipWrong = true; keyOk = false; }
+            else if (er && er.code === 'zipNeedsPassword') { zipLocked = true; keyOk = false; }
+          }
+        }
+        res.info.encryption = { zip: true, aes: encAes, zipcrypto: encZipC, entries: encEntries.length, locked: zipLocked, wrong: zipWrong, unlocked: keyOk };
+        if (!keyOk) {
+          const why = zipWrong ? 'Girilen parola yanlış; şifreli girdilerin içeriği taranamadı.' : 'İçerik parola ile şifrelenmiş; parola girilmediği için taranamadı. Zararlılar tarama atlatmak için bunu sık kullanır.';
+          F.push(mk('zip_enc', 'info', 6, zipWrong ? 'Parola yanlış — şifreli arşiv açılamadı' : (encAes ? 'WinZip AES parola korumalı arşiv' : 'Parola korumalı arşiv'), why, 'Parolayı biliyorsan gir; arşiv açılıp içerik taranır.', [probe.name], 'arch', { basis: 'fact' }));
+          st.notes.add('Şifreli arşiv girdileri taranamadı (parola yok veya yanlış).');
+        }
+      }
       if (st.keepArchiveDownloads) {
+        const key = keyOk ? st.zipKey : undefined;
         const read = depth === 0 && st.archiveSourceFile
-          ? readArchiveTreeBlob.bind(null, st.archiveSourceFile)
-          : readArchiveTreeEntry.bind(null, u8);
-        archiveTreeSources.set(res, { entries, read });
+          ? (entry) => readArchiveTreeBlob(st.archiveSourceFile, entry, key)
+          : (entry) => readArchiveTreeEntry(u8, entry, key);
+        archiveTreeSources.set(res, { entries, read, key });
       }
       const hasClass = entries.some((e) => /\.class$/.test(e.name));
       res.type = ext === 'jar' || hasClass ? 'JAR / Java arşivi' : ext === 'apk' ? 'APK' : OFFICE_RE.test(ext) ? 'Ofis belgesi (OOXML)' : 'ZIP arşivi'; res.info.kind = res.type;
       const total = entries.reduce((a, e) => a + (e.size || 0), 0);
       if (total > 4e9 || (entries.length > 20 && total / Math.max(1, u8.length) > 900 && total > 2e8)) { F.push(mk('zip_bomb', 'high', 30, 'Zip bombası olasılığı', 'Sıkıştırma oranı olağandışı yüksek (' + Math.round(total / Math.max(1, u8.length)) + '×). Güvenlik için içerik açılmadı.', 'Arşivi açma.', [], 'arch')); limitHit(st, 'bomb', 'Aşırı sıkıştırma oranı nedeniyle arşiv içeriği açılmadı.'); }
-      else if (hasClass) { const r = await analyzeJar(u8, entries, st, depth, name); F = F.concat(r.findings); Object.assign(res.info, r.info); res.children = res.children.concat(r.children); }
+      else if (hasClass) { const r = await analyzeJar(u8, entries, st, depth, name, keyOk); F = F.concat(r.findings); Object.assign(res.info, r.info); res.children = res.children.concat(r.children); }
       else {
         const kids = []; const hits = newHits(); const ctx = { st, hits, F, kids, name, depth, seen: new Set(), count: 0 };
         if (entries.length > cfg.maxEntries) { limitHit(st, 'entries', 'Arşivde çok fazla girdi var (' + entries.length + '); ilk ' + cfg.maxEntries + ' girdi tarandı.'); entries = entries.slice(0, cfg.maxEntries); }
@@ -3075,7 +3325,7 @@ async function scanBuffer(u8, name, st, depth) {
         for (const e of entries) {
           idx++; if (e.dir) continue; await pace(st, 'Arşiv girdileri', idx / entries.length); if (st.stop) { st.partial = true; break; }
           if (/(^|\/)\.\.(\/|$)|^[\\/]/.test(e.name)) F.push(mk('zip_slip', 'high', 25, 'Yol atlama (zip‑slip) girdisi', 'Arşivde “../” veya mutlak yol içeren girdi var. Tekli indirme, arşivdeki klasör yolunu kullanmaz.', 'Bu arşivi bir arşiv yöneticisiyle açma.', [e.name], 'arch'));
-          if (e.enc) { skip(st, 'enc'); st.notes.add('Şifreli arşiv girdileri taranamadı.'); F.push(mk('zip_enc', 'info', 6, 'Parola korumalı girdiler', 'İçerik şifreli olduğu için taranamadı. Zararlılar tarama atlatmak için bunu sık kullanır.', 'Parolayı biliyorsan açıp içeriği ayrıca tara.', [e.name], 'arch')); continue; }
+          if (e.enc && !keyOk) { skip(st, 'enc'); continue; }
           const x = extOf(e.name);
           const officeObj = OFFICE_RE.test(ext) && /(^|\/)(?:vbaProject\.bin|embeddings\/[^/]+|activeX\/[^/]+\.bin|oleObject\d*\.bin)$/i.test(e.name);
           if (EXE_EXT.has(x) || x === 'zip' || x === 'jar' || x === 'rar' || x === 'exe' || TEXT_EXT.has(x) || officeObj) {
@@ -3151,7 +3401,7 @@ async function scanFile(file, opts) {
   opts = opts || {}; const t0 = Date.now(); const mode = MODES[opts.mode] || MODES.normal; const limit = opts.timeLimitMs || mode.limitMs;
   const fname = file.name || 'dosya'; const size = file.size != null ? file.size : (file.data ? file.data.length : 0);
   const archiveSourceFile = opts.keepArchiveDownloads && typeof file.slice === 'function' && typeof file.arrayBuffer === 'function' ? file : null;
-  const st = { policy: opts.policy || null, keepArchiveDownloads: opts.keepArchiveDownloads, archiveSourceFile, cfg: mode, notes: new Set(), limits: [], partial: false, stop: false, classCount: 0, cache: new Map(), stats: { files: 0, classes: 0 }, bytes: 0, unreadable: 0, skips: new Map(), onProgress: opts.onProgress, cancelled: false, cur: fname, t0, lastP: 0, lastY: 0, entryCap: mode.entryCap,
+  const st = { policy: opts.policy || null, keepArchiveDownloads: opts.keepArchiveDownloads, archiveSourceFile, cfg: mode, notes: new Set(), limits: [], partial: false, stop: false, classCount: 0, cache: new Map(), stats: { files: 0, classes: 0 }, bytes: 0, unreadable: 0, skips: new Map(), onProgress: opts.onProgress, cancelled: false, cur: fname, t0, lastP: 0, lastY: 0, entryCap: mode.entryCap, zipKey: typeof opts.password === 'string' && opts.password ? opts.password : null,
     rules: opts.rulePack && opts.rulePack.rules && opts.rulePack.rules.length ? STR_RULES.concat(opts.rulePack.rules) : STR_RULES,
     tick() { if (Date.now() - t0 > limit) { if (!st.stop) limitHit(st, 'time', 'Süre sınırına ulaşıldı (' + Math.round(limit / 1000) + ' sn); tarama kısmi kaldı.'); st.stop = true; } if (opts.cancel && opts.cancel()) { if (!st.cancelled) { st.cancelled = true; limitHit(st, 'cancel', 'Tarama kullanıcı tarafından iptal edildi; sonuçlar kısmi.'); } st.stop = true; } } };
   let res;
@@ -5317,28 +5567,29 @@ function archiveOutputName(filename) {
   return name;
 }
 
-async function readArchiveTreeEntry(bytes, entry) {
-  const data = await readEntry(bytes, entry, entry.size);
-  if (data.length !== entry.size || mzCrc(data) !== entry.crc) throw new Error('Arşiv girdisinin bütünlüğü doğrulanamadı.');
+async function readArchiveTreeEntry(bytes, entry, key) {
+  const data = await readEntry(bytes, entry, entry.size, key);
+  if (data.length !== entry.size || (!(entry.aes && entry.crc === 0) && mzCrc(data) !== entry.crc)) throw new Error('Arşiv girdisinin bütünlüğü doğrulanamadı.');
   return data;
 }
 
-async function readArchiveTreeBlob(file, entry) {
+async function readArchiveTreeBlob(file, entry, key) {
   if (!Number.isSafeInteger(entry.off) || entry.off < 0 || entry.off + 30 > file.size) {
     throw new Error('Arşiv girdisinin başlığı geçersiz.');
   }
   // A local ZIP header has at most 65,535 bytes each for the name and extra fields.
   const end = entry.off + 30 + 2 * 65535 + entry.csize;
   const bytes = new Uint8Array(await file.slice(entry.off, end).arrayBuffer());
-  return readArchiveTreeEntry(bytes, { ...entry, off: 0 });
+  return readArchiveTreeEntry(bytes, { ...entry, off: 0 }, key);
 }
 
 function archiveTreeItems(source) {
   return source.entries.map((entry) => {
     const result = archiveEntryResults.get(entry);
-    const canRead = !entry.dir && !entry.enc && Number.isSafeInteger(entry.size) &&
+    const rm = entry.realMethod != null ? entry.realMethod : entry.method;
+    const canRead = !entry.dir && (!entry.enc || (typeof source.key === 'string' && source.key.length > 0)) && Number.isSafeInteger(entry.size) &&
       entry.size >= 0 && entry.size <= ARCHIVE_TREE_ENTRY_LIMIT && Number.isSafeInteger(entry.csize) &&
-      entry.csize >= 0 && entry.csize <= ARCHIVE_TREE_ENTRY_LIMIT + 1e6 && (entry.method === 0 || entry.method === 8);
+      entry.csize >= 0 && entry.csize <= ARCHIVE_TREE_ENTRY_LIMIT + 1e6 && (rm === 0 || rm === 8);
     return {
       path: entry.name,
       filename: archiveOutputName(entry.name),
@@ -6397,12 +6648,66 @@ async function analyzeGzip(u8, name, st, depth) {
   else if (depth + 1 <= cfg.depth && cfg.parse) { kids.push(await scanBuffer(d.slice(), name.replace(/\.gz$/i, '') + ' (açılmış)', st, depth + 1)); L.push(led('gz', 'gzip açma ve içeriği tarama', 'done', d.length + ' bayt')); } else limitHit(st, 'depth', 'Derinlik/mod sınırı nedeniyle gzip içeriği taranmadı.');
   return { findings: F, info, children: kids, analyses: L };
 }
+function rarVint(u8, p, end) { let v = 0, s = 0, n = 0; while (p < end && n < 9) { const b = u8[p++]; v += (b & 0x7f) * Math.pow(2, s); s += 7; n++; if (!(b & 0x80)) return { v, p, n }; } return { v, p, n, bad: true }; }
+function rarEncInfo(u8) {
+  const out = { rar: true, locked: false, header: false, files: 0, version: '1.5–4.x' };
+  let enc = false;
+  const isV5 = u8.length >= 8 && u8[6] === 1 && u8[7] === 0;
+  if (isV5) {
+    out.version = '5.x';
+    let p = 8; const end = u8.length;
+    for (let guard = 0; guard < 20000 && p + 6 <= end; guard++) {
+      const hs = rarVint(u8, p + 4, end); if (hs.bad || hs.v < 2 || hs.v > 0x1000000) break;
+      const hdrStart = hs.p, hdrEnd = hdrStart + hs.v; if (hdrEnd > end) break;
+      const ty = rarVint(u8, hdrStart, hdrEnd); if (ty.bad) break;
+      const hf = rarVint(u8, ty.p, hdrEnd); if (hf.bad) break;
+      let q = hf.p, extraSize = 0, dataSize = 0;
+      if (hf.v & 1) { const x = rarVint(u8, q, hdrEnd); if (x.bad) break; extraSize = x.v; q = x.p; }
+      if (hf.v & 2) { const x = rarVint(u8, q, hdrEnd); if (x.bad) break; dataSize = x.v; q = x.p; }
+      if (ty.v === 4) { out.header = true; enc = true; }
+      else if (ty.v === 2) {
+        const ff = rarVint(u8, q, hdrEnd);
+        if (!ff.bad) { q = ff.p; const us = rarVint(u8, q, hdrEnd);
+          if (!us.bad) { q = us.p; const at = rarVint(u8, q, hdrEnd);
+            if (!at.bad) { q = at.p; if (ff.v & 2) q += 4; if (ff.v & 4) q += 4; const ci = rarVint(u8, q, hdrEnd);
+              if (!ci.bad) { q = ci.p; const ho = rarVint(u8, q, hdrEnd);
+                if (!ho.bad) { q = ho.p; const nl = rarVint(u8, q, hdrEnd);
+                  if (!nl.bad) { q = nl.p + nl.v;
+                    if (extraSize > 0 && q <= hdrEnd) { const exEnd = Math.min(hdrEnd, q + extraSize); let r = q, fet = 0;
+                      for (let g2 = 0; g2 < 64 && r < exEnd; g2++) { const rs = rarVint(u8, r, exEnd); if (rs.bad || rs.v < 1) break; const rt = rarVint(u8, rs.p, exEnd); if (rt.bad) break; if (rt.v === 1) { fet = 1; break; } let nx = rs.p + rs.v; if (nx > exEnd) nx = r + rs.v; if (nx <= r) break; r = nx; }
+                      if (fet) { out.files++; enc = true; }
+                    }
+                  } } } } } }
+      } else if (ty.v === 5) break;
+      const next = hdrEnd + dataSize; if (next <= p) break; p = next;
+    }
+  } else {
+    let p = 7; const end = u8.length;
+    for (let guard = 0; guard < 20000 && p + 7 <= end; guard++) {
+      const ty = u8[p + 2], fl = u8[p + 3] | (u8[p + 4] << 8), sz = u8[p + 5] | (u8[p + 6] << 8);
+      if (sz < 7 || p + sz > end) break;
+      if (ty === 0x73) { if (fl & 0x0080) { out.header = true; enc = true; } }
+      else if (ty === 0x74) { if (fl & 0x0004) { out.files++; enc = true; } }
+      else if (ty === 0x7b) break;
+      let next = p + sz; if (fl & 0x8000) { if (p + sz + 4 > end) break; next += u8[p + sz] | (u8[p + sz + 1] << 8) | (u8[p + sz + 2] << 16) | (u8[p + sz + 3] << 24); }
+      if (next <= p) break; p = next;
+    }
+  }
+  out.locked = enc;
+  return out;
+}
 async function analyzeTar(u8, name, st, depth) { const F = []; const kids = []; const ents = tarList(u8) || []; const info = { kind: 'TAR arşivi', entries: ents.slice(0, 200).map((e) => ({ n: e.name, size: e.size })) }; const n = await analyzeTarFiles(u8, name, st, depth, ents, F, kids); return { findings: F, info, children: kids, analyses: [led('tar', 'TAR içeriği (' + ents.length + ' girdi; ' + n + ' dosya tarandı)', 'done', 'yalnızca çalıştırılabilir/betik/ikili türler taranır')] }; }
 /* CAB / RAR / 7z ust bilgi */
 function analyzeContainerHdr(u8, kind, name, st) {
   const F = []; const L = []; const info = { kind: kind.toUpperCase() + ' arşivi' };
   if (kind === 'cab') { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); if (u8.length > 36) { const cOff = dv.getUint32(16, true), nF = dv.getUint16(28, true), flags = dv.getUint16(30, true); const names = []; let p = cOff; if (flags & 4) { p = 36 + (dv.getUint16(36, true) ? 0 : 0); } let q = 36; if (flags & 4) q += 4 + dv.getUint16(34, true) * 0 + 0; for (let i = 0; i < nF && p + 16 < u8.length && i < 300; i++) { let j = p + 16, s = ''; while (j < u8.length && u8[j] && s.length < 200) s += String.fromCharCode(u8[j++]); names.push(s); p = j + 1; } info.entries = names.map((n) => ({ n })); info.files = nF; const bad = names.filter((n) => /\.\.[\\/]|^[\\/]|^[A-Za-z]:/.test(n)); const exe = names.filter((n) => /\.(?:exe|dll|scr|bat|cmd|ps1|vbs|js|hta|lnk|msi|sys|inf)$/i.test(n)); if (bad.length) F.push(mk('tar_traversal', 'high', 14, 'CAB’da yol atlama girdisi', 'Girdi adları “..\\” ya da mutlak yol içeriyor (CVE-2018-20250 tipi çıkarma saldırısı).', 'Açma.', bad.slice(0, 3), 'arch', { basis: 'fact', mitre: ['T1574'] })); if (exe.length) F.push(mk('arch_has_exe', 'info', 2, 'CAB içinde çalıştırılabilir/betik dosyalar (' + exe.length + ')', 'İçerik açılıp taranmadı; yalnızca dosya adları listelendi.', 'Açıp ayrıca tara.', exe.slice(0, 5), 'arch', { basis: 'fact' })); L.push(led('cab', 'CAB dosya listesi (başlık)', 'partial', nF + ' dosya adı okundu; içerik (MSZIP/LZX) açılmaz')); } }
-  else if (kind === 'rar') { const v5 = u8[6] === 1; let enc = false; if (v5) { enc = u8[7] === 4; } else { enc = u8.length > 12 && !!((u8[10] | (u8[11] << 8)) & 0x0080); } info.rarVersion = v5 ? '5.x' : '1.5–4.x'; if (enc) F.push(mk('arch_encrypted', 'low', 6, 'RAR başlıkları şifreli (parolalı arşiv)', 'Dosya adları ve içerik parola olmadan okunamıyor. Zararlı e-postalar tarayıcıları atlatmak için sıkça parolalı arşiv kullanır; kurumsal kullanımı da yaygındır.', 'Parola mesaj metninde verilmişse arşivi izole ortamda aç ve içeriği tara.', [], 'obf', { basis: 'fact', mitre: ['T1027.013'] })); L.push(led('rar', 'RAR üst bilgi (sürüm, başlık şifreleme)', 'partial', 'içerik/dosya listesi çıkarılmaz; arşivi açıp tara')); }
+  else if (kind === 'rar') {
+    const enc = rarEncInfo(u8); info.encryption = enc; info.rarVersion = enc.version;
+    if (enc.locked) {
+      F.push(mk('arch_encrypted', 'low', 6, enc.header ? 'RAR arşivi parola korumalı (başlıklar şifreli)' : 'RAR arşivinde parola korumalı girdiler', 'Dosya adları ve içerik parola olmadan okunamıyor. Zararlı e-postalar tarayıcıları atlatmak için sıkça parolalı arşiv kullanır; kurumsal kullanımı da yaygındır.', 'Arşivi izole ortamda açıp içindeki dosyaları StatScan’e bırak; RAR bu uygulamada açılamıyor.', [enc.header ? 'başlıklar şifreli' : enc.files + ' şifreli girdi'], 'obf', { basis: 'fact', mitre: ['T1027.013'] }));
+    }
+    L.push(led('rar', 'RAR üst bilgi (sürüm, başlık şifreleme)', 'partial', 'içerik/dosya listesi çıkarılmaz; arşivi açıp tara'));
+  }
   else { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); if (u8.length >= 32) { const nOff = Number(dv.getBigUint64(12, true)), nLen = Number(dv.getBigUint64(20, true)); const hdrAt = 32 + nOff; info.sevenZip = { next: nOff, len: nLen }; if (hdrAt + 1 <= u8.length && u8[hdrAt] === 0x17) F.push(mk('arch_encrypted', 'low', 4, '7z başlığı sıkıştırılmış/şifreli olabilir', 'Üst başlık kodlanmış (EncodedHeader). Bu sıradan sıkıştırma da olabilir; AES parolası ancak içerik açılırken kesinleşir.', 'Arşivi güvenli ortamda aç.', [], 'obf', { basis: 'heuristic' })); } L.push(led('7z', '7z üst bilgi', 'partial', 'içerik açılmaz; arşivi açıp tara')); }
   return { findings: F, info, children: [], analyses: L };
 }
@@ -7857,6 +8162,43 @@ function mmReportText(r, srcName) {
   return L.join('\n');
 }
 /*#endregion modconv*/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const api = { qrRead, qrMake, qrPayload, mcReadCrashReport, mcCheckCompatibility, xorRecover, x86Decode, nativeAnalyze: natAnalyze, mzRead, mzWrite, mzData, mzCrc, MzError, javaScan, javaPlan, srcScan, srcPlan, srcLangOf, srcLangName, SRC_LANGS, srcObf, srcObfSupport, sigAudit, packAudit, peInspect, jarInspect, sigBrandMatch, ramScan, ramReportText, mcConvertPack, mcDetectPack, mcReportText, MC_VERS, MC_TEX_PREFIX, mcVer, mmAnalyze, mmConvert, mmReportText, methodMatrix, familyGroups, fuzzyCompare, ctph, confusableName, pdbPaths, trustSnapshot, trustNameKey, iocTree: collectIocTree, iocExport, SRC, REFS, DETECT, SKIP_LABELS, loadRulePack, scanFile, scanBuffer, archiveDownload: (result) => archiveDownloads.get(result), archiveTreeOf, openArchiveTree, hasArchiveTree: (result) => archiveTreeSources.has(result) || archiveSfxSources.has(result), diffResults, compareModes, flatTree, verdict, parsePE, parseClass, readZip, STR_RULES, MODES, AXES, version: '5.0.0', md5, EXT, obf: (u8, name, o) => obfRun(u8, name, o), obfKind, OBF_TOOLS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StatScan = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -9629,13 +9971,48 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Dosyanın UPX, VMProtect, Themida gibi bir paketleyici/koruyucuyla sarılıp sarılmadığını, .NET veya Java obfuscator izlerini bölüm adı, entropi, giriş noktası ve import kalıplarından çıkarır. Paketli olmak tek başına zararlı demek değildir. Dosya çalıştırılmaz. Tarayıcıda ve masaüstünde çalışır.': 'Works out whether a file is wrapped by a packer/protector such as UPX, VMProtect or Themida, and looks for .NET or Java obfuscator traces from section names, entropy, entry point and import patterns. Being packed alone does not mean malicious. The file is not run. Works in the browser and on the desktop.',
       'Dosyadaki URL, IP, alan adı, Discord webhook, Telegram bot, e-posta, cüzdan, kayıt defteri ve yol göstergelerini tek listede toplar; TXT/CSV/JSON/engelleme listesi olarak dışa aktarır. Token’lar maskelenir. Hiçbir adrese bağlanılmaz. Tarayıcıda ve masaüstünde çalışır.': 'Collects URLs, IPs, domains, Discord webhooks, Telegram bots, e-mails, wallets, registry keys and path indicators from a file into one list; exports TXT/CSV/JSON/blocklist. Tokens are masked. No address is contacted. Works in the browser and on the desktop.'
     });
+    Object.assign(EN, {
+      /* Kovan 1.2.7: Dosya Tepsisi, yan yana paneller, parola penceresi, MC tarama rozetleri */
+      'Dosya Tepsisi': 'File Tray', 'Dosya Tepsisi (Ctrl+Shift+D)': 'File Tray (Ctrl+Shift+D)',
+      'Dosya Tepsisi ({0} dosya)': 'File Tray ({0} files)',
+      "Dosya Tepsisi'ni aç": 'Open File Tray', 'Dosya Tepsisini kapat': 'Close File Tray',
+      'Dosyaları Tepsiye bırak': 'Drop files into the tray',
+      'StatScan ile tara ya da Jar Inspector, OCR, PE Inspector gibi bir araca gönder.': 'Scan with StatScan or send them to a tool such as Jar Inspector, OCR or PE Inspector.',
+      'Dosyaları pencereye sürükleyip bırak ya da aşağıdan bir araç seç. Dosyalar yalnızca bellekte tutulur, hiçbir yere gönderilmez.': 'Drag and drop files onto the window or pick a tool below. Files are kept in memory only and are never sent anywhere.',
+      'Tepsideki dosyalar': 'Files in tray',
+      'Tümünü StatScan ile tara': 'Scan all with StatScan', 'StatScan ile tara': 'Scan with StatScan',
+      'Temizle': 'Clear', 'Gizle': 'Hide', 'Gönderilecek araç': 'Tool to send to',
+      '{0} dosyasını tepsiye kaldır': 'Remove {0} from the tray', '{0} dosya tepsiye eklendi': '{0} file(s) added to the tray',
+      'Henüz dosya yok. Pencereye bir dosya sürükle ya da dosya seç.': 'No files yet. Drag a file onto the window or pick a file.',
+      'Bu araç şu anda kullanılamıyor.': 'This tool is currently unavailable.', 'Dosya araca aktarılamadı.': 'Could not hand the file to the tool.',
+      'StatScan bu pencerede açılamadı.': 'StatScan could not be opened in this window.', 'Tarama başlatılamadı.': 'Could not start the scan.',
+      'Yan yana panelleri aç': 'Open side-by-side panels', 'Yan yana panelleri kapat': 'Close side-by-side panels',
+      'Yan yana paneller (yan yana aç)': 'Side-by-side panels', 'Panelleri yeniden boyutlandır': 'Resize panels', 'Kapat ×': 'Close ×',
+      'Parola korumalı arşiv': 'Password-protected archive', 'Parola korumalı arşiv (WinZip AES)': 'Password-protected archive (WinZip AES)',
+      'Bu arşiv parolayla şifrelenmiş. Parolayı biliyorsan gir; arşiv bu cihazdan çıkmadan çözülüp taranır.': 'This archive is encrypted with a password. Enter it if you know it; the archive is decrypted and scanned without leaving this device.',
+      'Parola yanlış.': 'Wrong password.', 'Arşiv parolası': 'Archive password', 'Parola deneniyor…': 'Trying password…',
+      'Parola korumalı RAR arşivi': 'Password-protected RAR archive', 'RAR arşivleri uygulama içinde çözülemez.': 'RAR archives cannot be extracted inside the app.',
+      'Arşivi başka bir araçla (ör. 7-Zip) parolayla çıkarıp dosyaları buraya bırakırsan StatScan içeriği tarar.': 'Extract the archive with another tool (e.g. 7-Zip) using the password and drop the files here; StatScan will scan their contents.',
+      'StatScan taraması': 'StatScan scan', 'Temiz': 'Clean', 'Şüpheli': 'Suspicious', 'Taranmadı': 'Not scanned',
+      'Sunucu dosyalarını StatScan ile tara': 'Scan server files with StatScan', 'Yeniden tara': 'Rescan',
+      'Derlenen JAR’ı StatScan ile tara': 'Scan the built JAR with StatScan',
+      'Dosyanın güvenlik taraması': 'File security scan', 'Bulgu': 'Findings', 'Tarama başarısız.': 'Scan failed.',
+      'Dönüştürülmüş dosyanın güvenlik taraması': 'Security scan of the converted file',
+      'Derlenen JAR’ın güvenlik taraması': 'Security scan of the built JAR',
+      '{0} bulgu': '{0} findings',
+      'Başlat': 'Start', 'Durdur': 'Stop', 'Yeniden başlat': 'Restart', 'Kapalı': 'Stopped', 'Klasörü aç': 'Open folder',
+      'Başlatılıyor…': 'Starting…', 'Çalışıyor': 'Running', 'Kaydediliyor ve duruyor…': 'Saving and stopping…',
+      'Kurulumdan önce': 'Before installing, open the', 'bağlantısını açabilirsin.': '.',
+      'Fabric/Quilt: fabric-api ve fabricloader sürüm aralıkları değiştirilmedi.': 'Fabric/Quilt: fabric-api and fabricloader version ranges were not changed.',
+      'Derlenmiş kod ({0} sınıf) hedef sürümün Minecraft/Loader API’siyle derlenmedi. Bu araç yalnızca bildirimi günceller; modun hedef sürümde ÇALIŞACAĞINI GARANTİ ETMEZ. Gerçek taşıma için kaynak kodun yeniden derlenmesi gerekir.': 'Compiled code ({0} classes) was not compiled against the target Minecraft/Loader API. This tool only updates the manifest; it does NOT GUARANTEE the mod will WORK on the target version. A real port requires recompiling the source code.'
+    });
     /*#end-en-sectools*/
     let lang = 'tr'; try { if (localStorage.getItem('kovan.lang') === 'en') lang = 'en'; } catch (e) { /* depolama yok */ }
     function lookup(k) { return Object.prototype.hasOwnProperty.call(EN, k) ? EN[k] : undefined; }
     function fill(s, a) { return s.replace(/\{(\d+)\}/g, (m, i) => (a[+i] !== undefined ? a[+i] : m)); }
     function KLt(key, ...a) { return fill(lang === 'en' && lookup(key) !== undefined ? lookup(key) : key, a); }
     /* degiskenli motor iletileri: sablon eslemesi */
-    const PAT = [[/^public tür "(.+)" dosya adıyla \("(.+)\.java"\) aynı olmalı; javac bu dosyayı reddeder\.$/, 'public tür "{0}" dosya adıyla ("{1}.java") aynı olmalı; javac bu dosyayı reddeder.'], [/^(.+): (main static değil|main public değil) \(klasik başlatıcı public static void main ister\)\.$/, '{0}: {1} (klasik başlatıcı public static void main ister).', (m) => [m[1], KLt(m[2])]], [/^Aynı sınıf iki dosyada: (.+)$/, 'Aynı sınıf iki dosyada: {0}'], [/^JDK 17 veya üstü gerekir \(bulunan: (.+)\)$/, 'JDK 17 veya üstü gerekir (bulunan: {0})']];
+    const PAT = [[/^public tür "(.+)" dosya adıyla \("(.+)\.java"\) aynı olmalı; javac bu dosyayı reddeder\.$/, 'public tür "{0}" dosya adıyla ("{1}.java") aynı olmalı; javac bu dosyayı reddeder.'], [/^(.+): (main static değil|main public değil) \(klasik başlatıcı public static void main ister\)\.$/, '{0}: {1} (klasik başlatıcı public static void main ister).', (m) => [m[1], KLt(m[2])]], [/^Aynı sınıf iki dosyada: (.+)$/, 'Aynı sınıf iki dosyada: {0}'], [/^JDK 17 veya üstü gerekir \(bulunan: (.+)\)$/, 'JDK 17 veya üstü gerekir (bulunan: {0})'], [/^Derlenmiş kod \((\d+) sınıf\) hedef sürümün Minecraft\/Loader API'siyle derlenmedi\. Bu araç yalnızca bildirimi günceller; modun hedef sürümde ÇALIŞACAĞINI GARANTİ ETMEZ\. Gerçek taşıma için kaynak kodun yeniden derlenmesi gerekir\.$/, 'Derlenmiş kod ({0} sınıf) hedef sürümün Minecraft/Loader API’siyle derlenmedi. Bu araç yalnızca bildirimi günceller; modun hedef sürümde ÇALIŞACAĞINI GARANTİ ETMEZ. Gerçek taşıma için kaynak kodun yeniden derlenmesi gerekir.', (m) => [m[1]]]];
     function tr(s) {
       if (lang !== 'en') return s; const k = s.trim(); if (!k) return s; let v = lookup(k);
       if (v === undefined) for (const [re, tpl, args] of PAT) { if (!tpl) continue; const m = re.exec(k); if (m) { v = fill(lookup(tpl) !== undefined ? lookup(tpl) : tpl, args ? args(m) : m.slice(1)); break; } }
@@ -9648,7 +10025,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let obs = null;
     function attach() {
       document.documentElement.lang = lang; if (lang !== 'en' || obs) return;
-      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-fotokirp, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-peinspect, #app-jarinspect, #app-startup, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
+      const roots = [...document.querySelectorAll('.side, #app-home, #settings, #pal, #tray, #tray-overlay, #pass-dlg, #app-mccreator, #split-head-a, #split-head-b, #app-texpack, #app-modconv, #app-mccompat, #app-ocr, #app-fotokirp, #app-translater, #app-mc-server, #app-file-holder, #app-screenshot-archive, #app-qr, #app-mccrash, #app-compiler, #app-obfuscate, #app-imza, #app-paketleyici, #app-ioc, #app-exedump, #app-xorcozucu, #app-peinspect, #app-jarinspect, #app-startup, #app-ramanaliz, #app-lolcounter, section[id^="app-c-"], #skip, #cp-ready')];
       obs = new MutationObserver((recs) => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'characterData') { if (!SKIP.has(r.target.parentNode && r.target.parentNode.tagName)) walk(r.target); } else if (r.type === 'attributes') fixAttrs(r.target); } });
       for (const r of roots) { walk(r); obs.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR }); }
     }
@@ -9656,6 +10033,48 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return { t, tr, attach, set, get lang() { return lang; } };
   })();
   const KT = KL.t;
+  /* ---- StatScan guvenlik taramasi: MC araclarinin indirdigi/urettigi JAR'lar icin ortak rozet ---- */
+  const kovanScanCache = new Map();
+  function kovanScanBytes(bytes) {
+    if (bytes instanceof Uint8Array) return bytes;
+    if (ArrayBuffer.isView(bytes)) return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    try { return new Uint8Array(bytes || []); } catch (e) { return new Uint8Array(0); }
+  }
+  async function kovanScanRun(name, bytes) {
+    const u8 = kovanScanBytes(bytes);
+    const nm = String(name || 'dosya');
+    const key = nm + ':' + u8.length + ':' + (StatScan && typeof StatScan.md5 === 'function' ? StatScan.md5(u8) : '');
+    if (kovanScanCache.has(key)) return kovanScanCache.get(key);
+    let out;
+    try {
+      const api = window.StatScan && window.StatScan.scanFile;
+      if (typeof api !== 'function') throw new Error('engine');
+      const r = await api.call(window.StatScan, { name: nm, size: u8.length, data: u8 }, { mode: 'normal', timeLimitMs: 8000 });
+      const unscanned = !r || r.verdict === 'Taranamadı' || r.type === 'Taranamadı';
+      const score = r && Number.isFinite(r.score) ? r.score : 0;
+      const findings = (!r || !Array.isArray(r.findings) ? [] : r.findings).filter((f) => f && f.sev !== 'info' && f.w > 0).sort((a, b) => b.w - a.w);
+      const band = unscanned ? 'unknown' : (score >= 30 || findings.some((f) => f.sev === 'high') ? 'suspicious' : 'clean');
+      out = { name: nm, size: u8.length, band, score, findings: findings.length, sha256: (r && r.sha256) || '', partial: !!(r && r.partial) };
+    } catch (e) {
+      out = { name: nm, size: u8.length, band: 'unknown', score: 0, findings: 0, error: String((e && e.message) || e).slice(0, 160) };
+    }
+    kovanScanCache.set(key, out);
+    return out;
+  }
+  function kovanScanRender(box, state) {
+    if (!box) return;
+    box.replaceChildren();
+    box.hidden = !state;
+    if (!state) return;
+    const label = KT(box.dataset.label || 'Dosyanın güvenlik taraması');
+    const band = state.band || 'pending';
+    const badge = h('span', { class: 'mc-scan-badge', 'data-band': band },
+      state.band ? KT(state.band === 'suspicious' ? 'Şüpheli' : state.band === 'clean' ? 'Temiz' : 'Taranmadı') : KT('Taranıyor…'));
+    box.append(h('span', { class: 'mc-scan-label' }, label + ': '), badge);
+    if (state.band && state.band !== 'unknown') box.append(' ', h('span', { class: 'mc-scan-score' }, String(state.score || 0) + '/100'));
+    if (state.band === 'suspicious' && state.findings) box.append(' · ', h('span', { class: 'mc-scan-note' }, KT('{0} bulgu', state.findings)));
+    if (state.error) box.title = state.error; else box.removeAttribute('title');
+  }
   function pageHeading(title, area, tail) {
     const captions = {
       Compiler: ['Source', 'Compiler', 'Source', 'Compiler'],
@@ -9676,7 +10095,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.2.6';
+  const KOVAN_VER = '1.2.7';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -9735,8 +10154,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       field('Proje dosyaları', fileList), source);
     const buildLog = h('pre');
     const logBox = h('details', { class: 'cv-sec', hidden: true }, h('summary', {}, KT('Derleme çıktısı')), buildLog);
+    const scanBox = h('div', { class: 'mccreate-scan', hidden: true });
+    scanBox.dataset.label = 'Derlenen JAR’ın güvenlik taraması';
     const output = h('div', { class: 'mccreate-output', hidden: true },
-      h('div', { class: 'cv-actions' }, zip, build, jar), preview, logBox);
+      h('div', { class: 'cv-actions' }, zip, build, jar), scanBox, preview, logBox);
     const form = h('form', { class: 'mccreate-form cv-sec' },
       field('Kayıtlı projeler', projects), fields, h('div', { class: 'cv-actions' }, send), status);
     root.append(form, output);
@@ -9753,7 +10174,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     };
     const say = message => { status.textContent = message ? KT(message) : ''; };
     const showError = code => say(Object.hasOwn(errors, code) ? errors[code] : 'Bu işlem tamamlanamadı.');
-    let workspace = { active: -1, projects: [] }, files = [], artifact, busy = true, dirty = false, canSave = true;
+    let workspace = { active: -1, projects: [] }, files = [], artifact, busy = true, dirty = false, canSave = true, scanSeq = 0;
     const project = () => workspace.projects[workspace.active]?.project;
     const legacy = () => Boolean(project() && !project().preset);
 
@@ -9787,6 +10208,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       for (const [key, control] of Object.entries(features)) control.checked = p?.preset?.features.includes(key) ?? key === 'welcome';
       artifact = undefined;
       dirty = false;
+      scanSeq++;
+      kovanScanRender(scanBox, null);
       buildLog.textContent = '';
       logBox.hidden = true;
       files = [];
@@ -9877,6 +10300,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     build.addEventListener('click', () => run(async () => {
       artifact = undefined;
+      scanSeq++;
+      kovanScanRender(scanBox, null);
       buildLog.textContent = '';
       logBox.hidden = true;
       say('JAR derleniyor… İlk derlemede Java, Gradle ve bağımlılıklar indirilir.');
@@ -9890,6 +10315,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         artifact = result;
         say('JAR hazır.');
         downloadJar();
+        const token = ++scanSeq;
+        scanBox.dataset.label = KT('Derlenen JAR’ın güvenlik taraması');
+        kovanScanRender(scanBox, {});
+        kovanScanRun(result && result.name, result && result.bytes).then((info) => { if (token === scanSeq) kovanScanRender(scanBox, info); });
       }
     }));
     jar.addEventListener('click', downloadJar);
@@ -10433,6 +10862,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     let timer;
     let announce = null;
     let previousProfiles = '';
+    const scans = new Map();
     const messages = {
       unsupported,
       busy: 'Başka bir sunucu işlemi sürüyor. Çalışan sunucuyu önce durdur.',
@@ -10482,9 +10912,48 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       }
     }
 
+    function normalizeScan(result) {
+      const n = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+      const band = result.band === 'suspicious' || result.band === 'clean' ? result.band : 'unknown';
+      return { band, worst: n(result.worst), suspicious: n(result.suspicious), clean: n(result.clean), failed: n(result.failed), scanned: n(result.scanned) };
+    }
+    function requestScans() {
+      if (typeof host.mcServerScan !== 'function' || !state) return false;
+      const names = new Set((state.profiles || []).map((p) => p.name));
+      for (const key of [...scans.keys()]) if (!names.has(key)) scans.delete(key);
+      let started = false;
+      for (const server of state.profiles) {
+        if (scans.has(server.name)) continue;
+        scans.set(server.name, { status: 'scanning' });
+        started = true;
+        Promise.resolve().then(() => host.mcServerScan(server.name)).then((result) => {
+          scans.set(server.name, result && result.ok ? { status: 'done', info: normalizeScan(result) } : { status: 'error' });
+          if (!root.hidden && state) draw();
+        }).catch(() => {
+          scans.set(server.name, { status: 'error' });
+          if (!root.hidden && state) draw();
+        });
+      }
+      return started;
+    }
+    function scanBadge(server) {
+      if (typeof host.mcServerScan !== 'function') return null;
+      const scan = scans.get(server.name);
+      if (!scan) return null;
+      const info = scan.info;
+      const band = scan.status === 'done' ? info.band : scan.status === 'error' ? 'unknown' : 'pending';
+      const text = scan.status === 'done' ? KT(band === 'suspicious' ? 'Şüpheli' : band === 'clean' ? 'Temiz' : 'Taranmadı')
+        : scan.status === 'error' ? KT('Taranmadı') : KT('Taranıyor…');
+      if (band === 'pending') return h('span', { class: 'mc-scan-badge', 'data-band': 'pending', title: 'StatScan' }, text);
+      const parts = ['StatScan'];
+      if (scan.status === 'done') { parts.push(info.worst + '/100'); if (info.scanned) parts.push(info.scanned + (KL.lang === 'en' ? ' files' : ' dosya')); }
+      return h('span', { class: 'mc-scan-badge', 'data-band': band, title: parts.join(' · ') }, text);
+    }
     function draw() {
       folder.textContent = state.root;
-      const view = JSON.stringify([state.profiles, state.active, action]);
+      const scanView = typeof host.mcServerScan === 'function'
+        ? [...scans].map(([k, v]) => [k, v.status, v.info ? v.info.band + ':' + v.info.worst + ':' + v.info.suspicious : '']) : [];
+      const view = JSON.stringify([state.profiles, state.active, action, scanView]);
       if (view !== previousProfiles) {
         previousProfiles = view;
         profileList.replaceChildren();
@@ -10510,7 +10979,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
             'Sunucu Geri Dönüşüm Kutusu’na taşındı.'));
           profileList.append(h('article', { class: 'mcserver-profile' }, h('div', {},
             h('b', {}, server.name), h('p', { class: 'cv-file' }, types[server.type] + ' · ' + server.version + ' · ' +
-              server.min / 1024 + '–' + server.max / 1024 + ' GB · ' + KT(status))),
+              server.min / 1024 + '–' + server.max / 1024 + ' GB · ' + KT(status)), scanBadge(server)),
             h('div', { class: 'cv-actions' }, play, restart, show, remove)));
         }
       }
@@ -10541,6 +11010,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         }
         state = result;
         draw();
+        if (requestScans()) draw();
       } catch { notice.textContent = KT(messages.operation); }
       finally { reading = false; }
     }
@@ -11592,6 +12062,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const MAXB = 700 * 1048576;
     function build(root, cfg) {
       const st = { file: null, det: null, busy: false, out: null };
+      let scanSeq = 0;
+      const scanBox = h('div', { class: 'mccreate-scan', hidden: true });
+      scanBox.dataset.label = 'Dönüştürülmüş dosyanın güvenlik taraması';
       const live = h('p', { class: 'cv-live', role: 'status', 'aria-live': 'polite' });
       const name = h('b', { class: 'cv-fname' }, 'Dosya seçilmedi');
       const input = h('input', { type: 'file', accept: cfg.accept, hidden: true, id: cfg.id + '-file' });
@@ -11609,6 +12082,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const setLive = (t) => { live.textContent = t; };
       async function load(f) {
         st.file = null; st.det = null; res.hidden = true; res.textContent = ''; info.hidden = true; go.disabled = true; st.out = null;
+        scanSeq++; kovanScanRender(scanBox, null);
         if (!f) return; name.textContent = f.name + ' (' + fmt(f.size) + ')';
         if (f.size > (cfg.maxBytes || MAXB)) { setLive(KT('Dosya çok büyük ({0}); sınır {1}.', fmt(f.size), fmt(cfg.maxBytes || MAXB))); return; }
         setLive('Okunuyor…'); let u8; try { u8 = new Uint8Array(await f.arrayBuffer()); } catch (e) { setLive('Dosya okunamadı.'); return; }
@@ -11628,7 +12102,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const btns = h('div', { class: 'cv-actions' });
         if (r.out) { const b = h('button', { type: 'button', class: 'cv-btn cv-primary' }, KT('Dönüştürülmüş dosyayı indir ({0})', r.name)); b.addEventListener('click', () => saveBlob(r.name, new Blob([r.out], { type: cfg.mime }))); btns.append(b); }
         const rb = h('button', { type: 'button', class: 'cv-btn' }, 'Raporu indir (.md)'); rb.addEventListener('click', () => saveBlob(st.file.f.name.replace(/\.[^.]+$/, '') + '-' + sDst.value + '-rapor.md', new Blob([rep], { type: 'text/markdown' }))); btns.append(rb);
-        res.append(h('h2', {}, r.out ? 'Dönüştürme tamamlandı' : 'Çıktı üretilmedi'), h('ul', { class: 'cv-sum' }, sum.map((t) => h('li', {}, t))), btns);
+        res.append(h('h2', {}, r.out ? 'Dönüştürme tamamlandı' : 'Çıktı üretilmedi'), h('ul', { class: 'cv-sum' }, sum.map((t) => h('li', {}, t))), btns, scanBox);
+        if (r.out) {
+          const token = ++scanSeq;
+          scanBox.dataset.label = KT('Dönüştürülmüş dosyanın güvenlik taraması');
+          kovanScanRender(scanBox, {});
+          kovanScanRun(r.name || st.file.f.name, r.out).then((info) => { if (token === scanSeq && !res.hidden) kovanScanRender(scanBox, info); });
+        } else { scanSeq++; kovanScanRender(scanBox, null); }
         for (const [t, list, cls] of cfg.sections(r.report)) if (list.length) res.append(h('details', { class: 'cv-sec ' + (cls || '') }, h('summary', {}, KT(t) + ' (' + list.length + ')'), h('ul', {}, list.slice(0, 200).map((x) => h('li', {}, x)), list.length > 200 ? h('li', {}, KT('… ve {0} tane daha (raporda tamamı var)', list.length - 200)) : null)));
         setLive(r.out ? 'Bitti. Orijinal dosya değiştirilmedi; çıktı yeni bir dosyadır.' : 'Değiştirilecek bir şey bulunamadı.');
       }
@@ -14852,7 +15332,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     function makeToolCard(m) {
       const c = mk('button', { type: 'button', class: 'toolcard', 'data-open': m.id }, '<span class="ic">' + svg(m.icon) + '</span><h3></h3><span class="row"><span class="chip">' + (m.beta ? 'Beta' : 'Hazır') + (m.ver ? ' · v' + m.ver : '') + '</span><span>Aç →</span></span>');
-      c.querySelector('h3').textContent = m.name; c.addEventListener('click', () => go(m.id));
+      c.querySelector('h3').textContent = m.name; c.addEventListener('click', (e) => { if (e.shiftKey && splitLive()) { e.preventDefault(); if (split.active === 'b') go(m.id); else if (m.id !== current) setPaneB(m.id); return; } go(m.id); });
       return c;
     }
     for (const m of MODULES) {
@@ -15133,27 +15613,127 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       target.tabIndex = -1;
       target.focus({ preventScroll });
     }
+    /* ---- yan yana paneller: durum + yonlendirme (tek panel varsayilani degismez) ---- */
+    const stage = $('#content'), splitKey = 'kovan.panels';
+    const split = { on: false, b: 'statscan', ratio: 0.5, active: 'a' };
+    try { const saved = JSON.parse(LS.get(splitKey) || 'null'); if (saved && typeof saved === 'object') { split.on = !!saved.on; if (typeof saved.b === 'string' && ids.includes(saved.b)) split.b = saved.b; const r = Number(saved.ratio); if (Number.isFinite(r)) split.ratio = Math.min(0.75, Math.max(0.25, r)); if (saved.active === 'b') split.active = 'b'; } } catch (e) { /* bozuk kayit varsayilani korur */ }
+    const saveSplit = () => LS.set(splitKey, JSON.stringify({ on: split.on, b: split.b, ratio: Math.round(split.ratio * 100) / 100, active: split.active }));
+    const wideMQ = matchMedia('(min-width: 900px)');
+    const splitLive = () => split.on && wideMQ.matches && !!current && current !== 'orbit';
+    const splitEls = { a: $('#split-head-a'), b: $('#split-head-b'), bar: $('#split-bar'), x: $('#split-close-b'), btn: $('#side-split') };
+    const routeTitle = (x) => (x === 'home' ? 'Home' : x === 'all' ? allTitle : x.startsWith('c-') ? KT(CATS.find((c) => 'c-' + c[0] === x)[1]) : KT(MODULES.find((m) => m.id === x).name));
+    function updateSplitUI() {
+      const live = splitLive();
+      stage.classList.toggle('split', live);
+      if (live) stage.style.setProperty('--split', String(split.ratio));
+      splitEls.a.hidden = !live; splitEls.b.hidden = !live; splitEls.bar.hidden = !live;
+      splitEls.bar.tabIndex = live ? 0 : -1;
+      splitEls.btn.setAttribute('aria-pressed', live ? 'true' : 'false');
+      if (live) {
+        splitEls.a.querySelector('.split-title').textContent = routeTitle(current);
+        splitEls.b.querySelector('.split-title').textContent = routeTitle(split.b);
+        splitEls.a.classList.toggle('active', split.active !== 'b');
+        splitEls.b.classList.toggle('active', split.active === 'b');
+        splitEls.bar.setAttribute('aria-valuenow', String(Math.round(split.ratio * 100)));
+      }
+    }
+    function applyRoutes() {
+      const live = splitLive(), bId = live ? split.b : null;
+      orbit.hidden = current !== 'orbit';
+      for (const x of ids) {
+        const v = $('#app-' + x); if (!v) continue;
+        const isA = x === current, isB = x === bId && x !== current;
+        v.hidden = current === 'orbit' ? true : !(isA || isB);
+        if (live && isA) v.dataset.pane = 'a'; else if (live && isB) v.dataset.pane = 'b'; else delete v.dataset.pane;
+      }
+      const navRoute = current === 'orbit' ? 'orbit' : (live && split.active === 'b' ? split.b : current);
+      for (const x of ids) { const l = linkOf[x]; if (!l) continue; if (x === navRoute) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); }
+      const pl = parentOf(navRoute); if (pl && linkOf[pl]) linkOf[pl].setAttribute('aria-current', 'page');
+      updateSplitUI();
+      document.title = (current === 'orbit' ? 'Orbit' : routeTitle(navRoute)) + ' · ' + APP;
+    }
+    function setPaneB(route) {
+      if (!ids.includes(route) || route === current || route === 'orbit') return;
+      split.b = route; saveSplit(); applyRoutes();
+      const view = $('#app-' + route); focusView(view, true);
+      if (route === 'home') startTyping();
+    }
+    function toggleSplit() {
+      if (!wideMQ.matches || current === 'orbit') return;
+      split.on = !split.on;
+      if (split.on) { if (!split.b || split.b === current) split.b = current === 'statscan' ? 'jarinspect' : 'statscan'; split.active = 'a'; }
+      else split.active = 'a';
+      saveSplit(); applyRoutes();
+    }
     function render(id) {
       if (id === current) return;
       const previous = current;
       current = id;
-      orbit.hidden = id !== 'orbit';
       flight();
-      for (const x of ids) { const v = $('#app-' + x); if (v) v.hidden = x !== id; const l = linkOf[x]; if (l) { if (x === id) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); } }
+      if (id !== 'orbit' && split.b === id) { split.b = previous && previous !== 'orbit' && previous !== id && ids.includes(previous) ? previous : (id === 'statscan' ? 'home' : 'statscan'); saveSplit(); }
+      applyRoutes();
       if (id === 'orbit') {
-        document.title = 'Orbit · ' + APP;
         window.scrollTo(0, 0);
         if (previous) focusView(orbit, true);
         return;
       }
       if (previous === 'orbit' || id === 'all' || id === 'home') window.scrollTo(0, 0);
       focusView($('#app-' + id), true);
-      const pl = parentOf(id); if (pl && linkOf[pl]) linkOf[pl].setAttribute('aria-current', 'page');
-      document.title = (id === 'home' ? 'Home' : id === 'all' ? allTitle : id.startsWith('c-') ? KT(CATS.find((c) => 'c-' + c[0] === id)[1]) : KT(MODULES.find((m) => m.id === id).name)) + ' · ' + APP; if (id === 'home') startTyping();
+      if (id === 'home') startTyping();
     }
-    function go(id) { if (id === current) return; if (location.hash !== '#/' + id) location.hash = '#/' + id; else render(id); }
+    function go(id) {
+      if (typeof id !== 'string' || !ids.includes(id)) return;
+      if (splitLive() && split.active === 'b' && id !== current) {
+        if (id === split.b) return;
+        split.b = id; saveSplit(); applyRoutes();
+        const view = $('#app-' + id); focusView(view, true);
+        if (id === 'home') startTyping();
+        return;
+      }
+      if (id === current) return;
+      if (location.hash !== '#/' + id) location.hash = '#/' + id; else render(id);
+    }
     window.addEventListener('hashchange', () => { const r = parse(); if (r) render(r); });
-    for (const box of [nav, ownerBox]) box.addEventListener('click', (e) => { const a = e.target.closest('a[data-route]'); if (!a) return; e.preventDefault(); if (a.dataset.route === current) focusView($('#app-' + current), true); else go(a.dataset.route); });
+    for (const box of [nav, ownerBox]) box.addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-route]'); if (!a) return; e.preventDefault();
+      const route = a.dataset.route;
+      if (splitLive() && split.active === 'b' && route !== current) { if (route !== split.b) setPaneB(route); else focusView($('#app-' + route), true); return; }
+      if (route === current) focusView($('#app-' + current), true); else go(route);
+    });
+    stage.addEventListener('pointerdown', (e) => {
+      if (!splitLive()) return;
+      const sec = e.target.closest('section[data-pane]'); if (!sec) return;
+      const pane = sec.dataset.pane;
+      if (pane === 'b' && split.active !== 'b') { split.active = 'b'; saveSplit(); applyRoutes(); }
+      else if (pane === 'a' && split.active !== 'a') { split.active = 'a'; saveSplit(); applyRoutes(); }
+    }, true);
+    splitEls.btn.addEventListener('click', toggleSplit);
+    splitEls.x.addEventListener('click', () => { split.on = false; split.active = 'a'; saveSplit(); applyRoutes(); if (current) focusView($('#app-' + current), true); });
+    splitEls.bar.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !splitLive()) return;
+      e.preventDefault();
+      try { splitEls.bar.setPointerCapture(e.pointerId); } catch (err) { /* sentetik olay */ }
+      splitEls.bar.classList.add('drag');
+      const move = (ev) => {
+        const r = stage.getBoundingClientRect(); if (!r.width) return;
+        split.ratio = Math.min(0.75, Math.max(0.25, (ev.clientX - r.left) / r.width));
+        stage.style.setProperty('--split', String(split.ratio));
+        splitEls.bar.setAttribute('aria-valuenow', String(Math.round(split.ratio * 100)));
+      };
+      const up = () => { splitEls.bar.classList.remove('drag'); splitEls.bar.removeEventListener('pointermove', move); splitEls.bar.removeEventListener('pointerup', up); splitEls.bar.removeEventListener('pointercancel', up); saveSplit(); };
+      splitEls.bar.addEventListener('pointermove', move); splitEls.bar.addEventListener('pointerup', up); splitEls.bar.addEventListener('pointercancel', up);
+    });
+    splitEls.bar.addEventListener('keydown', (e) => {
+      if (!splitLive()) return;
+      const step = e.key === 'ArrowLeft' ? -0.04 : e.key === 'ArrowRight' ? 0.04 : 0;
+      if (!step && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      split.ratio = e.key === 'Home' ? 0.25 : e.key === 'End' ? 0.75 : Math.min(0.75, Math.max(0.25, split.ratio + step));
+      stage.style.setProperty('--split', String(split.ratio));
+      splitEls.bar.setAttribute('aria-valuenow', String(Math.round(split.ratio * 100)));
+      saveSplit();
+    });
+    wideMQ.addEventListener('change', () => { if (current) applyRoutes(); });
     $('#skip').addEventListener('click', (e) => { e.preventDefault(); focusView($('#app-' + current)); });
     /* harf harf yazma animasyonu: yalnizca ilk acilista bir kez; hareket azaltma tercihinde dogrudan gosterilir */
     const tw = $('#tw'); const typed = tw.querySelector('.typed'); let played = false, raf = 0;
@@ -15276,7 +15856,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       g3.append(sRow('auto', 'Açılışta güncellemeyi denetle', 'Uygulama açıldıktan kısa süre sonra imzalı güncelleme var mı bakar. Paket imzası her durumda doğrulanır.', swAuto), sRow('check', 'Güncellemeleri denetle', '', chk)); body.append(g3);
       for (const c of [swLogin, swMin, swAuto, chk, swExp, swCls]) c.disabled = true;
       const g4 = sSec('Veri'); const rst = mk('button', { type: 'button', id: 'st-reset' }, 'Kovan tercihlerini sıfırla'); let rT = 0;
-      rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
+      rst.addEventListener('click', () => { if (!rst.dataset.arm) { rst.dataset.arm = '1'; rst.textContent = 'Emin misin? Tekrar tıkla'; rT = setTimeout(() => { delete rst.dataset.arm; rst.textContent = 'Kovan tercihlerini sıfırla'; }, 4000); return; } clearTimeout(rT); try { if (window.KovanScale) window.KovanScale.set(100); } catch (e) { /* yoksay */ } try { for (const k of ['kovan.user', 'kovan.scale', 'kovan.collapsed', 'kovan.typing', 'kovan.fx', 'kovan.lang', 'kovan.palette', 'kovan.panels', 'statscan-theme']) localStorage.removeItem(k); } catch (e) { /* yoksay */ } location.reload(); });
       g4.append(sRow('reset', 'Tercihleri sıfırla', 'Tema, kenar çubuğu, kullanıcı adı ve animasyon tercihlerini siler. Tarama sonuçlarına ve dosyalarına dokunmaz.', rst)); body.append(g4);
       const g5 = sSec('Hakkında'); const ab = mk('ul', { class: 'sabout' }); for (const [k, v] of [['Kovan', KOVAN_VER], ['StatScan', StatScan.version || ''], ['Çalışma biçimi', host ? 'Masaüstü uygulaması' : 'Tarayıcı sayfası']]) { const li = mk('li', {}, '<b></b><span></span>'); li.firstChild.textContent = k; li.lastChild.textContent = v; ab.append(li); } g5.append(ab); try { KovanAccess.mountSettings(g5, ab); } catch (e) { /* yalnizca masaustu */ } body.append(g5);
       async function hostSet(k, c) { const nt = k === 'explorerMenu' ? exNote : k === 'classicMenu' ? clNote : stNote; c.disabled = true; nt.hidden = true; try { const r = await host.settingsSet(k, c.checked); if (r && r.error) { c.checked = !c.checked; nt.hidden = false; nt.textContent = r.message || 'Ayar uygulanamadı.'; } else { hostFill(r); if (k === 'classicMenu') { clNote.hidden = false; clNote.textContent = 'Değişikliğin görünmesi için Windows Gezgini’ni yeniden başlat (Görev Yöneticisi > Windows Gezgini > Yeniden başlat) ya da oturumu kapatıp aç.'; } } } catch (e) { c.checked = !c.checked; nt.hidden = false; nt.textContent = 'Ayar uygulanamadı: ' + (e && e.message ? e.message : e); } if (k === 'explorerMenu' || k === 'classicMenu') c.disabled = false; syncMin(); }
@@ -15296,6 +15876,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const c = [{ label: KT('Home’a git'), hint: KT('Sayfa'), run: () => go('home') }];
       for (const m of MODULES) { if (m.owner && !ownerOn) continue; c.push({ label: KT('{0} aracını aç', KT(m.name)), hint: KT('Araç'), run: () => go(m.id) }); for (const a of m.actions || []) c.push({ label: KT(a.label), hint: KT('Komut'), run: a.run }); }
       c.push({ label: KT('Temayı değiştir (açık/koyu)'), hint: KT('Komut'), run: () => $('#theme').click() }, { label: KT(app.classList.contains('collapsed') ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'), hint: KT('Komut'), run: () => setCollapsed(!app.classList.contains('collapsed'), true) }, { label: KT('Kullanıcı adını değiştir'), hint: KT('Komut'), run: editName }, { label: KT('Ayarlar'), hint: 'Ctrl ,', run: openSettings });
+      c.push({ label: KT(trayOpen ? 'Dosya Tepsisini kapat' : "Dosya Tepsisi'ni aç"), hint: 'Ctrl Shift D', run: () => { if (trayOpen) closeTray(true); else openTray(); } }, { label: KT(split.on ? 'Yan yana panelleri kapat' : 'Yan yana panelleri aç'), hint: KT('Komut'), run: toggleSplit });
       if (window.KovanFlow && window.KovanFlow.supported) c.push({ label: KT('Uygulama Akışı: düzenle'), hint: KT('Komut'), run: () => window.KovanFlow.openManage() });
       return c;
     }
@@ -15620,6 +16201,133 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       reduceMQ.addEventListener('change', request);
       return reset;
     })();
+
+    /* ---- Dosya Tepsisi: pencereye birakilan dosyalari topla, tek tikla araca gonder ---- */
+    const trayEl = $('#tray'), trayBtn = $('#side-tray'), trayList = $('#tray-list'), trayOverlay = $('#tray-overlay');
+    const trayFiles = []; let trayOpen = false, shellToastT = 0;
+    function shellToast(m) { const old = document.querySelector('.toast'); if (old && old.dataset.shell === '1') old.remove(); const t = mk('div', { class: 'toast', role: 'status' }); t.dataset.shell = '1'; t.textContent = m; document.body.append(t); clearTimeout(shellToastT); shellToastT = setTimeout(() => t.remove(), 3200); }
+    const TRAY_DESTS = [
+      { id: 'statscan', label: 'StatScan ile tara', route: 'statscan' },
+      { id: 'jarinspect', label: 'Jar Inspector', route: 'jarinspect', input: '#ji-file' },
+      { id: 'mccompat', label: 'Mod & Plugin Compatibility Checker', route: 'mccompat', input: '#mcc-files', multiple: true },
+      { id: 'modconv', label: 'Mod Version Editor', route: 'modconv', input: '#modconv-file' },
+      { id: 'texpack', label: 'Texture Pack Converter', route: 'texpack', input: '#texpack-file' },
+      { id: 'mccrash', label: 'Crash Report Reader', route: 'mccrash', input: '#mccrash-file' },
+      { id: 'ocr', label: 'Screenshot OCR', route: 'ocr', input: '#ocr-file' },
+      { id: 'translater', label: 'Translater', route: 'translater', input: '#translater-file' },
+      { id: 'fotokirp', label: 'Photo Cropper', route: 'fotokirp', input: '#app-fotokirp input[type="file"]' },
+      { id: 'compiler', label: 'Compiler', route: 'compiler', input: '#cp-file', multiple: true },
+      { id: 'obfuscate', label: 'Obfuscate', route: 'obfuscate', input: '#ob-file', multiple: true },
+      { id: 'peinspect', label: 'PE Inspector', route: 'peinspect', input: '#pei-file' },
+      { id: 'imza', label: 'Signature & Certificate Inspector', route: 'imza', input: '#sg-file' },
+      { id: 'paketleyici', label: 'Obfuscate Detector', route: 'paketleyici', input: '#pk-file' },
+      { id: 'ioc', label: 'IOC Extractor', route: 'ioc', input: '#ic-file' },
+      { id: 'xorcozucu', label: 'XOR Decoder', route: 'xorcozucu', input: '#xd-file' },
+      { id: 'exedump', label: 'EXE Dumper', route: 'exedump', input: '#dump-file' }
+    ];
+    const traySize = (n) => { n = Number(n) || 0; if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(1).replace('.', ',') + ' KB'; if (n < 1073741824) return (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; return (n / 1073741824).toFixed(2).replace('.', ',') + ' GB'; };
+    const trayKey = (f) => [f.name, f.size, f.lastModified || 0].join('|');
+    function addToTray(list) {
+      let added = 0;
+      for (const f of Array.from(list || [])) {
+        if (!f || typeof f.size !== 'number') continue;
+        const k = trayKey(f); if (trayFiles.some((x) => x.key === k)) continue;
+        trayFiles.push({ key: k, file: f, name: f.name || 'dosya', size: f.size });
+        added++;
+      }
+      renderTray();
+      return added;
+    }
+    function renderTray() {
+      const count = trayFiles.length;
+      const badge = $('#side-tray-count'); badge.hidden = !count; badge.textContent = String(count);
+      $('#tray-n').textContent = String(count);
+      $('#tray-scan-all').disabled = !count; $('#tray-clear').disabled = !count;
+      trayBtn.setAttribute('aria-label', KT(count ? 'Dosya Tepsisi ({0} dosya)' : 'Dosya Tepsisi (Ctrl+Shift+D)', count));
+      trayBtn.title = trayBtn.getAttribute('aria-label');
+      trayList.replaceChildren();
+      if (!count) { const li = mk('li', { class: 'tray-empty' }); li.textContent = KT('Henüz dosya yok. Pencereye bir dosya sürükle ya da dosya seç.'); trayList.append(li); return; }
+      for (const entry of trayFiles) {
+        const li = mk('li', { class: 'tray-item' });
+        const meta = mk('div', { class: 'tray-meta' });
+        const nm = mk('span', { class: 'tray-name' }); nm.textContent = entry.name; nm.title = entry.name;
+        const ext = (entry.name.match(/\.([a-z0-9]{1,8})$/i) || ['', ''])[1].toUpperCase();
+        const sub = mk('span', { class: 'tray-sub' }); sub.textContent = traySize(entry.size) + (ext ? ' · ' + ext : '');
+        meta.append(nm, sub);
+        const x = mk('button', { type: 'button', class: 'tray-x', 'aria-label': KT('{0} dosyasını tepsiye kaldır', entry.name), title: KT('Kaldır') }); x.textContent = '×';
+        x.addEventListener('click', () => { const i = trayFiles.indexOf(entry); if (i >= 0) trayFiles.splice(i, 1); renderTray(); x.focus(); });
+        const actions = mk('div', { class: 'tray-actions' });
+        const sel = mk('select', { 'aria-label': KT('Gönderilecek araç') });
+        for (const d of TRAY_DESTS) { const o = mk('option', { value: d.id }); o.textContent = d.id === 'statscan' ? KT('StatScan ile tara') : KT(d.label); sel.append(o); }
+        const send = mk('button', { type: 'button', class: 'cv-btn cv-primary', 'data-tone': 'positive' }); send.textContent = KT('Gönder');
+        send.addEventListener('click', () => sendTrayFile(entry.file, sel.value));
+        actions.append(sel, send);
+        li.append(meta, x, actions);
+        trayList.append(li);
+      }
+    }
+    function openTray() {
+      if (!trayOpen) { trayOpen = true; trayEl.hidden = false; trayBtn.setAttribute('aria-expanded', 'true'); renderTray(); }
+      const c = $('#tray-close'); if (c) c.focus();
+    }
+    function closeTray(restore) {
+      if (!trayOpen) return; trayOpen = false; trayEl.hidden = true; trayBtn.setAttribute('aria-expanded', 'false'); if (restore) trayBtn.focus();
+    }
+    function scanWithStatScan(files) {
+      closeTray(false); go('statscan');
+      const api = window.__statscan;
+      if (!api || typeof api.run !== 'function') { shellToast(KT('StatScan bu pencerede açılamadı.')); return; }
+      try { const p = api.run(files); if (p && typeof p.catch === 'function') p.catch(() => shellToast(KT('Tarama başlatılamadı.'))); }
+      catch (e) { shellToast(KT('Tarama başlatılamadı.')); }
+    }
+    function sendTrayFile(file, destId) {
+      const dest = TRAY_DESTS.find((d) => d.id === destId) || TRAY_DESTS[0];
+      if (dest.id === 'statscan') { scanWithStatScan([file]); return; }
+      const input = document.querySelector(dest.input);
+      if (!input) { shellToast(KT('Bu araç şu anda kullanılamıyor.')); return; }
+      closeTray(false);
+      go(dest.route);
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (e) { shellToast(KT('Dosya araca aktarılamadı.')); }
+    }
+    trayBtn.addEventListener('click', () => { if (trayOpen) closeTray(false); else openTray(); });
+    $('#tray-close').addEventListener('click', () => closeTray(true));
+    $('#tray-clear').addEventListener('click', () => { trayFiles.length = 0; renderTray(); });
+    $('#tray-scan-all').addEventListener('click', () => { if (trayFiles.length) scanWithStatScan(trayFiles.map((e) => e.file)); });
+    const trayHasFiles = (e) => { const t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; };
+    const trayInZone = (e) => !!(e.target && e.target.closest && e.target.closest('.drop, .cv-drop'));
+    const trayOverlayOn = (on) => { trayOverlay.hidden = !on; };
+    window.addEventListener('dragenter', (e) => { if (trayHasFiles(e) && !trayInZone(e)) trayOverlayOn(true); });
+    window.addEventListener('dragover', (e) => {
+      if (!trayHasFiles(e)) return;
+      if (!e.defaultPrevented) e.preventDefault();
+      try { if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; } catch (err) { /* yoksay */ }
+      trayOverlayOn(!trayInZone(e));
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (!trayHasFiles(e)) return;
+      const outside = e.relatedTarget == null || e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight;
+      if (outside || trayInZone(e)) trayOverlayOn(false);
+    });
+    window.addEventListener('drop', (e) => {
+      trayOverlayOn(false);
+      if (e.defaultPrevented) return;
+      const fs = e.dataTransfer && e.dataTransfer.files; if (!fs || !fs.length) return;
+      e.preventDefault();
+      const added = addToTray(fs);
+      if (added) { openTray(); shellToast(KT('{0} dosya tepsiye eklendi', added)); }
+    });
+    window.addEventListener('blur', () => trayOverlayOn(false));
+    document.addEventListener('dragend', () => trayOverlayOn(false));
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'd') { e.preventDefault(); if (trayOpen) closeTray(true); else openTray(); return; }
+      if (e.key === 'Escape' && trayOpen && !e.defaultPrevented && !(e.target.closest && e.target.closest('#pal, #settings, dialog[open]'))) closeTray(true);
+    });
+    renderTray();
 
     render(parse() || 'home');
     KL.attach();
@@ -16787,6 +17495,36 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
   const BATCH_MIN = 6, DIR_MAX_FILES = 1500, DIR_MAX_VISIT = 20000;
   const cardCache = new WeakMap(); const bui = { sort: 'score', min: 0, q: '', shown: 100, open: new Set() }; let batchEls = null, renderT = 0;
   const scheduleRender = () => { if (renderT) return; renderT = setTimeout(() => { renderT = 0; render(); }, 350); };
+  /* ---------- parola korumali arsivler: uygulama ici parola penceresi ---------- */
+  const passCache = new Map();
+  let pendingPick = false;
+  const passKey = (f) => [f.name, f.size, f.lastModified || 0].join('|');
+  const passDlg = $('#pass-dlg'), passIn = $('#pass-in'), passErr = $('#pass-err'), passEye = $('#pass-eye'), passOk = $('#pass-ok'), passCancel = $('#pass-cancel');
+  passEye.addEventListener('click', () => { const show = passIn.type === 'password'; passIn.type = show ? 'text' : 'password'; passEye.textContent = KT(show ? 'Gizle' : 'Göster'); passEye.setAttribute('aria-pressed', show ? 'true' : 'false'); passIn.focus(); });
+  function askArchivePassword(name, wrong, kind) {
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (value) => { if (done) return; done = true; passDlg.removeEventListener('cancel', onCancel); passOk.removeEventListener('click', onOk); passCancel.removeEventListener('click', onCancel); passIn.removeEventListener('keydown', onKey); if (passDlg.open) passDlg.close(); else passDlg.removeAttribute('open'); resolve(value); };
+      const onOk = () => finish(passIn.value || null);
+      const onCancel = (e) => { if (e && e.type === 'cancel') e.preventDefault(); finish(null); };
+      const onKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); onOk(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } };
+      passOk.textContent = KT('Tara'); passCancel.textContent = KT('Vazgeç'); passEye.textContent = KT('Göster'); passEye.setAttribute('aria-pressed', 'false');
+      passIn.type = 'password'; passIn.value = ''; passIn.placeholder = KT('Arşiv parolası');
+      passErr.hidden = !wrong; passErr.textContent = KT('Parola yanlış.');
+      $('#pass-title').textContent = kind === 'aes' ? KT('Parola korumalı arşiv (WinZip AES)') : KT('Parola korumalı arşiv');
+      passOk.addEventListener('click', onOk); passCancel.addEventListener('click', onCancel); passIn.addEventListener('keydown', onKey); passDlg.addEventListener('cancel', onCancel);
+      if (typeof passDlg.showModal === 'function') { if (!passDlg.open) passDlg.showModal(); } else passDlg.setAttribute('open', '');
+      passIn.focus(); passIn.select();
+      passDlg.dataset.file = name || '';
+    });
+  }
+  function pickExtractedForScan() {
+    const inp = h('input', { type: 'file', multiple: true, hidden: true }); document.body.append(inp);
+    const clean = () => setTimeout(() => inp.remove(), 0);
+    inp.addEventListener('change', () => { const fs = [...inp.files]; if (fs.length) run(fs); clean(); });
+    inp.addEventListener('cancel', clean);
+    inp.click();
+  }
   async function run(files, note) {
     if (busy) { toast('Önceki tarama sürüyor'); return; }
     busy = true; cancelled = false; const batch = files.length >= BATCH_MIN || !!(note && note.folder); batchOn = batch; batchEls = null;
@@ -16803,8 +17541,30 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
         else await new Promise(resolve => setTimeout(resolve, 0));
         lastYield = performance.now();
       }
-      let r; try { await policyReady; r = await StatScan.scanFile(f, { mode: m, timeLimitMs: lim || undefined, rulePack, policy: curPolicy(), keepArchiveDownloads: true, cancel: () => cancelled, onProgress: (p) => onProgress(p, i, files.length) }); }
+      const pkey = passKey(f);
+      const scanOpts = (password) => ({ mode: m, timeLimitMs: lim || undefined, rulePack, policy: curPolicy(), keepArchiveDownloads: true, cancel: () => cancelled, onProgress: (p) => onProgress(p, i, files.length), password: password || undefined });
+      let r; try { await policyReady; r = await StatScan.scanFile(f, scanOpts(passCache.get(pkey))); }
       catch (e) { const M = StatScan.MODES[m]; r = { name: f.name, type: 'Hata', size: f.size, entropy: 0, score: 0, ownScore: 0, verdict: 'Taranamadı', mode: m, modeLabel: M.label, partial: true, limits: [{ kind: 'error', msg: 'Dosya okunamadı veya taranamadı.' }], findings: [{ id: 'err', sev: 'info', w: 0, title: 'Dosya taranamadı', why: String(e && e.message || e), act: 'Dosyayı yeniden seç veya daha küçük parçalarla dene.', ev: [] }], info: {}, children: [], profile: [] }; }
+      /* parola korumali ZIP: uygulama ici pencereden parola sor; dogruysa yeniden tara */
+      try {
+        let wrong = false;
+        const zipLocked = (res) => !!(res && res.info && res.info.encryption && res.info.encryption.zip && (res.info.encryption.locked || res.info.encryption.wrong));
+        while (zipLocked(r) && !cancelled) {
+          const enc = r.info.encryption;
+          const pw = await askArchivePassword(f.name, wrong, enc.aes ? 'aes' : 'zip');
+          if (!pw) break;
+          $('#prog').hidden = false; $('#progfile').textContent = f.name; $('#proglabel').textContent = KT('Parola deneniyor…');
+          try { r = await StatScan.scanFile(f, scanOpts(pw)); } catch (e) { wrong = true; continue; }
+          if (zipLocked(r)) { wrong = true; continue; }
+          passCache.set(pkey, pw);
+          break;
+        }
+        if (r && r.info && r.info.encryption && r.info.encryption.rar && r.info.encryption.locked && !r.info.encryption.asked && !cancelled) {
+          r.info.encryption.asked = true;
+          const pick = await window.kovanMessage({ type: 'info', title: KT('Parola korumalı RAR arşivi'), message: KT('RAR arşivleri uygulama içinde çözülemez.'), detail: KT('Arşivi başka bir araçla (ör. 7-Zip) parolayla çıkarıp dosyaları buraya bırakırsan StatScan içeriği tarar.'), ok: KT('Dosya seç'), cancel: KT('Vazgeç') });
+          if (pick) pendingPick = true;
+        }
+      } catch (e) { /* parola akisi taramayi bozmasin */ }
       if (batch && files.length > 100 && r.info && r.info.classView) { delete r.info.classView; delete r.info.classViewCapped; batchNote.noViewer = true; }
       if (r && r.name) fileOf.set(r, f);
       try { if (r && r.name) HIST.add(HIST.entryOf(r, 'manual', { alert: r.verdict === 'Taranamadı' || (+r.score || 0) >= 30 })); } catch (e) { /* geçmiş yazılamadıysa tarama sürer */ }
@@ -16816,6 +17576,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     if (batchNote) batchNote.ms = Date.now() - t00;
     $('#prog').hidden = true; busy = false; render();
     const first = batch ? $('#results').firstElementChild : $('#results').querySelector('.card'); if (first) first.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
+    if (pendingPick) { pendingPick = false; setTimeout(pickExtractedForScan, 0); }
   }
   /* ---------- toplu / klasor gorunumu ---------- */
   const BLAB = ['Belirgin bulgu yok', 'Düşük risk', 'Şüpheli', 'Yüksek risk', 'Kritik'];

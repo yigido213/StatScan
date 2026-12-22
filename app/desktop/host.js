@@ -4070,6 +4070,55 @@ function createWatcher(deps) {
   return { validate, setFolders, take, stop, log: () => log.slice(0, 100), addLog, folders: () => [...folders.keys()], historyAdd, historyList, historyClear, flush: hFlush, _tick: tick, _consider: consider };
 }
 
+/* Minecraft sunucusu: sunucu jar'i + plugins/mods jar'larini StatScan motoruyla tarar (salt-okunur, boyut/sayi sinirli). */
+const MC_SCAN_MAX_FILE = 96 * 1024 * 1024, MC_SCAN_MAX_TOTAL = 192 * 1024 * 1024;
+let mcScanEngine = null;
+async function scanMcJar(engine, dir, rel, name) {
+  const full = path.join(dir, name);
+  const stat = await fs.promises.lstat(full).catch(() => null);
+  if (!stat || !stat.isFile() || stat.size <= 0) return null;
+  const data = new Uint8Array(await fs.promises.readFile(full));
+  const r = await engine.scanFile({ name, size: data.length, data }, { mode: 'normal', timeLimitMs: 8000 });
+  const unscanned = !r || r.verdict === 'Taranamadı' || r.type === 'Taranamadı';
+  const score = r && Number.isFinite(r.score) ? r.score : 0;
+  const findings = (!r || !Array.isArray(r.findings) ? [] : r.findings).filter((f) => f && f.sev !== 'info' && f.w > 0).sort((a, b) => b.w - a.w).slice(0, 4)
+    .map((f) => ({ sev: String(f.sev || '').slice(0, 8), w: Number(f.w) || 0, title: String(f.title || '').slice(0, 160) }));
+  const band = unscanned ? 'unknown' : (score >= 30 || findings.some((f) => f.sev === 'high') ? 'suspicious' : 'clean');
+  return { rel, name, size: data.length, sha256: (r && r.sha256) || null, score, verdict: r ? String(r.verdict || '') : 'Taranamadı',
+    band, partial: !!(r && r.partial), findings };
+}
+async function scanMcProfile(profileDir) {
+  if (!mcScanEngine) mcScanEngine = D.loadEngine(path.join(__dirname, '..', 'StatScan.html'));
+  const engine = mcScanEngine;
+  const targets = [];
+  for (const e of (await fs.promises.readdir(profileDir, { withFileTypes: true }).catch(() => [])).filter((x) => x.isFile() && /\.jar$/i.test(x.name)).slice(0, 3)) targets.push({ dir: profileDir, rel: e.name, name: e.name });
+  for (const sub of ['plugins', 'mods']) {
+    const subDir = path.join(profileDir, sub);
+    for (const e of (await fs.promises.readdir(subDir, { withFileTypes: true }).catch(() => [])).filter((x) => x.isFile() && /\.jar$/i.test(x.name)).slice(0, 24)) targets.push({ dir: subDir, rel: sub + '/' + e.name, name: e.name });
+  }
+  const results = []; let total = 0, failed = 0;
+  for (const item of targets) {
+    const stat = await fs.promises.lstat(path.join(item.dir, item.name)).catch(() => null);
+    if (!stat || !stat.isFile() || stat.size <= 0) continue;
+    if (stat.size > MC_SCAN_MAX_FILE || total + stat.size > MC_SCAN_MAX_TOTAL) {
+      failed++; results.push({ rel: item.rel, name: item.name, size: stat.size, band: 'unknown', score: 0, verdict: 'Taranamadı', findings: [], skipped: true }); continue;
+    }
+    total += stat.size;
+    try {
+      const r = await scanMcJar(engine, item.dir, item.rel, item.name);
+      if (!r) continue;
+      results.push(r);
+      if (r.band === 'unknown') failed++;
+    } catch (e) {
+      failed++; results.push({ rel: item.rel, name: item.name, size: stat.size, band: 'unknown', score: 0, verdict: 'Taranamadı', findings: [], error: String((e && e.message) || e).slice(0, 160) });
+    }
+  }
+  const suspicious = results.filter((r) => r.band === 'suspicious');
+  const clean = results.filter((r) => r.band === 'clean');
+  return { ok: true, band: suspicious.length ? 'suspicious' : clean.length ? 'clean' : 'none', suspicious: suspicious.length, clean: clean.length, failed,
+    scanned: results.length, worst: suspicious.reduce((m, r) => Math.max(m, r.score || 0), 0), results: results.sort((a, b) => (b.score || 0) - (a.score || 0)) };
+}
+
 function createHost(deps) {
   const svc = deps.service;
   const mc = deps.mcServers && require('./mc-server-manager.js').createMcServerManager(deps.mcServers);
@@ -4282,6 +4331,16 @@ function createHost(deps) {
   };
   const mcCreate = method => (event, ...args) => assistantFrame(event)
     ? mcCreator?.[method](...args) ?? { error: 'unsupported' } : { error: 'request' };
+  const mcScan = async (event, name) => {
+    if (!assistantFrame(event)) return { error: 'request' };
+    if (!mc) return { error: 'unsupported' };
+    if (typeof name !== 'string' || !name || name.length > 120) return { error: 'request' };
+    try {
+      const st = await mc.state();
+      if (!st || !Array.isArray(st.profiles) || !st.profiles.some((p) => p && p.name === name)) return { error: 'profile' };
+      return await scanMcProfile(path.join(st.root, name));
+    } catch (error) { return { error: 'operation', message: String((error && error.message) || error).slice(0, 500) }; }
+  };
   const handlers = {
     'mccreator:load': mcCreate('load'), 'mccreator:save': mcCreate('save'),
     'mccreator:generate': mcCreate('generate'), 'mccreator:sources': mcCreate('sources'),
@@ -4290,6 +4349,7 @@ function createHost(deps) {
     'mcserver:versions': mcCall('versions'), 'mcserver:install': mcCall('install'),
     'mcserver:start': mcCall('start'), 'mcserver:stop': mcCall('stop'), 'mcserver:open': mcCall('open'),
     'mcserver:restart': mcCall('restart'), 'mcserver:remove': mcCall('remove'),
+    'mcserver:scan': mcScan,
     'ocr:recognize': (event, images, language, layout) => assistantFrame(event)
       ? recognizeScreenshot(images, language, layout) : { error: 'request' },
     'ocr:translate': translateScreenshot,

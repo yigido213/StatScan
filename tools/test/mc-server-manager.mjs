@@ -106,8 +106,7 @@ try {
       window.statscanHost[id] = (...args) => window.testMc(method, ...args);
     }
   });
-  await page.goto(pathToFileURL(HTML).href);
-  await page.locator('#toolgrid [data-open="mc-server"]').click();
+  await page.goto(pathToFileURL(HTML).href + '#/mc-server');
   const view = page.locator('#app-mc-server');
   await view.getByText('İkinci Dünya', { exact: true }).waitFor();
   const first = view.locator('.mcserver-profile').filter({ hasText: profile.name });
