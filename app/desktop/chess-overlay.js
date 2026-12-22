@@ -9,7 +9,7 @@ const { createEngine: createLocalEngine } = require('./chess-local-engine.js');
 const arasan = require('./chess-arasan.js');
 const { alignBoard, promotionMenuVisible, readSquares, tracker } = require('./chess-tracker.js');
 const { locateBoards, boardOrientation } = require('./chess-board.js');
-const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, analyzeSituation, insightBounds, bannerBounds, insightPage } = require('./chess-insights.js');
+const { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, analyzeSituation, waitSituation, insightBounds, bannerBounds, insightPage } = require('./chess-insights.js');
 const { createChessMouse } = require('./chess-mouse.js');
 const { chooseAutoMove, moveDelayRange, sampleMoveDelay } = require('./chess-autoplay.js');
 const { arrowPoints, arrowPage, arrowUpdate, predictionArrows } = require('./chess-arrow.js');
@@ -374,16 +374,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.insightEngine = null;
     current.insightWindow = null;
   }
-  async function showInsights(current, suggestion) {
-    const insights = suggestion.insights || {};
-    const situation = suggestion.situation || null;
-    if (!options.showInsights && !situation) return;
-    const board = current.overlay.getBounds();
-    const area = current.display.workArea || current.display.bounds;
-    const cardBounds = options.showInsights ? insightBounds(board, area) : null;
-    /* Kartlar için yer varsa eski sütun; yoksa (ya da yalnız zorunlu hamle gösterilecekse) boş alana kompakt bildirim. */
-    const bounds = cardBounds || bannerBounds(board, area);
-    if (!bounds) return;
+  function ensureInsightWindow(current, bounds) {
     if (!current.insightWindow) {
       const window = current.insightWindow = new BrowserWindow({ ...bounds, transparent: true, frame: false,
         show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, alwaysOnTop: true });
@@ -396,6 +387,33 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         if (!cur || cur.x !== bounds.x || cur.y !== bounds.y || cur.width !== bounds.width || cur.height !== bounds.height) window.setBounds(bounds);
       } catch (e) { /* yoksay */ }
     }
+    return window;
+  }
+  async function paintInsight(window, text, showCards) {
+    await window.webContents.executeJavaScript(`(() => {
+      const text = ${JSON.stringify(text)};
+      const showCards = ${showCards ? 'true' : 'false'};
+      for (const [id, value] of Object.entries(text)) { const el = document.getElementById(id); if (el) el.textContent = value; }
+      const forcedCard = document.getElementById('forced-card');
+      forcedCard.hidden = !text.forcedMove; forcedCard.dataset.tone = text.forcedTone || 'forced';
+      document.getElementById('forced-title').textContent = text.forcedTitle || '';
+      document.getElementById('mate-card').hidden = !(showCards && text.mate);
+      document.getElementById('trap-card').hidden = !(showCards && text.capture);
+      document.getElementById('reason-card').hidden = !(showCards && text.reason);
+      document.getElementById('threat-card').hidden = !(showCards && text.threat);
+    })()`);
+  }
+  async function showInsights(current, suggestion) {
+    const insights = suggestion.insights || {};
+    const situation = suggestion.situation || null;
+    if (!options.showInsights && !situation) return;
+    const board = current.overlay.getBounds();
+    const area = current.display.workArea || current.display.bounds;
+    const cardBounds = options.showInsights ? insightBounds(board, area) : null;
+    /* Kartlar için yer varsa eski sütun; yoksa (ya da yalnız özel durum kartı gösterilecekse) boş alana kompakt bildirim. */
+    const bounds = cardBounds || bannerBounds(board, area);
+    if (!bounds) return;
+    const window = ensureInsightWindow(current, bounds);
     const valid = () => (options.showInsights || !!situation) && session === current && current.insightWindow === window && current.suggestion === suggestion &&
       current.fen === suggestion.fen;
     await current.insightReady;
@@ -411,19 +429,43 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       forcedTitle: situation ? situation.title : '',
       forcedTone: situation ? situation.tone : ''
     };
-    await window.webContents.executeJavaScript(`(() => {
-      const text = ${JSON.stringify(text)};
-      const showCards = ${options.showInsights ? 'true' : 'false'};
-      for (const [id, value] of Object.entries(text)) { const el = document.getElementById(id); if (el) el.textContent = value; }
-      const forcedCard = document.getElementById('forced-card');
-      forcedCard.hidden = !text.forcedMove; forcedCard.dataset.tone = text.forcedTone || 'forced';
-      document.getElementById('forced-title').textContent = text.forcedTitle;
-      document.getElementById('mate-card').hidden = !(showCards && text.mate);
-      document.getElementById('trap-card').hidden = !(showCards && text.capture);
-      document.getElementById('reason-card').hidden = !(showCards && text.reason);
-      document.getElementById('threat-card').hidden = !(showCards && text.threat);
-    })()`);
+    await paintInsight(window, text, options.showInsights);
     if (valid()) showOverlayWindow(window);
+  }
+  /* Rakip sırasındayken (bizim hamlemizi beklemeden) gösterilen ön bilgi kartı: zorunlu mat, rakip matı, rakibin tek hamlesi. */
+  async function showWaitCard(current, info) {
+    const overlay = current.overlay, waitFen = current.waitFen;
+    if (!overlay || !waitFen) return;
+    const board = overlay.getBounds();
+    const area = current.display.workArea || current.display.bounds;
+    const bounds = bannerBounds(board, area);
+    if (!bounds) return;
+    const window = ensureInsightWindow(current, bounds);
+    const valid = () => session === current && current.insightWindow === window && current.overlay === overlay && current.waitFen === waitFen && current.waitInfo === info;
+    await current.insightReady;
+    if (!valid()) return;
+    await paintInsight(window, { forcedTitle: info.title, forcedMove: info.lines.join('\n'), forcedTone: info.tone }, false);
+    if (valid()) showOverlayWindow(window);
+  }
+  function setWaitInfo(current, info) {
+    if (current.waitInfo === info) { if (info) void showWaitCard(current, info).catch(() => {}); return; }
+    current.waitInfo = info;
+    if (!info) { if (current.insightWindow) hideOverlayWindow(current.insightWindow); return; }
+    void showWaitCard(current, info).catch(() => {});
+  }
+  function analyzeWait(current) {
+    if (!current.waitFen || !current.engine) return;
+    /* Rakibin tek yasal hamlesi gibi motor gerektirmeyen durum hemen gösterilir. */
+    const quick = waitSituation(current.Chess, current.waitFen, {});
+    if (quick) setWaitInfo(current, quick);
+    /* Kısa ön analiz: skor rakip için mat çıkarsa zorunlu mat / rakip matı kartı rakibin hamlesini beklemeden görünür. */
+    const fast = current.mode === 'stockfish' || current.mode === 'arasan';
+    current.engine.set(current.waitFen, 1, fast ? 500 : 800, MAX_ENGINE_SKILL);
+  }
+  function onWaitResult(current, best, fen, scores) {
+    if (session !== current || !fen || fen !== current.waitFen) return;
+    const variation = scores?.get(best);
+    setWaitInfo(current, waitSituation(current.Chess, fen, { bestMove: best, replyMove: variation?.reply, score: variation?.score }));
   }
   function analyzeInsights(current, suggestion, variation) {
     const situation = suggestion.situation || null;
@@ -582,6 +624,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         /* Kartlar kapatılsa da özel durum bildirimi kalır. */
         if (session.suggestion?.situation) analyzeInsights(session, session.suggestion, session.suggestion.variation);
       } else if (session.suggestion) analyzeInsights(session, session.suggestion, session.suggestion.variation);
+      /* Rakip sırasındaki ön bilgi kartı (varsa) yeniden çizilir. */
+      if (session.waitInfo) setWaitInfo(session, session.waitInfo);
     }
     if (session && changed) {
       session.predictor?.close();
@@ -790,6 +834,13 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
         }
       }
       const fen = !opponentTurn && position?.turn === current.side ? position.fen : null;
+      /* Rakip sırasındayken (bizim hamlemizi beklemeden) kısa ön analiz: zorunlu mat gibi kesin sonuçlar hemen gösterilir. */
+      const waitFen = !fen && position ? position.fen : null;
+      if (waitFen !== current.waitFen) {
+        if (current.insightWindow) hideOverlayWindow(current.insightWindow);
+        current.waitFen = waitFen; current.waitInfo = null;
+        if (waitFen) analyzeWait(current);
+      }
       if (fen !== current.fen) {
         current.fen = fen;
         hide(current);
@@ -799,7 +850,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       else if (!position) status = Date.now() - current.unreadSince < 8000
         ? 'Tahta yeniden okunuyor…'
         : 'Konum doğrulanamadı. Taşların ve son hamle vurgusunun görünür kalmasını sağla.';
-      else if (!fen) status = 'Rakibin hamlesi bekleniyor.';
+      else if (!fen) status = current.waitInfo ? current.waitInfo.title + ' · ' + current.waitInfo.lines[0] : 'Rakibin hamlesi bekleniyor.';
       else if (!current.suggestion) status = 'Hamle hesaplanıyor…';
       if (position) {
         bindAutoTarget(current);
@@ -833,7 +884,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.replyWindow?.destroy();
     Object.assign(current, { overlay: null, engine: null, predictor: null, mouse: null, replyWindow: null,
       display: null, region: null, tracker: null, position: null, fen: null, suggestion: null, clickedFen: null,
-      mask: null, maskSpec: null, predictionSpec: null, promotion: null, unread: 0, unreadSince: null, autoReadyAt: null, clicking: false });
+      mask: null, maskSpec: null, predictionSpec: null, promotion: null, unread: 0, unreadSince: null, autoReadyAt: null, clicking: false,
+      waitFen: null, waitInfo: null });
     clearReplies(current);
     status = 'Tahta yeniden aranıyor…';
   }
@@ -906,6 +958,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     if (current.fen) analyzeMove(current);
     else {
       status = 'Rakibin hamlesi bekleniyor.';
+      current.waitFen = position.fen;
+      analyzeWait(current);
+      if (current.waitInfo) status = current.waitInfo.title + ' · ' + current.waitInfo.lines[0];
       suggestReply(current, position.fen);
     }
     return true;
@@ -916,6 +971,9 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     current.ready = loadOverlayWindow(overlay, arrowPage());
     current.ready.catch(() => { if (session === current && current.overlay === overlay) stop('Hamle oku hazırlanamadı.'); });
     current.engine = current.makeEngine(directory, (best, fen, moves, scores, search) => {
+      if (session !== current) return;
+      /* Rakip sırası için yapılan kısa ön analizin sonucu (zorunlu mat / rakip matı) */
+      if (current.waitFen && fen === current.waitFen) { onWaitResult(current, best, fen, scores); return; }
       const move = options.auto ? chooseAutoMove(best, moves, options.strength) : best;
       draw(current, move, fen, scores?.get(move), search);
     }, (reason) => {
@@ -935,7 +993,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const mode = options.engine;
     const factory = mode === 'local' || mode === 'expert' ? createLocalEngine : createEngine;
     const makeEngine = engineFactory ?? ((directory, onMove, onFailure) => factory(directory, onMove, onFailure, mode));
-    const current = session = { fen: null, mode, makeEngine };
+    const current = session = { fen: null, waitFen: null, waitInfo: null, mode, makeEngine };
     status = ENGINE_NAMES[mode] + ' hazırlanıyor…';
     try {
       await prepare(directory, mode);

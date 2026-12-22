@@ -203,6 +203,60 @@ function analyzeSituation(Chess, fen, move, engineMate) {
   } catch (e) { return null; }
 }
 
+/* Rakip sırasındayken (sıra rakipte) motor ön analizinin kartı; böylece zorunlu mat gibi kesin sonuçlar
+   rakibin hamlesini beklemeden gösterilir. infos = { bestMove, replyMove, score } (motor sonucu yoksa boş verilir).
+   - score mate < 0 (rakip mat oluyor): ZORUNLU MAT (mavi) — "Rakip ne oynarsa oynasın N hamlede mat." +
+     "Rakip <hamle> oynarsa: <bizim yanıtımız> (<kare> → <kare>)".
+   - score mate > 0 (rakip mat ediyor): RAKİP MAT EDİYOR (kırmızı).
+   - Rakibin tek yasal hamlesi varsa: RAKİBİN TEK HAMLESİ (bilgi; motor sonucu beklemeden de bulunur).
+   Döner: { kind, tone, title, lines, blue, mate, opp, reply } ya da null. */
+function waitSituation(Chess, fen, infos) {
+  try {
+    infos = infos || {};
+    const game = new Chess(fen);
+    const legal = game.moves({ verbose: true });
+    if (!Array.isArray(legal) || !legal.length) return null;
+    const pick = (u) => {
+      u = String(u || ''); if (u.length < 4) return null;
+      return legal.find((m) => m && m.from === u.slice(0, 2) && m.to === u.slice(2, 4) && String(m.promotion || '') === (u[4] || '')) || null;
+    };
+    const score = infos.score && infos.score.type === 'mate' && Number.isInteger(infos.score.value) ? infos.score.value : null;
+    const oppMove = pick(infos.bestMove) || (legal.length === 1 ? legal[0] : null);
+    let oppSan = String((oppMove && oppMove.san) || ''), replySan = '', replyFrom = '', replyTo = '';
+    if (oppMove) {
+      try {
+        const after = new Chess(fen);
+        const played = after.move({ from: oppMove.from, to: oppMove.to, promotion: oppMove.promotion || undefined });
+        if (played && played.san) oppSan = played.san;
+        const ru = String(infos.replyMove || '');
+        const rm = ru.length >= 4 ? after.moves({ verbose: true }).find((m) => m && m.from === ru.slice(0, 2) && m.to === ru.slice(2, 4) && String(m.promotion || '') === (ru[4] || '')) : null;
+        if (rm) { replySan = String(rm.san || ''); replyFrom = rm.from; replyTo = rm.to; }
+      } catch (e) { /* yoksay */ }
+    }
+    const notes = [];
+    const add = (kind, tone, title, lines, blue, p) => notes.push({ kind, tone, title, lines, blue: !!blue, p });
+    if (score !== null && score < 0) {
+      const n = Math.abs(score);
+      const lines = ['Rakip ne oynarsa oynasın ' + n + ' hamlede mat.'];
+      if (oppSan && replySan) lines.push('Rakip ' + oppSan + ' oynarsa: ' + replySan + (replyFrom ? ' (' + replyFrom + ' → ' + replyTo + ')' : ''));
+      else if (oppSan) lines.push('Beklenen rakip hamlesi: ' + oppSan);
+      add('opp-mate', 'forced', 'ZORUNLU MAT', lines, true, 100);
+    } else if (score !== null && score > 0) {
+      const lines = ['Rakip ' + score + ' hamlede zorunlu mat yapıyor.'];
+      if (oppSan) lines.push('İlk hamle: ' + oppSan);
+      add('opp-lost', 'danger', 'RAKİP MAT EDİYOR', lines, false, 80);
+    }
+    if (legal.length === 1) add('opp-only', 'info', 'RAKİBİN TEK HAMLESİ', ['Tek yasal hamle: ' + String(legal[0].san || '') + ' — rakip bunu oynamak zorunda.'], false, 60);
+    if (!notes.length) return null;
+    notes.sort((a, b) => b.p - a.p);
+    const primary = notes[0], blue = notes.some((n) => n.blue);
+    const lines = [];
+    for (const n of notes) for (const l of n.lines) { if (l && !lines.includes(l)) lines.push(l); }
+    return { kind: primary.kind, tone: blue ? 'forced' : primary.tone, title: primary.title, lines: lines.slice(0, 4), blue,
+      mate: score !== null ? Math.abs(score) : null, opp: oppSan, reply: replySan };
+  } catch (e) { return null; }
+}
+
 function insightBounds(board, area) {
   const left = board.x - area.x - 10;
   const right = area.x + area.width - board.x - board.width - 10;
@@ -266,4 +320,4 @@ p{margin-top:5px;font-size:.87rem;line-height:1.25}
 <section id="threat-card" hidden><h2>Rakibin Tehdidi</h2><p id="threat"></p></section>`;
 }
 
-module.exports = { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, analyzeSituation, hasMateInOne, opponentThreatensMate, insightBounds, bannerBounds, insightPage };
+module.exports = { readVariation, captureCandidates, findTrap, explainMove, immediateThreat, describeReply, analyzeSituation, waitSituation, hasMateInOne, opponentThreatensMate, insightBounds, bannerBounds, insightPage };
