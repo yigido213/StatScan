@@ -127,9 +127,9 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   ok(I.analyzeSituation(Plan({ legal: [] }), 'x', 'e2e4', null) === null && I.analyzeSituation(Plan({ legal: multi }), 'x', 'a2a4', null) === null && I.analyzeSituation(() => { throw new Error('x'); }, 'x', 'e2e4', null) === null, 'analyzeSituation: boş/bozuk/yasal olmayan öneri güvenli');
 
   // ---- gerçek chess.js varsa gerçek konumlarla senaryolar (yoksa ATLANDI) ----
-  let RealChess = null;
+  let RealChess = null, RealChessPath = null;
   for (const cand of [process.env.KOVAN_CHESS_JS, process.env.APPDATA ? path.join(process.env.APPDATA, 'StatScan', 'kovan-chess', 'chess.js') : null, path.join(os.homedir(), 'AppData/Roaming/StatScan/kovan-chess/chess.js')].filter(Boolean)) {
-    try { if (fs.existsSync(cand)) { RealChess = require(cand).Chess; break; } } catch (e) { /* sonraki aday */ }
+    try { if (fs.existsSync(cand)) { RealChess = require(cand).Chess; RealChessPath = cand; break; } } catch (e) { /* sonraki aday */ }
   }
   if (RealChess) {
     const sit = (fen, mv, mate) => I.analyzeSituation(RealChess, fen, mv, mate == null ? null : mate);
@@ -181,6 +181,58 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if
   }
   // ---- rakip sırası akışı kaynak denetimi ----
   { const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/chess-overlay.js'), 'utf8');
-    ok(/analyzeSituation, waitSituation, insightBounds/.test(src) && /const waitFen = !fen && position \? position\.fen : null;/.test(src) && /if \(waitFen !== current\.waitFen\) \{/.test(src) && /if \(waitFen\) analyzeWait\(current\);/.test(src) && /current\.engine\.set\(current\.waitFen, 1, fast \? 500 : 800, MAX_ENGINE_SKILL\)/.test(src) && /if \(current\.waitFen && fen === current\.waitFen\) \{ onWaitResult\(current, best, fen, scores\); return; \}/.test(src) && /function onWaitResult\(current, best, fen, scores\)/.test(src) && /paintInsight\(window, \{ forcedTitle: info\.title, forcedMove: info\.lines\.join\('\\n'\), forcedTone: info\.tone \}, false\)/.test(src) && /current\.waitFen = position\.fen;\s*analyzeWait\(current\);/.test(src) && /else if \(!fen\) status = current\.waitInfo \? current\.waitInfo\.title \+ ' · ' \+ current\.waitInfo\.lines\[0\] : 'Rakibin hamlesi bekleniyor\.'/.test(src) && /waitFen: null, waitInfo: null/.test(src), 'overlay: rakip sırasında kısa ön analiz bağlı (waitFen/analyzeWait/onWaitResult/showWaitCard) — zorunlu mat ve özel durumlar rakibin hamlesini beklemeden gösterilir'); }
+    ok(/analyzeSituation, waitSituation, insightBounds/.test(src) && /const waitFen = !fen && position \? position\.fen : null;/.test(src) && /if \(waitFen !== current\.waitFen\) \{/.test(src) && /if \(waitFen\) analyzeWait\(current\);/.test(src) && /current\.engine\.set\(current\.waitFen, 1, fast \? 500 : 800, MAX_ENGINE_SKILL, \[\], true\)/.test(src) && /if \(current\.waitFen && fen === current\.waitFen\) \{ onWaitResult\(current, best, fen, scores\); return; \}/.test(src) && /function onWaitResult\(current, best, fen, scores\)/.test(src) && /paintInsight\(window, \{ forcedTitle: info\.title, forcedMove: info\.lines\.join\('\\n'\), forcedTone: info\.tone \}, false\)/.test(src) && /current\.waitFen = position\.fen;\s*analyzeWait\(current\);/.test(src) && /else if \(!fen\) status = current\.waitInfo \? current\.waitInfo\.title \+ ' · ' \+ current\.waitInfo\.lines\[0\] : 'Rakibin hamlesi bekleniyor\.'/.test(src) && /waitFen: null, waitInfo: null/.test(src), 'overlay: rakip sırasında kısa ön analiz bağlı (waitFen/analyzeWait/onWaitResult/showWaitCard) — zorunlu mat ve özel durumlar rakibin hamlesini beklemeden gösterilir'); }
+  // ---- Elo aralığı motor seçenekleri (Kovan 1.3.6) ----
+  { const bands = O.ELO_BANDS;
+    ok(Array.isArray(bands) && bands.length === 31 && bands[0].key === 'elo-100' && bands[0].from === 100 && bands[0].to === 200 && bands[30].key === 'elo-3100' && bands[30].from === 3100 && bands[30].to === 3200, 'ELO_BANDS: 100–200 … 3100–3200 arası 31 bant');
+    ok(bands.every((band, i) => band.from === 100 + i * 100 && band.to === band.from + 100 && band.target === band.from + 50 && band.key === 'elo-' + band.from && /^Kovan · \d+–\d+ Elo hedefi$|^Stockfish · \d+–\d+ Elo hedefi$/.test(band.label)), 'ELO_BANDS: anahtar/etiket (hedef) tutarlı');
+    const locals = bands.filter((b) => b.local), fish = bands.filter((b) => !b.local);
+    ok(locals.length === 12 && locals[0].key === 'elo-100' && locals.at(-1).key === 'elo-1200' && locals[0].skill === 0 && locals.at(-1).skill === 20 && locals.every((b, i) => i === 0 || b.skill >= locals[i - 1].skill) && locals.every((b) => b.elo === null && b.label.startsWith('Kovan · ')), 'Elo 100–1300: Kovan yerel motoru, skill 0–20 artan');
+    ok(fish.length === 19 && fish[0].key === 'elo-1300' && fish[0].elo === 1350 && fish.at(-1).key === 'elo-3100' && fish.at(-1).elo === 3150 && fish.every((b) => b.elo >= 1320 && b.elo <= 3190 && b.label.startsWith('Stockfish · ')), 'Elo 1300–3200: Stockfish UCI_Elo 1350–3150 (1320–3190 sınırında)');
+    ok(O.isEngineKey('stockfish') && O.isEngineKey('local') && O.isEngineKey('expert') && O.isEngineKey('arasan') && O.isEngineKey('elo-100') && O.isEngineKey('elo-3100') && !O.isEngineKey('elo-0') && !O.isEngineKey('elo-3200') && !O.isEngineKey('elo-1050') && !O.isEngineKey('bogus') && !O.isEngineKey(null) && !O.isEngineKey('toString'), 'isEngineKey: eski modlar + 31 bant kabul, geçersiz değerler ret');
+    ok(O.engineName('stockfish') === 'Stockfish' && O.engineName('elo-100') === 'Kovan · 100–200 Elo hedefi' && O.engineName('elo-3100') === 'Stockfish · 3100–3200 Elo hedefi' && O.engineName('bogus') === undefined && O.engineInfo('elo-1300').kind === 'stockfish' && O.engineInfo('elo-1200').kind === 'local', 'engineName/engineInfo: etiket ve motor türü');
+  }
+  { const overlay = O.createChessOverlay({ BrowserWindow: function () {}, desktopCapturer: {}, screen: { getAllDisplays: () => [] },
+      globalShortcut: { register: () => true, unregister() {} }, directory: os.tmpdir(), canUse: () => true });
+    ok(overlay.setOptions({ engine: 'elo-1500', predict: 1, auto: false, strength: 100, moveDelaySeconds: -1, botRematch: false, showInsights: true }) === true &&
+      overlay.state().options.engine === 'elo-1500' && overlay.state().options.predict === 1, 'createChessOverlay: Elo bandı motor seçimi kabul edilir');
+    overlay.setOptions({ engine: 'elo-3200' });
+    ok(overlay.state().options.engine === 'elo-1500', 'createChessOverlay: geçersiz Elo bandı (elo-3200) yok sayılır');
+    overlay.setOptions({ engine: 'elo-100' });
+    ok(overlay.state().options.engine === 'elo-100', 'createChessOverlay: düşük Elo bandı (elo-100) kabul edilir');
+    overlay.stop();
+  }
+  { const src = fs.readFileSync(path.join(__dirname, '../../app/desktop/chess-overlay.js'), 'utf8');
+    ok(/const required = mode === 'stockfish' \|\| \(info\?\.band && !info\.band\.local\) \? assets : assets\.filter/.test(src) && /const elo = engineInfo\(mode\)\?\.elo \?\? null;/.test(src) && /UCI_LimitStrength value true/.test(src) && /UCI_LimitStrength value false/.test(src) && /UCI_Elo value ' \+ elo/.test(src) && /job\.full/.test(src) && /set\(fen, count = 1, ms = 2000, skill = MAX_ENGINE_SKILL, searchMoves = \[\], full = false\)/.test(src), 'overlay: Elo bantları Stockfish UCI_LimitStrength/UCI_Elo (tam güçte kapalı) ve yerel motor dosya hazırlığı');
+    ok(/engine: !session && isEngineKey\(value\?\.engine\) \? value\.engine : options\.engine/.test(src) && /const band = engineInfo\(current\.mode\)\?\.band \|\| null;/.test(src) && /const adjustable = !band && \(current\.mode === 'stockfish' \|\| current\.mode === 'local'\)/.test(src) && /const skill = band \? band\.skill : options\.auto \? MAX_ENGINE_SKILL/.test(src) && /const kind = engineInfo\(current\.mode\)\?\.kind;/.test(src) && /const fast = kind === 'stockfish' \|\| kind === 'arasan'/.test(src) && /const factory = info\?\.kind === 'local' \? createLocalEngine : createEngine;/.test(src) && /status = \(info\?\.label \|\| mode\) \+ ' hazırlanıyor…'/.test(src) && /stop\(engineName\(current\.mode\) \+ ' ' \+ detail\)/.test(src), 'overlay: Elo bandı seçimi doğrulama, hamle gücü/skill, hızlı ön analiz, motor fabrikası ve durum metni');
+    ok(/current\.insightEngine\.set\(fen, captures\.length, 850, MAX_ENGINE_SKILL, captures, true\)/.test(src) && /current\.insightEngine\.set\(current\.insightJob\.fen, 1, 450, MAX_ENGINE_SKILL, \[\], true\)/.test(src) && /current\.predictor\.set\(fen, options\.predict, 1200, MAX_ENGINE_SKILL, \[\], true\)/.test(src), 'overlay: rakip tahmini ve tuzak analizi her zaman tam güçte (Elo sınırı kapalı)');
+  }
+  { const html = fs.readFileSync(path.join(__dirname, '../../app/StatScan.html'), 'utf8');
+    ok(/Array\.from\(\{ length: 31 \}, \(_, index\) => \{/.test(html) && /const from = 100 \+ index \* 100, to = from \+ 100;/.test(html) && /value: 'elo-' \+ from/.test(html) && /\(from \+ 50 < 1320 \? 'Kovan' : 'Stockfish'\) \+ ' · ' \+ from \+ '–' \+ to \+ ' Elo hedefi'/.test(html) && /\|\| String\(state\.options\.engine\)\.startsWith\('elo-'\)/.test(html), 'HTML motor listesi 31 Elo bandı üretir; Hamle gücü kaydırıcısı Elo bandında kapalı');
+  }
+  // ---- gerçek motorlarla Elo bandı (dosyalar varsa; yoksa ATLANDI) ----
+  const engineDir = RealChessPath ? path.dirname(RealChessPath) : null;
+  if (engineDir && fs.existsSync(path.join(engineDir, 'stockfish-19-lite-single.js'))) {
+    await new Promise((resolve) => {
+      let settled = false, step = 0, eng; const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+      const done = (pass, msg) => { if (settled) return; settled = true; clearTimeout(timer); try { eng?.close(); } catch (e) { /* yoksay */ } ok(pass, msg); resolve(); };
+      const timer = setTimeout(() => done(false, 'gerçek Stockfish elo-1300: zaman aşımı'), 12000);
+      eng = O.createEngine(engineDir, (best) => {
+        if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)) { done(false, 'gerçek Stockfish elo-1300: geçersiz hamle ' + best); return; }
+        if (step++ === 0) { eng.set(fen, 1, 350, 20, [], true); return; }
+        done(true, 'gerçek Stockfish elo-1300 (UCI_LimitStrength + UCI_Elo): sınırlı ve tam güç aramada hamle verdi (' + best + ')');
+      }, (reason) => done(false, 'gerçek Stockfish elo-1300: hata ' + reason), 'elo-1300');
+      eng.set(fen, 1, 350, 20);
+    });
+    const L = require('../../app/desktop/chess-local-engine.js');
+    await new Promise((resolve) => {
+      let settled = false, eng; const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+      const done = (pass, msg) => { if (settled) return; settled = true; clearTimeout(timer); try { eng?.close(); } catch (e) { /* yoksay */ } ok(pass, msg); resolve(); };
+      const timer = setTimeout(() => done(false, 'gerçek Kovan yerel elo-100: zaman aşımı'), 12000);
+      eng = L.createEngine(engineDir, (best) => done(/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best), 'gerçek Kovan yerel elo-100 (skill ' + O.ELO_BANDS[0].skill + '): hamle ' + best),
+        (reason) => done(false, 'gerçek Kovan yerel elo-100: hata ' + reason), 'elo-100');
+      eng.set(fen, 1, 400, O.ELO_BANDS[0].skill);
+    });
+  } else console.log('ATLANDI: Stockfish/chess.js dosyaları yok (gerçek Elo bandı motoru)');
   console.log(bad ? bad + ' HATA' : 'tüm testler geçti'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log('FAIL ' + e.stack); process.exit(1); });
