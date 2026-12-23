@@ -1730,6 +1730,7 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
 }
 </style>
 <link rel="stylesheet" href="theme/workspace.css">
+<link rel="stylesheet" href="theme/statscan.css">
 </head>
 <body>
 <div id="kovan-update-progress" role="status" hidden></div>
@@ -1849,7 +1850,7 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
 <section id="app-admin" class="kv" aria-label="Yönetim" hidden></section>
 <section id="app-statscan" aria-label="StatScan" hidden>
 <header class="topbar">
-  <div class="brand"><h1>StatScan<small>5.0</small></h1></div>
+  <div class="brand"><span class="ss-glyph" aria-hidden="true"><i></i></span><h1>StatScan<small>5.0</small></h1></div>
   <nav class="tabs" role="tablist" aria-label="Bölümler"><button type="button" role="tab" id="tab-scan" aria-selected="true" aria-controls="view-scan">Tarama</button><button type="button" role="tab" id="tab-history" aria-selected="false" aria-controls="view-history">Geçmiş</button><button type="button" role="tab" id="tab-archive" aria-selected="false" aria-controls="view-archive">Arşiv Ağacı</button><button type="button" role="tab" id="tab-info" aria-selected="false" aria-controls="view-info">Bilgi</button></nav>
   <div class="hright">
     <button id="theme" type="button" aria-label="Açık/koyu temayı değiştir">Tema</button>
@@ -1909,7 +1910,15 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
           <span class="pick">Dosya seç ve tara <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
           <span class="drop-hint">Dosya veya klasör bırak</span>
         </span>
-        <span class="amber-object" aria-hidden="true"><span class="ingot"><i></i><i></i><i></i></span><span class="embers"><i></i><i></i><i></i><i></i></span></span>
+        <span class="ss-scope" aria-hidden="true">
+          <span class="sc-halo"></span>
+          <span class="sc-ring r1"></span><span class="sc-ring r2"></span><span class="sc-ring r3"></span>
+          <span class="sc-axis ax"></span><span class="sc-axis ay"></span>
+          <span class="sc-sweep"></span>
+          <span class="sc-blip b1"></span><span class="sc-blip b2"></span><span class="sc-blip b3"></span>
+          <span class="sc-core"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8h22l12 12v36H16z"/><path d="M38 8v12h12"/><path d="M24 32h16M24 40h16M24 48h9"/></svg></span>
+          <span class="sc-wave"><svg viewBox="0 0 420 64" preserveAspectRatio="none"><path class="w-base" d="M0 32h74l10-15 9 32 11-40 10 44 9-28 8 7h70l10-18 9 34 11-42 10 46 9-30 8 10h96"/><path class="w-live" d="M0 32h74l10-15 9 32 11-40 10 44 9-28 8 7h70l10-18 9 34 11-42 10 46 9-30 8 10h96"/></svg></span>
+        </span>
         <input id="file" type="file" multiple hidden>
       </label>
 
@@ -1931,18 +1940,18 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
     </div>
     <div class="sr" id="live" role="status" aria-live="polite"></div>
 
+    <!-- durum şeridi: hangi analizler kullanılabilir + bu oturum -->
+    <aside class="rail rail-r" aria-label="Durum ve kapsam">
+      <div class="railtitle">Durum</div>
+      <section id="capstrip" class="capstrip" aria-label="Hangi analizler kullanılabilir"></section>
+      <div class="railtitle">Bu oturum</div>
+      <div class="panel sess" id="sess"></div>
+    </aside>
+
     <header class="result-caption"><span class="eyebrow">Statik analiz</span><h2 class="editorial">Tarama <em>sonuçları.</em></h2></header>
     <section aria-label="Sonuçlar" id="results" style="display:grid;gap:24px"></section>
     <div id="exports" hidden></div>
   </main>
-
-  <!-- SAG: durum, oturum ozeti, kapsam, kaynaklar -->
-  <aside class="rail rail-r" aria-label="Durum ve kapsam">
-    <div class="railtitle">Durum</div>
-    <section id="capstrip" class="capstrip" aria-label="Hangi analizler kullanılabilir"></section>
-    <div class="railtitle">Bu oturum</div>
-    <div class="panel sess" id="sess"></div>
-  </aside>
 </div>
 <section class="infoview" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden>
   <div class="infowrap">
@@ -10264,7 +10273,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.3.9';
+  const KOVAN_VER = '1.4.0';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
