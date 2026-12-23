@@ -10264,7 +10264,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.3.6';
+  const KOVAN_VER = '1.3.7';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -10894,11 +10894,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       h('option', { value: 'local' }, 'Kovan · 1500–1600 Elo hedefi'),
       h('option', { value: 'expert' }, 'Kovan Güçlü · 2400–2500 Elo hedefi'),
       h('option', { value: 'arasan' }, 'Arasan · 2450 Elo ayarı'),
-      /* Elo aralıkları: 100–200 … 3100–3200 (hedef). 100–1300 Kovan yerel motoru, 1300–3200 Stockfish UCI_Elo. */
+      /* Elo aralıkları: 100–200 … 3100–3200 (hedef). 100–1000 Kovan yerel motoru, 1000–3200 Arasan UCI_Elo. */
       Array.from({ length: 31 }, (_, index) => {
         const from = 100 + index * 100, to = from + 100;
         return h('option', { value: 'elo-' + from },
-          (from + 50 < 1320 ? 'Kovan' : 'Stockfish') + ' · ' + from + '–' + to + ' Elo hedefi');
+          (from + 50 < 1000 ? 'Kovan' : 'Arasan') + ' · ' + from + '–' + to + ' Elo hedefi');
       }));
     const predict = h('select', { id: 'chess-predict' },
       h('option', { value: '0' }, 'Kapalı'), h('option', { value: '1' }, 'Tek tahmin'),

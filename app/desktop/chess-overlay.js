@@ -56,19 +56,19 @@ const MAX_ENGINE_SKILL = 20;
 const ENGINE = 'stockfish-19-lite-single';
 const ENGINE_NAMES = { stockfish: 'Stockfish', local: 'Kovan motoru', arasan: 'Arasan 2450', expert: 'Kovan Güçlü' };
 /* Elo aralığı seçenekleri (100–200, 200–300, … 3100–3200). Etiketler "hedef"tir; ölçülmüş Elo değildir.
-   100–1300 aralıkları Kovan yerel motorunu skill 0–20 ile, 1300–3200 aralıkları Stockfish'in
-   UCI_LimitStrength + UCI_Elo (1320–3190) ayarını hedefin ortasına ayarlayarak oynar. */
-const STOCKFISH_ELO = { min: 1320, max: 3190 };
+   100–1000 aralıkları Kovan yerel motorunu skill 0–20 ile, 1000–3200 aralıkları Arasan'ın
+   UCI_LimitStrength + UCI_Elo (Arasan destek aralığı 1000–3450) ayarını hedefin ortasına ayarlayarak oynar. */
+const ARASAN_ELO = { min: 1000, max: 3450 };
 const ELO_BANDS = (() => {
   const bands = Array.from({ length: 31 }, (_, index) => {
     const from = 100 + index * 100;
     const to = from + 100;
     const target = from + 50;
-    const local = target < STOCKFISH_ELO.min;
+    const local = target < ARASAN_ELO.min;
     return {
       index, key: 'elo-' + from, from, to, target, local,
-      elo: local ? null : Math.max(STOCKFISH_ELO.min, Math.min(STOCKFISH_ELO.max, target)),
-      label: (local ? 'Kovan' : 'Stockfish') + ' · ' + from + '–' + to + ' Elo hedefi'
+      elo: local ? null : Math.max(ARASAN_ELO.min, Math.min(ARASAN_ELO.max, target)),
+      label: (local ? 'Kovan' : 'Arasan') + ' · ' + from + '–' + to + ' Elo hedefi'
     };
   });
   const localCount = bands.filter((band) => band.local).length;
@@ -81,7 +81,7 @@ const ELO_BY_KEY = new Map(ELO_BANDS.map((band) => [band.key, band]));
 
 function engineInfo(mode) {
   const band = ELO_BY_KEY.get(mode) || null;
-  if (band) return { mode, kind: band.local ? 'local' : 'stockfish', band, elo: band.elo, skill: band.skill, label: band.label };
+  if (band) return { mode, kind: band.local ? 'local' : 'arasan', band, elo: band.elo, skill: band.skill, label: band.label };
   if (typeof mode !== 'string' || !Object.hasOwn(ENGINE_NAMES, mode)) return null;
   const kind = mode === 'arasan' ? 'arasan' : mode === 'local' || mode === 'expert' ? 'local' : 'stockfish';
   return { mode, kind, band: null, elo: null, skill: MAX_ENGINE_SKILL, label: ENGINE_NAMES[mode] };
@@ -102,7 +102,7 @@ async function prepare(directory, mode) {
   const digest = (data) => createHash('sha256').update(data).digest('hex');
   await fs.mkdir(directory, { recursive: true });
   const info = engineInfo(mode);
-  const required = mode === 'stockfish' || (info?.band && !info.band.local) ? assets : assets.filter(([name]) => name === 'chess.js');
+  const required = mode === 'stockfish' ? assets : assets.filter(([name]) => name === 'chess.js');
   await Promise.all(required.map(async ([name, base, hash]) => {
     const file = path.join(directory, name);
     const saved = await fs.readFile(file).catch(() => null);
@@ -113,12 +113,13 @@ async function prepare(directory, mode) {
     if (digest(data) !== hash) throw new Error('Satranç bileşeni doğrulanamadı.');
     await fs.writeFile(file, data);
   }));
-  if (mode === 'arasan') await arasan.prepareArasan(directory);
+  if (info?.kind === 'arasan') await arasan.prepareArasan(directory);
 }
 
 function createEngine(directory, onMove, onFailure, mode = 'stockfish') {
-  const useArasan = mode === 'arasan';
-  const elo = engineInfo(mode)?.elo ?? null;
+  const info = engineInfo(mode);
+  const useArasan = info?.kind === 'arasan';
+  const elo = info?.elo ?? null;
   const engineDirectory = useArasan ? arasan.directoryFor(directory) : directory;
   const binary = useArasan ? path.join(engineDirectory, arasan.BINARY) : process.execPath;
   const args = useArasan ? [] : [path.join(directory, ENGINE + '.js')];
@@ -148,12 +149,13 @@ function createEngine(directory, onMove, onFailure, mode = 'stockfish') {
     if (closed || !ready || inFlight || !requested) return;
     const job = requested;
     inFlight = { job, lines: new Map(), scores: new Map(), principal: new Map(), timeout: setTimeout(failed, 3900) };
-    const settings = useArasan ? ''
-      : elo != null
+    const settings = useArasan
+      ? (elo != null
         ? (job.full
-          ? 'setoption name UCI_LimitStrength value false\nsetoption name Skill Level value ' + job.skill + '\n'
+          ? 'setoption name UCI_LimitStrength value false\n'
           : 'setoption name UCI_LimitStrength value true\nsetoption name UCI_Elo value ' + elo + '\n')
-        : 'setoption name Skill Level value ' + job.skill + '\n';
+        : '')
+      : 'setoption name Skill Level value ' + job.skill + '\n';
     processHandle.stdin.write(settings
       + 'setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms
       + (job.searchMoves.length ? ' searchmoves ' + job.searchMoves.join(' ') : '') + '\n');
@@ -1023,7 +1025,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
       if (session !== current) return;
       /* Rakip sırası için yapılan kısa ön analizin sonucu (zorunlu mat / rakip matı) */
       if (current.waitFen && fen === current.waitFen) { onWaitResult(current, best, fen, scores); return; }
-      const move = options.auto ? chooseAutoMove(best, moves, options.strength) : best;
+      const move = options.auto ? chooseAutoMove(best, moves, engineInfo(current.mode)?.band ? 100 : options.strength) : best;
       draw(current, move, fen, scores?.get(move), search);
     }, (reason) => {
       if (session !== current || current.overlay !== overlay) return;
