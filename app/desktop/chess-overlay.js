@@ -56,19 +56,17 @@ const MAX_ENGINE_SKILL = 20;
 const ENGINE = 'stockfish-19-lite-single';
 const ENGINE_NAMES = { stockfish: 'Stockfish', local: 'Kovan motoru', arasan: 'Arasan 2450', expert: 'Kovan Güçlü' };
 /* Elo aralığı seçenekleri (100–200, 200–300, … 3100–3200). Etiketler "hedef"tir; ölçülmüş Elo değildir.
-   100–1000 aralıkları Kovan yerel motorunu skill 0–20 ile, 1000–3200 aralıkları Arasan'ın
-   UCI_LimitStrength + UCI_Elo (Arasan destek aralığı 1000–3450) ayarını hedefin ortasına ayarlayarak oynar. */
-const ARASAN_ELO = { min: 1000, max: 3450 };
+   2000'in altındaki bantlar Kovan yerel motorunu skill 0–20 ile, 2000 ve üstü bantlar Kovan Güçlü
+   (expert) motorunu kullanır; hiçbir bantta Stockfish/Arasan yoktur. */
 const ELO_BANDS = (() => {
   const bands = Array.from({ length: 31 }, (_, index) => {
     const from = 100 + index * 100;
     const to = from + 100;
     const target = from + 50;
-    const local = target < ARASAN_ELO.min;
+    const expert = from >= 2000;
     return {
-      index, key: 'elo-' + from, from, to, target, local,
-      elo: local ? null : Math.max(ARASAN_ELO.min, Math.min(ARASAN_ELO.max, target)),
-      label: (local ? 'Kovan' : 'Arasan') + ' · ' + from + '–' + to + ' Elo hedefi'
+      index, key: 'elo-' + from, from, to, target, local: !expert, expert,
+      label: (expert ? 'Kovan Güçlü' : 'Kovan') + ' · ' + from + '–' + to + ' Elo hedefi'
     };
   });
   const localCount = bands.filter((band) => band.local).length;
@@ -81,7 +79,7 @@ const ELO_BY_KEY = new Map(ELO_BANDS.map((band) => [band.key, band]));
 
 function engineInfo(mode) {
   const band = ELO_BY_KEY.get(mode) || null;
-  if (band) return { mode, kind: band.local ? 'local' : 'arasan', band, elo: band.elo, skill: band.skill, label: band.label };
+  if (band) return { mode, kind: 'local', band, elo: null, skill: band.skill, label: band.label };
   if (typeof mode !== 'string' || !Object.hasOwn(ENGINE_NAMES, mode)) return null;
   const kind = mode === 'arasan' ? 'arasan' : mode === 'local' || mode === 'expert' ? 'local' : 'stockfish';
   return { mode, kind, band: null, elo: null, skill: MAX_ENGINE_SKILL, label: ENGINE_NAMES[mode] };
@@ -117,9 +115,7 @@ async function prepare(directory, mode) {
 }
 
 function createEngine(directory, onMove, onFailure, mode = 'stockfish') {
-  const info = engineInfo(mode);
-  const useArasan = info?.kind === 'arasan';
-  const elo = info?.elo ?? null;
+  const useArasan = engineInfo(mode)?.kind === 'arasan';
   const engineDirectory = useArasan ? arasan.directoryFor(directory) : directory;
   const binary = useArasan ? path.join(engineDirectory, arasan.BINARY) : process.execPath;
   const args = useArasan ? [] : [path.join(directory, ENGINE + '.js')];
@@ -149,13 +145,7 @@ function createEngine(directory, onMove, onFailure, mode = 'stockfish') {
     if (closed || !ready || inFlight || !requested) return;
     const job = requested;
     inFlight = { job, lines: new Map(), scores: new Map(), principal: new Map(), timeout: setTimeout(failed, 3900) };
-    const settings = useArasan
-      ? (elo != null
-        ? (job.full
-          ? 'setoption name UCI_LimitStrength value false\n'
-          : 'setoption name UCI_LimitStrength value true\nsetoption name UCI_Elo value ' + elo + '\n')
-        : '')
-      : 'setoption name Skill Level value ' + job.skill + '\n';
+    const settings = useArasan ? '' : 'setoption name Skill Level value ' + job.skill + '\n';
     processHandle.stdin.write(settings
       + 'setoption name MultiPV value ' + job.count + '\nposition fen ' + job.fen + '\ngo movetime ' + job.ms
       + (job.searchMoves.length ? ' searchmoves ' + job.searchMoves.join(' ') : '') + '\n');
@@ -385,12 +375,14 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     return true;
   }
   function analyzeMove(current) {
-    /* Elo aralığı seçiliyken güç kaydırıcısı devre dışıdır: hedef güç bandın kendisidir. */
+    /* Elo aralığı seçiliyken güç kaydırıcısı devre dışıdır: hedef güç bandın kendisidir.
+       2000 ve üstü bantlar Kovan Güçlü (expert) gibi 2800 ms arar; altındakiler Kovan yerel motordur. */
     const band = engineInfo(current.mode)?.band || null;
     const adjustable = !band && (current.mode === 'stockfish' || current.mode === 'local');
     const count = adjustable && options.auto && options.strength < 100 ? 3 : 1;
     const skill = band ? band.skill : options.auto ? MAX_ENGINE_SKILL : Math.floor(options.strength * MAX_ENGINE_SKILL / 100);
-    current.engine.set(current.fen, count, current.mode === 'expert' ? 2800 : 2000, skill);
+    const expert = current.mode === 'expert' || Boolean(band?.expert);
+    current.engine.set(current.fen, count, expert ? 2800 : 2000, skill);
     if (current.fen) status = 'Hamle hesaplanıyor…';
   }
   function stop(message = 'Kapalı') {
@@ -510,7 +502,7 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     /* Kısa ön analiz: skor rakip için mat çıkarsa zorunlu mat / rakip matı kartı rakibin hamlesini beklemeden görünür. */
     const kind = engineInfo(current.mode)?.kind;
     const fast = kind === 'stockfish' || kind === 'arasan';
-    /* Ön analiz her zaman tam güçte yapılır (Elo sınırı kapalı): mat/tek hamle kesinliği için. */
+    /* Ön analiz her zaman tam güçte (skill 20) yapılır: mat/tek hamle kesinliği için. */
     current.engine.set(current.waitFen, 1, fast ? 500 : 800, MAX_ENGINE_SKILL, [], true);
   }
   function onWaitResult(current, best, fen, scores) {
@@ -1044,7 +1036,8 @@ function createChessOverlay({ BrowserWindow, desktopCapturer, screen, globalShor
     const mode = options.engine;
     const info = engineInfo(mode);
     const factory = info?.kind === 'local' ? createLocalEngine : createEngine;
-    const makeEngine = engineFactory ?? ((directory, onMove, onFailure) => factory(directory, onMove, onFailure, mode));
+    const engineMode = info?.band?.expert ? 'expert' : mode;
+    const makeEngine = engineFactory ?? ((directory, onMove, onFailure) => factory(directory, onMove, onFailure, engineMode));
     const current = session = { fen: null, waitFen: null, waitInfo: null, mode, makeEngine };
     status = (info?.label || mode) + ' hazırlanıyor…';
     try {
