@@ -93,11 +93,13 @@ const bb = await card.boundingBox();
 await pg.mouse.move(bb.x + bb.width * .75, bb.y + bb.height * .55);
 await pg.waitForTimeout(250);
 ok(await card.evaluate((e) => parseFloat(e.style.getPropertyValue('--mx')) > 60), 'ışık imleci izler');
-ok(await card.evaluate((e) => getComputedStyle(e).transform.startsWith('matrix3d')), 'hover sırasında kart 3B eğilir');
+await pg.waitForTimeout(380);
+const lift = await card.evaluate(e => { const cs = getComputedStyle(e); const parts = cs.translate.split(' '); return { tr: cs.transform, y: parts.length > 1 ? parseFloat(parts[1]) : 0 }; });
+ok(lift.tr === 'none' && lift.y < -2, 'hover: kart 3B eğilmeden yumuşakça yükselir (' + lift.tr + ', ' + lift.y + 'px)');
 await pg.mouse.move(bb.x + bb.width * .15, bb.y + bb.height * .75);
 await card.evaluate(() => new Promise(requestAnimationFrame));
-ok(await card.evaluate(e => parseFloat(e.style.getPropertyValue('--yaw')) < 0 &&
-  !e.getAnimations().some(a => a.transitionProperty === 'transform')), 'fare yön değiştirince kart yeni karede gecikmesiz eğilir');
+ok(await card.evaluate(e => parseFloat(e.style.getPropertyValue('--mx')) < 25 && getComputedStyle(e).transform === 'none' &&
+  !e.getAnimations().some(a => a.transitionProperty === 'transform')), 'fare yön değiştirince ışık aynı karede taşınır, kart 3B dönmez');
 await shot(pg, '03-kart-hover');
 // dalga
 await pg.click('#home-search'); await pg.waitForTimeout(60); ok(await pg.evaluate(() => !document.querySelector('#pal').hidden), 'palet açıldı');

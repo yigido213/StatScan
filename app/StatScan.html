@@ -1732,6 +1732,7 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
 <link rel="stylesheet" href="theme/workspace.css">
 <link rel="stylesheet" href="theme/statscan.css">
 <link rel="stylesheet" href="theme/categories.css">
+<link rel="stylesheet" href="theme/kovan.css">
 </head>
 <body>
 <div id="kovan-update-progress" role="status" hidden></div>
@@ -1793,7 +1794,9 @@ html body .ktab-main:focus-visible, html body .ktab-x:focus-visible, html body .
   <div class="tools-row" id="tools-row"><button type="button" id="home-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Komut ara <kbd>Ctrl K</kbd></button><span id="name-slot"><button type="button" id="name-edit">Adı değiştir</button></span></div>
     </div>
     <span class="amber-object hero-mark" aria-hidden="true">
+      <span class="hm-rings"><i></i><i></i><i></i></span>
       <span class="hero-mark-art"><span class="hero-mark-flat"></span><canvas class="hero-mark-canvas"></canvas></span>
+      <span class="hm-tags"><b>Kovan Core</b><small>WebGL · 02</small><b>Veyra</b><small>Local · Live</small></span>
       <span class="embers"><i></i><i></i><i></i><i></i></span>
     </span>
   </header>
@@ -10274,7 +10277,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.4.2';
+  const KOVAN_VER = '1.5.0';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -15574,13 +15577,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     for (const [cid, cname, cicon, cdesc] of CATS) {
       const a = mk('a', { class: 'nav-item', href: '#/c-' + cid, 'data-route': 'c-' + cid, 'data-cat': cid, title: cname }, svg(cicon) + '<span></span>'); a.querySelector('span').textContent = cname; nav.append(a); linkOf['c-' + cid] = a;
       const page = buildCategoryPage(cid, cname); prevSec.after(page.sec); prevSec = page.sec; catGrid[cid] = page.g;
-      const group = mk('section', { class: 'home-tool-group', 'aria-labelledby': 'home-group-' + cid });
+      const group = mk('section', { class: 'home-tool-group', 'data-cat': cid, 'aria-labelledby': 'home-group-' + cid });
       const title = mk('h3', { id: 'home-group-' + cid });
       const category = mk('a', { href: '#/c-' + cid, 'data-open': 'c-' + cid }, svg(cicon) + '<span></span>');
       category.querySelector('span').textContent = KT(cname);
-      title.append(category);
+      const groupTools = MODULES.filter((m) => !m.owner && m.cat === cid);
+      const groupCount = mk('span', { class: 'group-count', 'aria-hidden': 'true' }); groupCount.textContent = String(groupTools.length).padStart(2, '0');
+      title.append(category, groupCount);
       const cards = mk('div', { class: 'toolgrid' });
-      cards.append(...MODULES.filter((m) => !m.owner && m.cat === cid).map(makeToolCard));
+      cards.append(...groupTools.map(makeToolCard));
       group.append(title, cards);
       grid.append(group);
     }
@@ -17072,12 +17077,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       else last = 0;
     }
     function request() { if (!frame) frame = requestAnimationFrame(draw); }
-    function settle() { hovering = false; request(); }
+    function settle() { hovering = false; hero.style.removeProperty('--px'); hero.style.removeProperty('--py'); request(); }
     function track(e) {
       if (e.pointerType !== 'mouse' || !animate()) return;
       const rect = hero.getBoundingClientRect();
       x = (e.clientX - rect.left) / rect.width * 2 - 1;
       y = (e.clientY - rect.top) / rect.height * 2 - 1;
+      hero.style.setProperty('--px', x.toFixed(3));
+      hero.style.setProperty('--py', y.toFixed(3));
       if (!hovering) entered = performance.now();
       hovering = true;
       request();
@@ -17174,7 +17181,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     pauseAmbient();
 
     // Coalesce mouse samples before measuring. Never queue a tilt behind the previous one.
-    const hoverTargets = '.toolcard, .drop, .orbit-link, .nav-item, #orbit-dive, .cv-btn, .tools-row button';
+    const hoverTargets = '.toolcard, .drop';
     let hoverFrame = 0, target = null, clientX, clientY;
     function updateHover() {
       hoverFrame = 0;
@@ -17193,8 +17200,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         item.style.setProperty('--mx', Math.round(x * 100) + '%');
         item.style.setProperty('--my', Math.round(y * 100) + '%');
       }
-      item.style.setProperty('--pitch', ((.5-y)*12).toFixed(1)+'deg');
-      item.style.setProperty('--yaw', ((x-.5)*14).toFixed(1)+'deg');
     }
     document.addEventListener('pointermove', (event) => {
       if (event.pointerType !== 'mouse' || !active() || document.hidden) return;
