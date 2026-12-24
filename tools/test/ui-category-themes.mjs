@@ -142,4 +142,31 @@ let fit = true; for (const cid of Object.keys(CATS)) { await go(pg, 'c-' + cid, 
 ok(fit, '1024px: sekiz kategori de yatay taşmaz');
 await pg.close();
 
+
+/* 6) akıcılık: pahalı efekt yok, boşta düzen/stil tazeleme yok */
+{
+  const ssrc = fs.readFileSync(path.join(ROOT, 'app/theme/statscan.css'), 'utf8');
+  ok(!/backdrop-filter/.test(css) && !/filter:\s*(?:blur|drop-shadow)\(/.test(css), 'kategoriler: backdrop-filter / blur filtresi yok');
+  const kf = (name) => (css.match(new RegExp('@keyframes ' + name + ' \\{[^\\n]*')) || [''])[0];
+  ok(/transform/.test(kf('cat-blip')) && /transform/.test(kf('cat-pipe')) && /opacity/.test(kf('cat-dash')) && /transform/.test(kf('cat-float-t')),
+    'kategoriler: blip, pipe, rota ve svg yüzme animasyonları transform/opacity ile çalışır');
+  ok(!/backdrop-filter/.test(ssrc) && !/@keyframes ss-(?:blip|wave)[^}]*?(?:box-shadow|stroke-dashoffset)/.test(ssrc),
+    'StatScan: backdrop-filter yok; blip ve dalga animasyonları box-shadow/stroke-dashoffset oynatmaz');
+  const pg2 = await mk({ width: 1440, height: 900 });
+  const cdp = await pg2.context().newCDPSession(pg2);
+  await cdp.send('Performance.enable');
+  const idle = async (route) => {
+    await go(pg2, route, 1500);
+    const get = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+    const a = await get(); await pg2.waitForTimeout(1100); const z = await get();
+    return { layout: z.LayoutCount - a.LayoutCount, style: z.RecalcStyleCount - a.RecalcStyleCount };
+  };
+  const badIdle = [];
+  for (const cid of Object.keys(CATS)) { const d = await idle('c-' + cid); if (d.layout > 8 || d.style > 8) badIdle.push(cid + ' L' + d.layout + ' S' + d.style); }
+  ok(!badIdle.length, 'boşta sekiz kategori sayfası da düzen/stil tazelemez' + (badIdle.length ? ' (' + badIdle.join(', ') + ')' : ''));
+  const ds = await idle('statscan');
+  ok(ds.layout <= 8 && ds.style <= 8, 'StatScan boşta düzen/stil tazelemez (L' + ds.layout + ' S' + ds.style + ')');
+  await pg2.close();
+}
+
 await b.close(); console.log(bad ? '\n' + bad + ' BAŞARISIZ' : '\nTAMAM'); process.exit(bad ? 1 : 0);
