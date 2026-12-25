@@ -153,7 +153,7 @@ function start(ctx) {
   }
   /* Güncelleme açıklaması (Markdown): commit gövdesi (tablo/başlık/liste olabilir) + özet tablo.
      Arayüzdeki kovanMessage tabloları, başlıkları, listeleri, kalın yazıyı ve `kod` biçimini çizer. */
-  function updateNotes(info) {
+  function updateNotes(info, settled) {
     const full = String((info && (info.notes || info.msg)) || '').replace(/\r\n?/g, '\n').trim();
     const body = full.split('\n').slice(1).join('\n').trim();
     const parts = [];
@@ -163,7 +163,14 @@ function start(ctx) {
     const commit = String((info && info.commit) || '').slice(0, 7);
     const date = fmtUpdateDate(info && info.date);
     if (commit || date) rows.push('| Sürüm | ' + [commit, date].filter(Boolean).join(' · ') + ' |');
-    if (info && Number.isFinite(info.files) && Number.isFinite(info.bytes)) rows.push('| Boyut | ' + mb(info.bytes) + ' · ' + info.files + ' dosya |');
+    if (info && Number.isFinite(info.files) && Number.isFinite(info.bytes)) {
+      const total = mb(info.bytes) + ' · ' + info.files + ' dosya';
+      if (Number.isFinite(info.downloadBytes) && Number.isFinite(info.downloadFiles)) {
+        const reused = Number.isFinite(info.reusedFiles) ? info.reusedFiles : Math.max(0, info.files - info.downloadFiles);
+        rows.push('| ' + (settled ? 'İndirilen' : 'İndirilecek') + ' | ' + mb(info.downloadBytes) + ' · ' + info.downloadFiles + ' dosya' + (reused > 0 ? ' · değişmeyen ' + reused + ' dosya yeniden kullanılır' : '') + ' |');
+        rows.push('| Yeni sürüm boyutu | ' + total + ' |');
+      } else rows.push('| Boyut | ' + total + ' |');
+    }
     const changed = info && Array.isArray(info.changed) ? info.changed.filter((x) => typeof x === 'string').slice(0, 30) : [];
     if (changed.length) rows.push('| Değişen dosyalar | ' + changed.map((p) => '`' + p + '`').join(', ') + ' |');
     if (rows.length) parts.push('| Bilgi | Değer |\n| --- | --- |\n' + rows.join('\n'));
@@ -187,7 +194,7 @@ function start(ctx) {
           if (!job.manual) return true;
           updateProgress(job, 'asking');
           const info = updateNotes(i);
-          return showMessage({ type: 'info', ok: 'İndir', cancel: 'Sonra', title: 'Yeni sürüm var', message: 'Sürüm ' + i.commit.slice(0, 7) + ' indirilsin mi?', detail: (info ? info + '\n\n' : '') + 'Değişmeyen dosyalar yeniden indirilmez. İndirme bitince yeniden başlatman istenir.' });
+          return showMessage({ type: 'info', ok: 'İndir', cancel: 'Sonra', title: 'Yeni sürüm var', message: 'Sürüm ' + i.commit.slice(0, 7) + ' indirilsin mi?', detail: (info ? info + '\n\n' : '') + 'Yalnız değişen dosyalar indirilir; değişmeyen dosyalar doğrulanıp diskten yeniden kullanılır. İndirme bitince yeniden başlatman istenir.' });
         },
         onDownload: () => updateProgress(job, 'preparing'),
         onProgress: (done, total) => updateProgress(job, 'downloading', { done, total })
@@ -198,7 +205,7 @@ function start(ctx) {
       const restartPending = r.status === 'current' && r.tree !== ctx.repo?.tree;
       if (r.status === 'declined') return;
       if (r.status === 'staged' && job.manual && job.autoRestart) await restartNow();
-      else if (r.status === 'staged' || (job.manual && restartPending)) await offerRestart(s7, updateNotes(r) || r.msg);
+      else if (r.status === 'staged' || (job.manual && restartPending)) await offerRestart(s7, updateNotes(r, true) || r.msg);
       else if (job.manual) showMessage({ type: 'info', title: 'Güncelleme', message: r.status === 'blocked' ? 'Bu sürüm daha önce açılmadı, geri alındı.' : 'Kovan güncel.', detail: r.status === 'blocked' ? 'Depodaki son sürüm (' + s7 + ') açılışta sorun çıkardığı için kullanılmıyor; düzeltilmiş yeni bir sürüm gelince otomatik indirilir.' : 'GitHub deposundaki son sürüm: ' + s7 + (ctx.repo ? ' (çalışan: ' + ctx.repo.commit.slice(0, 7) + ')' : '') });
     } catch (e) { if (job.manual) showError('Güncelleme başarısız', String(e && e.message || e)); }
   }

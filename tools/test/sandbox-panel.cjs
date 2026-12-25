@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { createManager } = require('../../app/desktop/malware-sandbox');
+const { createManager, cleanSessions } = require('../../app/desktop/malware-sandbox');
 const { readEvents, readBounded } = require('../../app/desktop/sandbox-log-reader');
 const { buildReport, liveFindings, toHtml } = require('../../app/desktop/sandbox-report');
 const { sanitizeTrace } = require('../../app/dyn/statscan-dyn');
@@ -44,6 +44,19 @@ async function run() {
     ] });
     assert.equal(liveActivity.score, 12);
     assert.deepEqual(liveActivity.rows.map(row => row.process), ['child.exe', 'child.exe']);
+
+    // Disk temizliği: açılışta eski session-*/setup-* klasörleri silinir, Tools korunur; biten oturumun klasörü tamamen kaldırılır.
+    const cleanBase = fs.mkdtempSync(path.join(os.tmpdir(), 'sandbox-clean-'));
+    try {
+      fs.mkdirSync(path.join(cleanBase, 'session-old', 'logs'), { recursive: true });
+      fs.writeFileSync(path.join(cleanBase, 'session-old', 'logs', 'events.ndjson'), 'x');
+      fs.mkdirSync(path.join(cleanBase, 'setup-old'), { recursive: true });
+      fs.writeFileSync(path.join(cleanBase, 'setup-old', 'a.zip'), 'x');
+      fs.mkdirSync(path.join(cleanBase, 'Tools'), { recursive: true });
+      fs.writeFileSync(path.join(cleanBase, 'Tools', 'keep.txt'), 'keep');
+      assert.equal(cleanSessions(cleanBase), 2);
+      assert.ok(!fs.existsSync(path.join(cleanBase, 'session-old')) && !fs.existsSync(path.join(cleanBase, 'setup-old')) && fs.existsSync(path.join(cleanBase, 'Tools', 'keep.txt')));
+    } finally { fs.rmSync(cleanBase, { recursive: true, force: true }); }
 
     const testFile = path.join(base, 'fixture.exe');
     fs.writeFileSync(testFile, 'fixture');
@@ -107,6 +120,25 @@ async function run() {
     assert.ok(fs.existsSync(marker));
     assert.equal(manuallyClosed.state, 'done');
     assert.equal(active, null);
+    let sessionDir = '';
+    const diskCleanup = createManager({ base, checkStorage: () => '',
+      prepareSession: (root, job) => {
+        sessionDir = fs.mkdtempSync(path.join(root, 'session-'));
+        fs.mkdirSync(path.join(sessionDir, 'logs')); fs.mkdirSync(path.join(sessionDir, 'sample')); fs.mkdirSync(path.join(sessionDir, 'tools'));
+        fs.writeFileSync(path.join(sessionDir, 'sample', 'sample.dat'), 'sample'); fs.writeFileSync(path.join(sessionDir, 'tools', 'run.json'), '{}');
+        job.directory = sessionDir; job.logs = path.join(sessionDir, 'logs'); return '<test/>';
+      },
+      run: async ([action, , id]) => {
+        if (action === 'list') return JSON.stringify({ WindowsSandboxEnvironments: [] });
+        if (action === 'start') return JSON.stringify({ Id: id });
+        if (action === 'stop') return '';
+        return '';
+      },
+    });
+    const cleanedJob = diskCleanup.get(diskCleanup.start(testFile));
+    await cleanedJob.settled;
+    assert.equal(cleanedJob.state, 'done');
+    assert.ok(sessionDir && !fs.existsSync(sessionDir), 'Sandbox oturum klasörü (loglar dahil) analiz bitince silinmeli');
 
     fs.unlinkSync(path.join(base, 'panel-done.flag'));
     fs.writeFileSync(path.join(base, 'status.json'), JSON.stringify({ phase: 'running', rootPid: 7 }));

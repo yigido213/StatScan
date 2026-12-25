@@ -3208,14 +3208,23 @@ const REPOMOD = (() => {
     const t = await getJson(API + R + '/git/trees/' + tree + '?recursive=1'); if (!t || t.truncated) throw new Error('Depo app/ agaci okunamadi.'); const files = validateTree(t.tree);
     const totalBytes = files.reduce((n, f) => n + f.size, 0);
     const changed = changedList(dataDir, st, files);
-    /* Elle denetimde indirmeden once kullaniciya sorulur (deps.confirmDownload); reddedilirse hicbir sey yazilmaz, sonraki denetim yine sorar. */
-    if (deps.confirmDownload && !(await deps.confirmDownload({ commit, tree, msg, notes, date, changed, files: files.length, bytes: totalBytes }))) return { status: 'declined', commit, tree, msg, notes, date };
-    deps.onDownload?.(); let doneBytes = 0; try { deps.onProgress?.(0, totalBytes); } catch { /* arayuz hatasi indirmeyi bozmaz */ }
     const previousDir = st.current && path.join(buildsOf(dataDir), st.current.dir);
+    /* Onceki yapi diskte duruyorsa degismeyen dosyalar yeniden indirilmez. Kullaniciya ve ilerleme cubuguna
+       toplam agac boyutu degil, GERCEKTEN indirilecek dosyalarin sayisi/boyutu verilir. */
+    let oldMeta = null; try { oldMeta = previousDir ? JSON.parse(fs.readFileSync(path.join(previousDir, META), 'utf8')) : null; } catch { oldMeta = null; }
+    const oldFiles = oldMeta && oldMeta.files && typeof oldMeta.files === 'object' ? oldMeta.files : {};
+    const reusable = (f) => { const m = oldFiles[f.path]; if (!m || m.sha !== f.sha || m.size !== f.size) return false; try { const s = fs.lstatSync(path.join(previousDir, ...f.path.split('/'))); return s.isFile() && s.size === f.size; } catch { return false; } };
+    const reuseSet = new Set(files.filter(reusable).map((f) => f.path));
+    const downloadFiles = files.filter((f) => !reuseSet.has(f.path));
+    const downloadBytes = downloadFiles.reduce((n, f) => n + f.size, 0);
+    const sizeInfo = { files: files.length, bytes: totalBytes, downloadBytes, downloadFiles: downloadFiles.length, reusedFiles: reuseSet.size };
+    /* Elle denetimde indirmeden once kullaniciya sorulur (deps.confirmDownload); reddedilirse hicbir sey yazilmaz, sonraki denetim yine sorar. */
+    if (deps.confirmDownload && !(await deps.confirmDownload(Object.assign({ commit, tree, msg, notes, date, changed }, sizeInfo)))) return { status: 'declined', commit, tree, msg, notes, date };
+    deps.onDownload?.(); let doneBytes = 0; try { deps.onProgress?.(0, downloadBytes); } catch { /* arayuz hatasi indirmeyi bozmaz */ }
     const verified = (buf, f) => Buffer.isBuffer(buf) && buf.length === f.size && sha1Blob(buf) === f.sha;
     async function readFile(f) {
       let buf;
-      if (previousDir) {
+      if (reuseSet.has(f.path)) {
         const local = path.join(previousDir, ...f.path.split('/'));
         try {
           const existing = fs.lstatSync(local);
@@ -3225,9 +3234,9 @@ const REPOMOD = (() => {
       if (!verified(buf, f)) {
         buf = await getBuf('https://raw.githubusercontent.com/' + SRC.owner + '/' + SRC.repo + '/' + commit + '/' + SRC.dir + '/' + enc(f.path), f.size + 16);
         if (!verified(buf, f)) throw new Error('Indirilen dosya depo listesiyle eslesmedi: ' + f.path);
+        doneBytes += f.size; try { deps.onProgress?.(Math.min(doneBytes, downloadBytes), downloadBytes); } catch { /* arayuz hatasi indirmeyi bozmaz */ }
       }
       syntaxCheck(f.path, buf);
-      doneBytes += f.size; try { deps.onProgress?.(doneBytes, totalBytes); } catch { /* arayuz hatasi indirmeyi bozmaz */ }
       return { f, buf };
     }
     const got = [];
@@ -3245,7 +3254,7 @@ const REPOMOD = (() => {
       fs.writeFileSync(path.join(stage, META), JSON.stringify(meta)); fs.rmSync(final, { recursive: true, force: true }); fs.renameSync(stage, final);
     } catch (e) { try { fs.rmSync(stage, { recursive: true, force: true }); } catch (e2) { /* yoksay */ } throw new Error('Yeni surum diske yazilamadi: ' + String(e && e.message || e).slice(0, 120)); }
     if (st.current && st.current.tree !== tree) st.previous = st.current; st.current = { tree, commit, dir: dirName, at: now(), msg, notes, date }; st.boot = { tree, tries: 0 };
-    writeState(dataDir, st); pruneBuilds(dataDir, st); return { status: 'staged', commit, tree, msg, notes, date, changed };
+    writeState(dataDir, st); pruneBuilds(dataDir, st); return { status: 'staged', commit, tree, msg, notes, date, changed, ...sizeInfo };
   }
   return { check, pickBoot, markGood, rollback, reset, status, validateTree, syntaxCheck, sha1Blob, buildOk, readState, LIM, SRC, REQUIRED };
 })();
