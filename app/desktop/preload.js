@@ -132,6 +132,7 @@ contextBridge.exposeInMainWorld('statscanHost', Object.freeze({
   diskSearch: (id, q) => call('disk:search', String(id), String(q || '').slice(0, 80)),
   diskReveal: (id, node) => call('disk:reveal', String(id), Number(node)),
   diskRevealFile: (id, idx) => call('disk:revealFile', String(id), Number(idx)),
+  diskDelete: (id, kind, ref, mode) => call('disk:delete', String(id), kind === 'dir' || kind === 'file' ? kind : '', Number(ref), mode === 'purge' ? 'purge' : 'trash'),
   memTools: (force) => call('mem:tools', force === true),
   memChooseVol: () => call('mem:chooseVol'),
   memChooseDump: () => call('mem:chooseDump'),

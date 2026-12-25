@@ -11,16 +11,20 @@ W('a.bin', 1000); W('big.bin', 5 * 1024 * 1024); W('README', 7); W('sub/x.bin', 
 const TOTAL = 1000 + 5 * 1024 * 1024 + 7 + 2000 + 3000 + 500 + 10;
 const busyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovan-disk-busy-'));
 for (let i = 0; i < 420; i++) { const d = path.join(busyDir, 'd' + i); fs.mkdirSync(d, { recursive: true }); for (let j = 0; j < 24; j++) fs.writeFileSync(path.join(d, 'f' + j + '.txt'), Buffer.alloc(64)); }
+const delDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kovan-disk-delui-'));
+const Wd = (rel, bytes) => { const p = path.join(delDir, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, Buffer.alloc(bytes, 9)); return p; };
+Wd('trashme/ic.bin', 1000); Wd('purge/deep/dosya.txt', 2000); Wd('keep/k.txt', 50); Wd('big.bin', 2 * 1024 * 1024); Wd('not.txt', 10);
+const DEL_TOTAL = 1000 + 2000 + 50 + 2 * 1024 * 1024 + 10;
 
-let pickFolder = base; const revealed = [];
-const host = createHost({ service: { closeAll() {} }, disk: { platform: process.platform, yieldMs: 0, chooseFolder: async () => pickFolder, showItemInFolder: (p) => revealed.push(p), drives: () => [{ id: 'tmp', label: base, path: base, total: 1000, free: 250 }] } });
+let pickFolder = base; const revealed = []; const confirmLog = []; let confirmAnswer = true; const trashLog = [];
+const host = createHost({ service: { closeAll() {} }, disk: { platform: process.platform, yieldMs: 0, chooseFolder: async () => pickFolder, showItemInFolder: (p) => revealed.push(p), confirm: async (o) => { confirmLog.push(o); return confirmAnswer; }, trash: async (p) => { trashLog.push(p); fs.rmSync(p, { recursive: true, force: true }); }, drives: () => [{ id: 'tmp', label: base, path: base, total: 1000, free: 250 }] } });
 const b = await chromium.launch({ args: ['--no-sandbox'] });
 async function wire(pg) {
   pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message)); pg.on('console', (m) => m.type() === 'error' && pg.errs.push(m.text()));
   await pg.exposeFunction('__h', async (ch, ...a) => { const f = host.handlers[ch]; return f ? JSON.parse(JSON.stringify(await f(null, ...a))) : { error: 'nochan' }; });
   await pg.addInitScript(() => {
     const c = (ch, ...a) => window.__h(ch, ...a);
-    window.statscanHost = Object.freeze({ desktop: true, diskDrives: () => c('disk:drives'), diskChoose: () => c('disk:choose'), diskStart: (r) => c('disk:start', r), diskJob: (id) => c('disk:job', String(id)), diskCancel: (id) => c('disk:cancel', String(id)), diskChildren: (id, n) => c('disk:children', String(id), Number(n)), diskSearch: (id, q) => c('disk:search', String(id), String(q)), diskReveal: (id, n) => c('disk:reveal', String(id), Number(n)), diskRevealFile: (id, i) => c('disk:revealFile', String(id), Number(i)) });
+    window.statscanHost = Object.freeze({ desktop: true, diskDrives: () => c('disk:drives'), diskChoose: () => c('disk:choose'), diskStart: (r) => c('disk:start', r), diskJob: (id) => c('disk:job', String(id)), diskCancel: (id) => c('disk:cancel', String(id)), diskChildren: (id, n) => c('disk:children', String(id), Number(n)), diskSearch: (id, q) => c('disk:search', String(id), String(q)), diskReveal: (id, n) => c('disk:reveal', String(id), Number(n)), diskRevealFile: (id, i) => c('disk:revealFile', String(id), Number(i)), diskDelete: (id, kind, ref, mode) => c('disk:delete', String(id), kind, Number(ref), mode) });
   });
   return pg;
 }
@@ -114,6 +118,10 @@ await pg.goto(URL + '#/diskusage'); await pg.waitForSelector('#dk-target option'
 const en = await pg.evaluate(() => ({ cards: [...document.querySelectorAll('#dk-cards .sm-card span')].map((s) => s.textContent).join('|'), tabs: [...document.querySelectorAll('#dk-tabs button')].map((x) => x.textContent).join('|'), btns: ['dk-choose', 'dk-scan', 'dk-reveal', 'dk-exp'].map((i) => document.getElementById(i).textContent).join('|'), live: document.querySelector('#dk-live').textContent, toggle: document.querySelector('#dk-stage button.sm-tg').getAttribute('aria-label'), ph: document.querySelector('#dk-q').placeholder }));
 ok(en.cards === 'Scanned size|File|Folder|Unreadable|Duration' && en.tabs === 'Folders|Largest files|Extensions' && en.btns === 'Choose folder…|Scan|Show in folder|Export CSV', 'EN: kartlar, sekmeler ve düğmeler İngilizce (' + en.cards + ' / ' + en.tabs + ')');
 ok(/Scan complete/.test(en.live) && /Expand folder sub/.test(en.toggle) && /Search folder names/.test(en.ph), 'EN: durum satırı, genişlet etiketi ve arama yer tutucusu');
+await pg.locator('#dk-stage tbody tr').first().click({ button: 'right' }); await pg.waitForSelector('.sm-menu.dk-menu');
+const enMenu = await pg.evaluate(() => [...document.querySelectorAll('.sm-menu.dk-menu button')].map((b) => b.textContent).join('|'));
+ok(enMenu === 'Show in folder|Move to Recycle Bin|Delete permanently', 'EN: sağ tık menüsü İngilizce (' + enMenu + ')');
+await pg.keyboard.press('Escape');
 const leftEn = await visibleTr(pg, '#app-diskusage'); ok(leftEn.length === 0, 'EN: görünür arayüzde Türkçe karakter kalmadı ' + leftEn.join(' | '));
 ok(pg.errs.length === 0, 'EN: konsol hatası yok ' + pg.errs.slice(0, 2).join(' | '));
 await pg.close(); await ctxEn.close();
@@ -126,5 +134,58 @@ ok(await pg.evaluate(() => document.querySelectorAll('#dk-cards .sm-card').lengt
 ok(pg.errs.length === 0, '390px: hata yok ' + pg.errs.slice(0, 2).join(' | '));
 await pg.close();
 
-await b.close(); fs.rmSync(base, { recursive: true, force: true }); fs.rmSync(busyDir, { recursive: true, force: true });
+// ---------- 6) sağ tıkla silme (Geri Dönüşüm Kutusu’na taşı / Kalıcı olarak sil) ----------
+pickFolder = delDir;
+pg = await page(); await pg.goto(URL + '#/diskusage'); await pg.waitForSelector('#dk-target option', { state: 'attached' });
+await pg.click('#dk-choose'); await pg.waitForSelector('#dk-target option[value^="folder:"]', { state: 'attached' }); await pg.click('#dk-scan'); await waitState(pg, 'done'); await pg.waitForTimeout(150);
+ok((await rowNames(pg)).join(',') === 'purge,trashme,keep', 'silme testi: klasörler boyuta göre (purge, trashme, keep)');
+ok(/Silmek için klasöre veya dosyaya sağ tıkla/.test(await pg.textContent('#dk-hint')), 'ipucu: sağ tıkla silme yönlendirmesi görünür');
+
+await pg.locator('#dk-stage tbody tr', { hasText: 'trashme' }).click({ button: 'right' }); await pg.waitForSelector('.sm-menu.dk-menu');
+const menu = await pg.evaluate(() => [...document.querySelectorAll('.sm-menu.dk-menu button')].map((b) => ({ t: b.textContent, d: b.classList.contains('danger') })));
+ok(menu.length === 3 && menu[0].t === 'Klasörde göster' && menu[1].t === 'Geri Dönüşüm Kutusu’na taşı' && menu[2].t === 'Kalıcı olarak sil' && menu[2].d === true, 'sağ tık menüsü: Klasörde göster / Geri Dönüşüm Kutusu’na taşı / Kalıcı olarak sil');
+await pg.keyboard.press('Escape'); ok(await pg.evaluate(() => !document.querySelector('.sm-menu.dk-menu')), 'Escape menüyü kapatır');
+
+// Geri Dönüşüm Kutusu'na taşı → onay → otomatik yeniden tarama
+await pg.locator('#dk-stage tbody tr', { hasText: 'trashme' }).click({ button: 'right' }); await pg.waitForSelector('.sm-menu.dk-menu');
+const nAsk0 = confirmLog.length; const prev0 = await pg.evaluate(() => document.querySelector('#app-diskusage').__dk.jobId);
+await pg.locator('.dk-menu button', { hasText: 'Geri Dönüşüm Kutusu' }).click();
+await pg.waitForFunction((b) => { const d = document.querySelector('#app-diskusage').__dk; return d.jobId !== b && d.state === 'done'; }, prev0); await pg.waitForTimeout(150);
+ok(confirmLog.length === nAsk0 + 1 && /Geri Dönüşüm Kutusu/.test(confirmLog[confirmLog.length - 1].title) && confirmLog[confirmLog.length - 1].danger !== true && trashLog[trashLog.length - 1] === path.join(delDir, 'trashme') && !fs.existsSync(path.join(delDir, 'trashme')), 'Geri Dönüşüm Kutusu’na taşı: onay istenir, host taşır, klasör gider');
+ok((await rowNames(pg)).join(',') === 'purge,keep' && /Tarama tamamlandı/.test(await pg.textContent('#dk-live')) && await pg.textContent('#dk-c-files b') === '4' && await pg.textContent('#dk-c-dirs b') === '3', 'silme sonrası otomatik yeniden tarama: satır ve sayaçlar güncellenir (' + (await rowNames(pg)).join(', ') + ')');
+
+// Kalıcı olarak sil → tehlike onayı
+await pg.locator('#dk-stage tbody tr', { hasText: 'purge' }).click({ button: 'right' }); await pg.waitForSelector('.sm-menu.dk-menu');
+const prev1 = await pg.evaluate(() => document.querySelector('#app-diskusage').__dk.jobId);
+await pg.locator('.dk-menu button', { hasText: 'Kalıcı olarak sil' }).click();
+await pg.waitForFunction((b) => { const d = document.querySelector('#app-diskusage').__dk; return d.jobId !== b && d.state === 'done'; }, prev1); await pg.waitForTimeout(150);
+const q1 = confirmLog[confirmLog.length - 1];
+ok(q1.danger === true && /kalıcı olarak silinsin mi/i.test(q1.title) && q1.message.includes(path.join(delDir, 'purge')) && /2\.0 KB/.test(q1.message) && /geri alınamaz/.test(q1.message), 'Kalıcı olarak sil: tehlike onayı (yol, boyut, geri alınamaz uyarısı)');
+ok(!fs.existsSync(path.join(delDir, 'purge')) && (await rowNames(pg)).join(',') === 'keep' && await pg.textContent('#dk-c-files b') === '3' && await pg.textContent('#dk-c-dirs b') === '1', 'kalıcı silme: klasör içiyle gider, ağaç ve sayaçlar yenilenir');
+
+// Onayı reddet → hiçbir şey silinmez
+confirmAnswer = false; await pg.locator('#dk-stage tbody tr', { hasText: 'keep' }).click({ button: 'right' }); await pg.waitForSelector('.sm-menu.dk-menu');
+const nAsk2 = confirmLog.length;
+await pg.locator('.dk-menu button', { hasText: 'Kalıcı olarak sil' }).click(); await pg.waitForTimeout(300);
+ok(confirmLog.length === nAsk2 + 1 && fs.existsSync(path.join(delDir, 'keep', 'k.txt')) && (await rowNames(pg)).join(',') === 'keep' && await state(pg) === 'done' && !(await pg.evaluate(() => document.querySelector('#dk-live').classList.contains('warn'))), 'onay reddedilince silinmez, ağaç değişmez');
+confirmAnswer = true;
+
+// En büyük dosyalar sekmesinde dosyayı sil
+await pg.click('#dk-tabs button[data-v="files"]'); await pg.waitForFunction(() => document.querySelector('#dk-stage tbody tr')?.textContent.includes('big.bin'));
+await pg.locator('#dk-stage tbody tr', { hasText: 'big.bin' }).click({ button: 'right' }); await pg.waitForSelector('.sm-menu.dk-menu');
+const menuF = await pg.evaluate(() => [...document.querySelectorAll('.sm-menu.dk-menu button')].map((b) => b.textContent).join('|'));
+ok(menuF === 'Klasörde göster|Geri Dönüşüm Kutusu’na taşı|Kalıcı olarak sil', 'En büyük dosyalar satırında da sağ tık menüsü');
+const prev2 = await pg.evaluate(() => document.querySelector('#app-diskusage').__dk.jobId);
+await pg.locator('.dk-menu button', { hasText: 'Kalıcı olarak sil' }).click();
+await pg.waitForFunction((b) => { const d = document.querySelector('#app-diskusage').__dk; return d.jobId !== b && d.state === 'done'; }, prev2); await pg.waitForTimeout(150);
+ok(!fs.existsSync(path.join(delDir, 'big.bin')) && /1 MiB’den büyük dosya yok/.test(await pg.textContent('#dk-stage')), 'dosya kalıcı silinir; yeniden taramada büyük dosya kalmaz');
+
+// klavye: Shift+F10 odaklı satırın menüsünü açar
+await pg.click('#dk-tabs button[data-v="tree"]'); await pg.waitForFunction(() => document.querySelectorAll('#dk-stage tbody tr').length === 1);
+await pg.focus('#dk-stage tbody tr'); await pg.keyboard.press('Shift+F10'); await pg.waitForSelector('.sm-menu.dk-menu');
+ok(await pg.evaluate(() => [...document.querySelectorAll('.sm-menu.dk-menu button')].length === 3), 'klavye: Shift+F10 odaklı satırın menüsünü açar'); await pg.keyboard.press('Escape');
+ok(pg.errs.length === 0, 'sağ tıkla silme: konsol/sayfa hatası yok ' + pg.errs.slice(0, 2).join(' | '));
+await pg.close();
+
+await b.close(); fs.rmSync(base, { recursive: true, force: true }); fs.rmSync(busyDir, { recursive: true, force: true }); fs.rmSync(delDir, { recursive: true, force: true });
 console.log(bad ? '\n' + bad + ' HATA' : '\nTÜMÜ GEÇTİ'); process.exit(bad ? 1 : 0);

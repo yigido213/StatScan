@@ -910,6 +910,7 @@ const DISKMOD = (() => {
   const MAX_TOP_KEEP = 20000; const MAX_TOP_TRIM = 2000; const TOP_MIN = 1048576;
   const num = (x) => (Number.isFinite(+x) ? +x : 0);
   const extOf = (name) => { const i = String(name).lastIndexOf('.'); return i > 0 ? String(name).slice(i + 1).toLowerCase().slice(0, 16) : ''; };
+  const fmtB = (n) => { n = +n || 0; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(n >= 100 ? 0 : 1) : n.toFixed(0)) + ' ' + u[i]; };
 
   function createDiskHost(deps) {
     deps = deps || {};
@@ -928,6 +929,32 @@ const DISKMOD = (() => {
       return out;
     }
     const asNode = (job, v) => { if (v === null || v === '' || typeof v === 'boolean' || typeof v === 'object') return null; const n = Number(v); return Number.isInteger(n) && n >= 0 && n < job.nodes.length ? job.nodes[n] : null; };
+
+    /* --- Silme korumalari: kok/surucu koku, Windows ve sistem agaclari, Program Files/ProgramData/Users/AppData gibi korunan klasorler --- */
+    const canon = (p) => { let s = path.resolve(String(p == null ? '' : p)); const root = path.parse(s).root; while (s.length > root.length && /[\\/]$/.test(s)) s = s.slice(0, -1); return plat() === 'win32' ? s.toLowerCase() : s; };
+    const inside = (child, parent) => { const c = canon(child), p = canon(parent); return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep); };
+    function guardLists() {
+      if (deps.protectedPaths || deps.systemTrees) return { prot: (deps.protectedPaths || []).slice(), trees: (deps.systemTrees || []).slice() };
+      const prot = [], trees = [];
+      const home = deps.home || (() => { try { return os.homedir(); } catch (e) { return ''; } })();
+      if (plat() === 'win32') {
+        const sd = String(process.env.SystemDrive || 'C:').replace(/[\\/]+$/, '');
+        const win = process.env.SystemRoot || (sd + '\\Windows'); const pf = process.env.ProgramFiles || (sd + '\\Program Files'); const pf86 = process.env['ProgramFiles(x86)'] || (sd + '\\Program Files (x86)'); const pd = process.env.ProgramData || (sd + '\\ProgramData');
+        prot.push(win, pf, pf86, pd, sd + '\\Users');
+        if (home) prot.push(home, path.join(home, 'AppData'), path.join(home, 'AppData', 'Local'), path.join(home, 'AppData', 'Roaming'), path.join(home, 'AppData', 'LocalLow'));
+        trees.push(win, sd + '\\$Recycle.Bin', sd + '\\System Volume Information', pf + '\\WindowsApps', pf86 + '\\WindowsApps');
+      } else {
+        prot.push('/'); if (home && home !== '/') prot.push(home);
+        trees.push('/usr', '/etc', '/bin', '/sbin', '/lib', '/lib64', '/boot', '/dev', '/proc', '/sys', '/var', '/opt');
+      }
+      return { prot, trees };
+    }
+    function blockReason(p) {
+      const g = guardLists(); const cp = canon(p);
+      for (const t of g.trees) if (inside(cp, t)) return 'Sistem klasörleri buradan silinmez: ' + p;
+      for (const t of g.prot) if (canon(t) === cp || inside(t, cp)) return 'Korunan klasör silinmez (sürücü kökü, Windows, Program Files/ProgramData, kullanıcı profili veya AppData gibi): ' + p;
+      return '';
+    }
 
     async function scan(job) {
       const nodes = job.nodes;
@@ -1019,8 +1046,49 @@ const DISKMOD = (() => {
     }
     function cancel(id) { if (!current || current.id !== String(id)) return { error: 'gone', message: 'Tarama bulunamadı.' }; if (current.state === 'running') { current.cancel = true; return { ok: true, cancelling: true }; } return { ok: true, cancelling: false }; }
 
+    /* Silme: yalniz gecerli taramanin agac dugumu (klasor) veya en buyuk dosyalar girdisi; arayuz yol gonderemez.
+       Onay penceresi zorunlu; 'trash' = Geri Donusumu Kutusu (deps.trash), 'purge' = kalici (fs.rmSync). Kok ve korunan klasorler reddedilir. */
+    async function remove(id, kind, ref, mode) {
+      if (!current || current.id !== String(id) || !current.nodes.length) return { error: 'gone', message: 'Tarama bulunamadı veya yeni bir taramayla değiştirildi.' };
+      if (current.state === 'running') return { error: 'busy', message: 'Tarama sürerken silinemez.' };
+      if (mode !== 'trash' && mode !== 'purge') return { error: 'bad', message: 'Geçersiz silme türü.' };
+      let target = null, isDir = false;
+      if (kind === 'dir') {
+        const n = asNode(current, ref); if (!n) return { error: 'bad', message: 'Geçersiz klasör.' };
+        if (n.id === 0) return { error: 'protected', message: 'Taranan kök klasör buradan silinemez.' };
+        target = { path: n.path, size: n.size, files: n.files, name: n.name }; isDir = true;
+      } else if (kind === 'file') {
+        if (ref === null || ref === '' || typeof ref === 'boolean' || typeof ref === 'object') return { error: 'bad', message: 'Geçersiz dosya.' };
+        const i = Number(ref); const f = Number.isInteger(i) && i >= 0 ? (current.top || [])[i] : null; if (!f) return { error: 'bad', message: 'Geçersiz dosya.' };
+        target = { path: f.path, size: f.size, files: 1, name: f.name };
+      } else return { error: 'bad', message: 'Geçersiz hedef.' };
+      const p = target.path;
+      if (canon(p) === canon(current.rootPath) || !inside(p, current.rootPath)) return { error: 'bad', message: 'Hedef taranan klasörün içinde değil.' };
+      const blocked = blockReason(p); if (blocked) return { error: 'protected', message: blocked };
+      let st; try { st = fs.lstatSync(p); } catch (e) { return { error: 'gone', message: (isDir ? 'Klasör' : 'Dosya') + ' artık yok (başka bir yerde silinmiş olabilir).' }; }
+      if (st.isSymbolicLink()) return { error: 'protected', message: 'Bağlantı (symlink/junction) buradan silinmez.' };
+      if (isDir ? !st.isDirectory() : !st.isFile()) return { error: 'bad', message: 'Hedef değişmiş; silinmedi.' };
+      const purge = mode === 'purge'; const what = isDir ? 'Klasör' : 'Dosya';
+      const where = p + '\n\n' + fmtB(target.size) + (isDir ? ' · ' + (+target.files || 0).toLocaleString('tr-TR') + ' dosya' : '');
+      const ask = purge
+        ? { title: what + ' kalıcı olarak silinsin mi?', message: where + '\n\nBu ' + (isDir ? 'klasör' : 'dosya') + ' kalıcı olarak silinecek. Geri Dönüşüm Kutusu’na gitmez ve geri alınamaz.' + (isDir ? ' İçindeki dosyaların hiçbirinin açık olmadığından emin ol.' : ''), ok: 'Kalıcı olarak sil', cancel: 'Vazgeç', danger: true }
+        : { title: what + ' Geri Dönüşüm Kutusu’na taşınsın mı?', message: where + '\n\nGeri Dönüşüm Kutusu’na taşınacak. Yer hemen açılmaz; yer açmak için Geri Dönüşüm Kutusu’nu boşaltman gerekir.', ok: 'Geri Dönüşüm Kutusu’na taşı', cancel: 'Vazgeç' };
+      if (typeof deps.confirm !== 'function') return { error: 'declined', message: 'Onay alınamadı; silinmedi.', status: 400 };
+      let ok = false; try { ok = await deps.confirm(ask); } catch (e) { ok = false; }
+      if (!ok) return { error: 'declined', message: 'İptal edildi.', status: 400 };
+      try { st = fs.lstatSync(p); } catch (e) { return { error: 'gone', message: what + ' artık yok.' }; }
+      if (st.isSymbolicLink() || (isDir ? !st.isDirectory() : !st.isFile())) return { error: 'bad', message: 'Hedef değişmiş; silinmedi.' };
+      try {
+        if (mode === 'trash') {
+          if (typeof deps.trash !== 'function') return { error: 'na', message: 'Geri Dönüşüm Kutusu bu ortamda kullanılamıyor; “Kalıcı olarak sil”i dene.' };
+          await deps.trash(p);
+        } else fs.rmSync(p, { recursive: isDir, force: true, maxRetries: 3, retryDelay: 150 });
+      } catch (e) { return { error: 'delete', message: 'Silinemedi: ' + String((e && e.message) || e).slice(0, 300) }; }
+      return { ok: true, mode, kind, name: target.name, size: target.size, files: target.files };
+    }
+
     return {
-      start, jobView, childrenOf, find, cancel, listDrives,
+      start, jobView, childrenOf, find, cancel, listDrives, remove,
       handlers: {
         'disk:drives': async () => { try { return { drives: listDrives(), platform: plat() }; } catch (e) { return errObj(e); } },
         'disk:choose': async () => {
@@ -1039,7 +1107,8 @@ const DISKMOD = (() => {
         'disk:children': async (_e, id, node) => { try { return childrenOf(id, node); } catch (e) { return errObj(e); } },
         'disk:search': async (_e, id, q) => { try { return find(id, q); } catch (e) { return errObj(e); } },
         'disk:reveal': async (_e, id, node) => { try { return reveal(id, node); } catch (e) { return errObj(e); } },
-        'disk:revealFile': async (_e, id, idx) => { try { return revealFile(id, idx); } catch (e) { return errObj(e); } }
+        'disk:revealFile': async (_e, id, idx) => { try { return revealFile(id, idx); } catch (e) { return errObj(e); } },
+        'disk:delete': async (_e, id, kind, ref, mode) => { try { return await remove(id, kind, ref, mode); } catch (e) { return errObj(e); } }
       }
     };
   }
@@ -4699,7 +4768,7 @@ function createHost(deps) {
   /* Gorev Yoneticisi + Ag Izleyici (salt okunur; bkz. SYSMOD) */
   if (deps.sys !== false) { const sh = SYSMOD.createSysHost(Object.assign({ confirm: deps.confirm, showItemInFolder: deps.showItemInFolder }, deps.sys || {})); Object.assign(handlers, sh.handlers); }
   /* Disk Kullanimi (salt okunur tarama; bkz. DISKMOD) */
-  if (deps.disk !== false) { const dh = DISKMOD.createDiskHost(Object.assign({ showItemInFolder: deps.showItemInFolder }, deps.disk || {})); Object.assign(handlers, dh.handlers); }
+  if (deps.disk !== false) { const dh = DISKMOD.createDiskHost(Object.assign({ confirm: deps.confirm, trash: deps.trash, showItemInFolder: deps.showItemInFolder }, deps.disk || {})); Object.assign(handlers, dh.handlers); }
   /* Baslangic / Kalicilik Denetcisi (salt okunur; bkz. STARTMOD) */
   if (deps.startup !== false) { const st = STARTMOD.createStartupHost(Object.assign({ showItemInFolder: deps.showItemInFolder }, deps.startup || {})); Object.assign(handlers, st.handlers); }
   /* RAM Analizi: kullanicinin kendi Volatility 3 kurulumu (bkz. MEMMOD); dosya secimi + ag onayi host tarafinda */

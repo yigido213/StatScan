@@ -802,6 +802,11 @@ button.nav-item { width: 100%; border: 0; background: none; cursor: pointer; tex
 .dk-tree .dk-path { display: block; margin: 2px 0 0; color: var(--muted); font: 12px/1.4 var(--f-mono); overflow-wrap: anywhere; }
 .dk-tree td .dk-path { margin: 0; }
 .dk-tree td.w { min-width: 220px; }
+.dk-hint { color: var(--muted); font-size: 12.5px; margin-left: auto; text-wrap: pretty; }
+.sm-menu.dk-menu { min-width: 220px; padding: 5px; z-index: 65; box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--shadow) 70%, transparent); }
+.sm-menu.dk-menu button { display: flex; align-items: center; gap: 8px; }
+.sm-menu.dk-menu button.danger { color: var(--s3); }
+.sm-menu.dk-menu button.danger:hover, .sm-menu.dk-menu button.danger:focus-visible { background: color-mix(in srgb, var(--s3) 14%, var(--surface2)); }
 .qr-fields input:not([type=checkbox]), .qr-fields textarea, #qr-value {
   width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--surface); color: var(--ink); font: 14px/1.5 var(--f-body);
@@ -10235,9 +10240,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       'Metin URL olarak kodlanamadı (geçersiz karakter).': 'Text could not be URL-encoded (invalid character).', 'Geçersiz hex verisi (çift sayıda 0-9, a-f karakteri gerekir).': 'Invalid hex data (needs an even number of 0-9, a-f characters).',
       'JWT üç noktayla ayrılmış üç parça olmalı (başlık.yük.imza).': 'A JWT must have three dot-separated parts (header.payload.signature).', 'JWT başlığı veya yükü Base64URL/JSON olarak çözülemedi.': 'The JWT header or payload could not be decoded as Base64URL/JSON.',
       /* Disk Usage (Windows) */
-      'Bir sürücüyü veya klasörü tara; hangi klasörün ne kadar yer kapladığını ağaç olarak, en büyük dosyaları ve uzantı dağılımını gösterir. Salt okunur; dosya açmaz, değiştirmez, silmez. Yalnızca masaüstü uygulamasında çalışır.': 'Scans a drive or folder; shows how much space each folder takes as a tree, plus the largest files and the extension breakdown. Read-only; never opens, changes or deletes files. Works only in the desktop app.',
+      'Bir sürücüyü veya klasörü tara; hangi klasörün ne kadar yer kapladığını ağaç olarak, en büyük dosyaları ve uzantı dağılımını gösterir. Tarama salt okunurdur; sağ tık menüsüyle klasör veya dosya onayla Geri Dönüşüm Kutusu’na taşınabilir ya da kalıcı silinebilir. Yalnızca masaüstü uygulamasında çalışır.': 'Scans a drive or folder; shows how much space each folder takes as a tree, plus the largest files and the extension breakdown. Scanning is read-only; right-click a folder or file to move it to the Recycle Bin or delete it permanently after confirmation. Works only in the desktop app.',
       'Bu araç disk alanını taramak için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.': 'This tool needs the desktop app to scan disk space; it does not work in a browser page.',
-      'Bir sürücüyü veya klasörü tara; en çok yer kaplayan klasörleri, dosyaları ve uzantıları gör. Salt okunur: hiçbir dosya açılmaz, değiştirilmez veya silinmez.': 'Scan a drive or folder; see the folders, files and extensions taking up the most space. Read-only: no file is opened, changed or deleted.',
+      'Bir sürücüyü veya klasörü tara; en çok yer kaplayan klasörleri, dosyaları ve uzantıları gör. Tarama salt okunurdur; silmek için bir klasöre veya dosyaya sağ tıkla.': 'Scan a drive or folder; see the folders, files and extensions taking up the most space. Scanning is read-only; right-click a folder or file to delete it.',
+      'Silmek için klasöre veya dosyaya sağ tıkla': 'Right-click a folder or file to delete it', 'Geri Dönüşüm Kutusu’na taşı': 'Move to Recycle Bin', 'Kalıcı olarak sil': 'Delete permanently', 'Silindi · yeniden taranıyor…': 'Deleted · rescanning…', 'Silinemedi.': 'Could not delete.',
       'Taranacak sürücü veya klasör': 'Drive or folder to scan', 'Klasör seç…': 'Choose folder…', 'Tarama ilerlemesi': 'Scan progress', 'Taranan alan': 'Scanned size', 'Klasör': 'Folder', 'Okunamayan': 'Unreadable', 'Süre': 'Duration',
       'Klasörler': 'Folders', 'En büyük dosyalar': 'Largest files', 'Uzantılar': 'Extensions', 'Klasör adı ara (en az 2 harf)': 'Search folder names (min. 2 characters)', 'Klasör adı ara': 'Search folder names',
       'CSV dışa aktar': 'Export CSV', 'Sürücüler okunamadı.': 'Could not read drives.', 'Sürücü bulunamadı': 'No drives found', '{0} boş / {1}': '{0} free / {1}', 'Klasör seçilemedi.': 'Could not choose the folder.',
@@ -10339,7 +10345,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.5.3';
+  const KOVAN_VER = '1.5.4';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -13650,11 +13656,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const dirOf = (p) => { const s = String(p || ''); const i = Math.max(s.lastIndexOf('\\'), s.lastIndexOf('/')); return i > 0 ? s.slice(0, i) : s; };
     if (!H) { root.append(h('header', { class: 'cv-head' }, pageHeading('Disk Usage', 'Windows'), h('p', { class: 'cv-lead' }, KT('Bu araç disk alanını taramak için masaüstü uygulaması gerektirir; tarayıcı sayfasında çalışmaz.')))); return; }
 
-    const st = { drives: [], folder: null, target: '', jobId: '', state: 'idle', tab: 'tree', q: '', search: null, searchSeq: 0, expanded: new Set(), kids: new Map(), sel: null, poll: 0, job: null, top: [], exts: [], lastRows: [] };
+    const st = { drives: [], folder: null, target: '', jobId: '', state: 'idle', tab: 'tree', q: '', search: null, searchSeq: 0, expanded: new Set(), kids: new Map(), sel: null, poll: 0, job: null, top: [], exts: [], lastRows: [], lastReq: null, busyDel: false };
     const live = h('p', { class: 'cv-live', id: 'dk-live', role: 'status', 'aria-live': 'polite' });
     const targetSel = h('select', { id: 'dk-target', 'aria-label': KT('Taranacak sürücü veya klasör'), onchange: (e) => { st.target = e.target.value; } });
     const chooseB = h('button', { type: 'button', class: 'cv-btn', id: 'dk-choose', onclick: chooseFolder }, KT('Klasör seç…'));
-    const scanB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'dk-scan', onclick: startScan }, KT('Tara'));
+    const scanB = h('button', { type: 'button', class: 'cv-btn cv-primary', id: 'dk-scan', onclick: () => { if (!st.busyDel) startScan(); } }, KT('Tara'));
     const cancelB = h('button', { type: 'button', class: 'cv-btn', id: 'dk-cancel', hidden: true, 'data-tone': 'danger', onclick: cancelScan }, KT('İptal et'));
     const progBar = h('div', { class: 'dk-prog', id: 'dk-prog', hidden: true, role: 'progressbar', 'aria-label': KT('Tarama ilerlemesi') }, h('i'));
     const card = (id, label) => { const b = h('b', {}, '—'); const small = h('small', {}, ''); return { el: h('div', { class: 'sm-card', id }, h('span', {}, KT(label)), b, small), b, small }; };
@@ -13666,10 +13672,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const searchIn = h('input', { type: 'search', id: 'dk-q', placeholder: KT('Klasör adı ara (en az 2 harf)'), 'aria-label': KT('Klasör adı ara'), autocomplete: 'off', spellcheck: 'false' });
     const revealB = h('button', { type: 'button', class: 'cv-btn', id: 'dk-reveal', disabled: true, onclick: revealSel }, KT('Klasörde göster'));
     const expB = h('button', { type: 'button', class: 'cv-btn', id: 'dk-exp', onclick: exportCsv }, KT('CSV dışa aktar'));
-    const tools = h('div', { class: 'sm-tools', id: 'dk-tools', hidden: true }, searchIn, revealB, expB);
+    const tools = h('div', { class: 'sm-tools', id: 'dk-tools', hidden: true }, searchIn, revealB, expB, h('span', { class: 'dk-hint', id: 'dk-hint' }, KT('Silmek için klasöre veya dosyaya sağ tıkla')));
     const stage = h('div', { id: 'dk-stage' });
     root.append(
-      h('header', { class: 'cv-head' }, pageHeading('Disk Usage', 'Windows'), h('p', { class: 'cv-lead' }, KT('Bir sürücüyü veya klasörü tara; en çok yer kaplayan klasörleri, dosyaları ve uzantıları gör. Salt okunur: hiçbir dosya açılmaz, değiştirilmez veya silinmez.'))),
+      h('header', { class: 'cv-head' }, pageHeading('Disk Usage', 'Windows'), h('p', { class: 'cv-lead' }, KT('Bir sürücüyü veya klasörü tara; en çok yer kaplayan klasörleri, dosyaları ve uzantıları gör. Tarama salt okunurdur; silmek için bir klasöre veya dosyaya sağ tıkla.'))),
       h('div', { class: 'sm-tools dk-target' }, targetSel, chooseB, scanB, cancelB),
       progBar, live, cards, tabBar, tools, stage);
 
@@ -13704,15 +13710,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       chooseB.disabled = st.state === 'running';
     }
     function clearPoll() { clearTimeout(st.poll); st.poll = 0; }
-    async function startScan() {
+    async function startScan(reqIn) {
       if (st.state === 'running') return;
-      const v = targetSel.value || ''; const req = v.startsWith('drive:') ? { drive: v.slice(6) } : v.startsWith('folder:') ? { folder: v.slice(7) } : null;
+      const v = targetSel.value || ''; const req = reqIn || (v.startsWith('drive:') ? { drive: v.slice(6) } : v.startsWith('folder:') ? { folder: v.slice(7) } : null);
       if (!req) { live.classList.add('warn'); live.textContent = KT('Önce bir sürücü veya klasör seç.'); return; }
       clearPoll(); live.classList.remove('warn'); live.textContent = KT('Tarama başlatılıyor…');
       try {
         const r = await H.diskStart(req);
         if (!r || !r.ok) { live.classList.add('warn'); live.textContent = (r && r.message) || KT('Tarama başlatılamadı.'); return; }
-        st.jobId = r.id; st.state = 'running'; st.job = null; st.expanded = new Set(); st.kids = new Map(); st.search = null; st.q = ''; st.sel = null; st.top = []; st.exts = []; st.lastRows = []; searchIn.value = '';
+        st.jobId = r.id; st.lastReq = req; st.state = 'running'; st.job = null; st.expanded = new Set(); st.kids = new Map(); st.search = null; st.q = ''; st.sel = null; st.top = []; st.exts = []; st.lastRows = []; searchIn.value = '';
         syncControls(); renderStage(); poll();
       } catch (e) { live.classList.add('warn'); live.textContent = KT('Tarama başlatılamadı.'); }
     }
@@ -13783,10 +13789,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           ind.append(h('span', { class: 'sm-name' }, r.name));
           tr.append(h('td', { class: 'dk-name' }, ind), h('td', { class: 'n' }, B(r.size)), h('td', { class: 'n' + (u ? ' sm-usage' : ''), style: u ? '--sm-usage:' + u + '%' : null }, PC(ratio)), h('td', { class: 'n' }, N(r.files)));
           tr.addEventListener('click', () => selectNode(r.id)); tr.addEventListener('dblclick', () => { if (r.hasChildren) toggleNode(r.id); });
-          tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(r.id); } else if (e.key === 'ArrowRight' && r.hasChildren && !st.expanded.has(r.id)) { e.preventDefault(); toggleNode(r.id); } else if (e.key === 'ArrowLeft' && r.hasChildren && st.expanded.has(r.id)) { e.preventDefault(); toggleNode(r.id); } });
+          tr.addEventListener('contextmenu', (e) => { e.preventDefault(); selectNode(r.id); dirMenu(e.clientX, e.clientY, r.id); });
+          tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(r.id); } else if (e.key === 'ArrowRight' && r.hasChildren && !st.expanded.has(r.id)) { e.preventDefault(); toggleNode(r.id); } else if (e.key === 'ArrowLeft' && r.hasChildren && st.expanded.has(r.id)) { e.preventDefault(); toggleNode(r.id); } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const b = tr.getBoundingClientRect(); selectNode(r.id); dirMenu(b.left + 24, b.bottom, r.id); } });
         } else {
           tr.append(h('td', { class: 'dk-name' }, h('span', { class: 'sm-name' }, r.name), h('small', { class: 'dk-path' }, r.path)), h('td', { class: 'n' }, B(r.size)), h('td', { class: 'n' + (u ? ' sm-usage' : ''), style: u ? '--sm-usage:' + u + '%' : null }, PC(ratio)), h('td', { class: 'n' }, N(r.files)));
-          tr.addEventListener('click', () => openHit(r)); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHit(r); } });
+          tr.addEventListener('click', () => openHit(r));
+          tr.addEventListener('contextmenu', (e) => { e.preventDefault(); dirMenu(e.clientX, e.clientY, r.id); });
+          tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHit(r); } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const b = tr.getBoundingClientRect(); dirMenu(b.left + 24, b.bottom, r.id); } });
         }
         tb.append(tr);
       }
@@ -13812,8 +13821,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const total = (st.job && st.job.summary && st.job.summary.size) || 0; const list = st.top || []; const tb = h('tbody');
       list.forEach((f, i) => {
         const ratio = total > 0 ? f.size / total * 100 : 0; const u = usage(f.size, total);
-        const tr = h('tr', { tabindex: '0', title: KT('Klasörde göster'), onclick: () => revealFile(i), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealFile(i); } } },
+        const tr = h('tr', { tabindex: '0', title: KT('Klasörde göster'), 'data-file': String(i), onclick: () => revealFile(i), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); revealFile(i); } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); const b = tr.getBoundingClientRect(); fileMenu(b.left + 24, b.bottom, i); } } },
           h('td', { class: 'dk-name' }, f.name), h('td', { class: 'n' }, B(f.size)), h('td', { class: 'w' }, dirOf(f.path)), h('td', { class: 'n' + (u ? ' sm-usage' : ''), style: u ? '--sm-usage:' + u + '%' : null }, PC(ratio)));
+        tr.addEventListener('contextmenu', (e) => { e.preventDefault(); fileMenu(e.clientX, e.clientY, i); });
         tb.append(tr);
       });
       if (!list.length) tb.append(h('tr', {}, h('td', { colspan: '4' }, KT('1 MiB’den büyük dosya yok.'))));
@@ -13845,6 +13855,44 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     }
     function revealSel() { if (st.sel != null && st.jobId) H.diskReveal(st.jobId, st.sel).catch(() => {}); }
     function revealFile(i) { if (st.jobId) H.diskRevealFile(st.jobId, i).catch(() => {}); }
+    /* Sağ tık menüsü: Klasörde göster / Geri Dönüşüm Kutusu'na taşı / Kalıcı olarak sil. Öğeler KT() ile kurulur (menü body'de açılır). */
+    function ctxMenu(x, y, items) {
+      document.querySelectorAll('.sm-menu.dk-menu').forEach((m) => m.remove());
+      const m = h('div', { class: 'sm-menu dk-menu', role: 'menu' }, items.map(([t, fn, cls]) => h('button', { type: 'button', role: 'menuitem', class: cls || null, onclick: () => { close(); fn(); } }, t)));
+      const close = () => { m.remove(); document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', esc, true); window.removeEventListener('blur', close); window.removeEventListener('resize', close); };
+      const off = (e) => { if (!m.contains(e.target)) close(); };
+      const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+      document.body.append(m); const r = m.getBoundingClientRect();
+      m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 8)) + 'px';
+      document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', esc, true); window.addEventListener('blur', close); window.addEventListener('resize', close);
+      const first = m.querySelector('button:not([disabled])'); if (first) first.focus({ preventScroll: true });
+      return m;
+    }
+    function dirMenu(x, y, id) {
+      if (st.state !== 'done' && st.state !== 'cancelled') return; const items = [];
+      if (typeof H.diskReveal === 'function') items.push([KT('Klasörde göster'), () => H.diskReveal(st.jobId, id).catch(() => {})]);
+      if (typeof H.diskDelete === 'function') { items.push([KT('Geri Dönüşüm Kutusu’na taşı'), () => requestDelete('dir', id, 'trash')]); items.push([KT('Kalıcı olarak sil'), () => requestDelete('dir', id, 'purge'), 'danger']); }
+      if (items.length && !st.busyDel) ctxMenu(x, y, items);
+    }
+    function fileMenu(x, y, idx) {
+      if (st.state !== 'done' && st.state !== 'cancelled') return; const items = [];
+      if (typeof H.diskRevealFile === 'function') items.push([KT('Klasörde göster'), () => H.diskRevealFile(st.jobId, idx).catch(() => {})]);
+      if (typeof H.diskDelete === 'function') { items.push([KT('Geri Dönüşüm Kutusu’na taşı'), () => requestDelete('file', idx, 'trash')]); items.push([KT('Kalıcı olarak sil'), () => requestDelete('file', idx, 'purge'), 'danger']); }
+      if (items.length && !st.busyDel) ctxMenu(x, y, items);
+    }
+    async function requestDelete(kind, ref, mode) {
+      if (st.state !== 'done' && st.state !== 'cancelled') return;
+      if (st.busyDel || !st.jobId || typeof H.diskDelete !== 'function') return;
+      st.busyDel = true;
+      try {
+        const r = await H.diskDelete(st.jobId, kind, ref, mode);
+        if (r && r.ok) {
+          live.classList.remove('warn'); live.textContent = KT('Silindi · yeniden taranıyor…');
+          if (st.lastReq) await startScan(st.lastReq); else { st.sel = null; syncReveal(); await renderStage(); }
+        } else if (!r || r.error !== 'declined') { live.classList.add('warn'); live.textContent = (r && r.message) || KT('Silinemedi.'); }
+      } catch (e) { live.classList.add('warn'); live.textContent = KT('Silinemedi.'); }
+      st.busyDel = false;
+    }
     function exportCsv() {
       const name = 'disk-kullanim-' + Date.now() + '.csv';
       if (st.tab === 'tree') dl(name, csv(st.lastRows.filter((r) => r.kind !== 'more'), [{ t: 'Klasör', v: (r) => r.name }, { t: 'Yol', v: (r) => r.path }, { t: 'Boyut (bayt)', v: (r) => r.size }, { t: 'Dosya', v: (r) => r.files }]), 'text/csv');
@@ -15884,7 +15932,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { id: 'taskmgr', cat: 'windows', name: 'Task Manager', icon: 'monitor', beta: true, ver: '0.0.1', desc: 'Basic: sade, Windows Görev Yöneticisi gibi. Extended: çalışan her şeyi ayrıntısıyla gösterir (süreç ağacı, imza, SHA-256, komut satırı, DLL’ler, bağlantılar, hizmetler, sürücüler, başlangıç, zamanlanmış görevler) ve şüphe puanı verir. Yalnızca masaüstü uygulamasında çalışır.', actions: [{ label: 'Task Manager: Extended modu', run: () => { LS.set('kovan.tm.mode', 'ext'); if (location.hash === '#/taskmgr') location.reload(); else location.hash = '#/taskmgr'; } }] },
       { id: 'netmon', cat: 'windows', name: 'Network Monitor', icon: 'radar', beta: true, ver: '0.0.1', desc: 'Hangi süreç nereye bağlanıyor? Her bağlantıyı sürece ve imzasına bağlar; şüpheli port, imzasız/geçici klasör süreçlerinin internete çıkışı ve düzenli aralıklı (beacon benzeri) trafiği işaretler. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'ramanaliz', cat: 'windows', name: 'Memory Analysis', icon: 'chip', beta: true, ver: '0.0.1', desc: 'Windows bellek dökümünü (.raw .mem .dmp .vmem .lime) kendi Volatility 3 kurulumunla çözer; gizli süreç, enjekte kod, silinmiş modül, taklit sistem süreci ve şüpheli komut/bağlantıları sezgisel olarak işaretler ve 0-100 şüphe puanı verir. “Temiz” hükmü vermez. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
-      { id: 'diskusage', cat: 'windows', name: 'Disk Usage', icon: 'pie', beta: true, ver: '0.0.1', desc: 'Bir sürücüyü veya klasörü tara; hangi klasörün ne kadar yer kapladığını ağaç olarak, en büyük dosyaları ve uzantı dağılımını gösterir. Salt okunur; dosya açmaz, değiştirmez, silmez. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
+      { id: 'diskusage', cat: 'windows', name: 'Disk Usage', icon: 'pie', beta: true, ver: '0.0.2', desc: 'Bir sürücüyü veya klasörü tara; hangi klasörün ne kadar yer kapladığını ağaç olarak, en büyük dosyaları ve uzantı dağılımını gösterir. Tarama salt okunurdur; sağ tık menüsüyle klasör veya dosya onayla Geri Dönüşüm Kutusu’na taşınabilir ya da kalıcı silinebilir. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'lolcounter', cat: 'oyun', name: 'Blitz', icon: 'swords', beta: true, ver: '0.10.2', desc: 'League of Legends’ta rakibine karşı ne seçeceğini gösterir (Blitz tarzı). Şampiyon verisini arka planda çeker, tarayıcı açmaz; şampiyon havuzuna ve kendi maç kaydına göre kişiselleşir. League istemcisinden şampiyon seçimini yalnızca okur; oyuna dokunmaz. Öneriler tahmindir, istatistik değildir. Yalnızca masaüstü uygulamasında çalışır.', actions: [] },
       { id: 'notes', name: 'Notlarım', icon: 'note', owner: true, desc: 'Aklına gelen fikirleri yaz; otomatik kaydedilir, yalnızca bu bilgisayarda durur. Yalnızca sahip modunda görünür.', actions: [{ label: 'Yeni not', run: () => { go('notes'); setTimeout(() => KovanAccess.newNote && KovanAccess.newNote(), 60); } }] },
       { id: 'chess', name: 'Satranç Analizi', icon: 'swords', owner: true, desc: 'Tahtayı ekrandan takip eder ve seçtiğin motorun önerdiği hamleyi okla gösterir.', actions: [] },

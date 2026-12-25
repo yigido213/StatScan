@@ -89,6 +89,60 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const hd = await host.handlers['disk:drives'](); const hc2 = await host.handlers['disk:choose'](); const hs = await host.handlers['disk:start'](null, { folder: hc2.folder.token }); let hj = await host.handlers['disk:job'](null, hs.id);
   for (let i = 0; i < 500 && hj.state === 'running'; i++) { await sleep(10); hj = await host.handlers['disk:job'](null, hs.id); }
   ok(hd.drives.length === 1 && hj.state === 'done' && hj.summary.size === TOTAL + 8000, 'createHost üzerinden uçtan uca tarama (many klasörü dahil)');
+  ok(typeof host.handlers['disk:delete'] === 'function', 'createHost disk:delete kanalını bağlar');
+
+  // --- silme (disk:delete): onay, Geri Dönüşüm Kutusu / kalıcı silme, korumalar ---
+  {
+    const delBase = fs.mkdtempSync(path.join(os.tmpdir(), 'kovan-disk-del-'));
+    const W2 = (rel, bytes) => { const p = path.join(delBase, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, Buffer.alloc(bytes, 3)); return p; };
+    W2('trashme/ic.bin', 1000); W2('purge/deep/dosya.txt', 2000); W2('keep/k.txt', 50); W2('protected/p.txt', 10); W2('protected/alt/a.txt', 10); W2('sys/s.txt', 10); W2('sys/sub/s2.txt', 10); W2('big1.bin', 2 * 1024 * 1024); W2('big2.bin', 1536 * 1024);
+    let answer = true; const asked = []; const trashed = [];
+    const confirm = async (o) => { asked.push(o); return answer; };
+    const trash = async (p) => { trashed.push(p); fs.rmSync(p, { recursive: true, force: true }); };
+    const hd = D.createDiskHost({ platform: 'linux', yieldMs: 1000, chooseFolder: async () => delBase, confirm, trash, protectedPaths: [path.join(delBase, 'protected')], systemTrees: [path.join(delBase, 'sys')] });
+    const c = await hd.handlers['disk:choose'](null); const s = await hd.handlers['disk:start'](null, { folder: c.folder.token }); const id = s.id;
+    const kids = (await hd.handlers['disk:children'](null, id, 0)).children; const idOf = (name) => kids.find((k) => k.name === name).id;
+    ok((await hd.handlers['disk:delete'](null, id, 'dir', 0, 'purge')).error === 'protected', 'disk:delete: taranan kök klasör silinemez');
+    ok((await hd.handlers['disk:delete'](null, id, 'dir', idOf('keep'), 'baska')).error === 'bad', 'disk:delete: geçersiz silme türü reddedilir');
+    ok((await hd.handlers['disk:delete'](null, id, 'file', 99, 'purge')).error === 'bad' && (await hd.handlers['disk:delete'](null, id, 'file', -1, 'trash')).error === 'bad' && (await hd.handlers['disk:delete'](null, id, 'file', null, 'trash')).error === 'bad', 'disk:delete: geçersiz dosya sırası reddedilir');
+    ok((await hd.handlers['disk:delete'](null, id, 'x', 0, 'purge')).error === 'bad', 'disk:delete: geçersiz hedef türü reddedilir');
+    ok((await hd.handlers['disk:delete'](null, 'd999', 'dir', idOf('keep'), 'purge')).error === 'gone', 'disk:delete: bilinmeyen/eski iş reddedilir');
+    ok((await hd.handlers['disk:delete'](null, id, 'dir', idOf('protected'), 'purge')).error === 'protected' && fs.existsSync(path.join(delBase, 'protected', 'p.txt')), 'disk:delete: korunan klasör reddedilir');
+    ok((await hd.handlers['disk:delete'](null, id, 'dir', idOf('sys'), 'purge')).error === 'protected' && fs.existsSync(path.join(delBase, 'sys', 's.txt')), 'disk:delete: sistem ağacı reddedilir');
+    const protKids = (await hd.handlers['disk:children'](null, id, idOf('protected'))).children; const altId = protKids.find((k) => k.name === 'alt').id;
+    ok((await hd.handlers['disk:delete'](null, id, 'dir', altId, 'trash')).ok && trashed[trashed.length - 1] === path.join(delBase, 'protected', 'alt'), 'disk:delete: korunan klasörün altındaki normal klasör silinebilir');
+    answer = false; const beforeAsk = asked.length;
+    let r = await hd.handlers['disk:delete'](null, id, 'dir', idOf('purge'), 'purge');
+    ok(r.error === 'declined' && asked.length === beforeAsk + 1 && fs.existsSync(path.join(delBase, 'purge', 'deep', 'dosya.txt')), 'disk:delete: onay reddedilince silinmez');
+    const qa = asked[asked.length - 1]; ok(qa.danger === true && /kalıcı/i.test(qa.title) && qa.message.includes(path.join(delBase, 'purge')) && /geri alınamaz/.test(qa.message), 'onay penceresi: kalıcı silme uyarısı, yol ve tehlike işareti');
+    answer = true;
+    r = await hd.handlers['disk:delete'](null, id, 'dir', idOf('trashme'), 'trash');
+    ok(r.ok && r.mode === 'trash' && trashed[trashed.length - 1] === path.join(delBase, 'trashme') && !fs.existsSync(path.join(delBase, 'trashme')), 'disk:delete (trash): Geri Dönüşüm Kutusu çağrılır, klasör gider');
+    const qb = asked[asked.length - 1]; ok(qb.danger !== true && /Geri Dönüşüm Kutusu/.test(qb.title) && /hemen açılmaz/.test(qb.message) && qb.message.includes(path.join(delBase, 'trashme')), 'onay penceresi: Geri Dönüşüm Kutusu açıklaması (tehlike stili değil)');
+    r = await hd.handlers['disk:delete'](null, id, 'dir', idOf('purge'), 'purge');
+    ok(r.ok && r.mode === 'purge' && !fs.existsSync(path.join(delBase, 'purge')) && r.size === 2000 && r.files === 1, 'disk:delete (purge): klasör içiyle birlikte kalıcı silinir');
+    r = await hd.handlers['disk:delete'](null, id, 'file', 0, 'purge');
+    ok(r.ok && r.kind === 'file' && !fs.existsSync(path.join(delBase, 'big1.bin')) && fs.existsSync(path.join(delBase, 'big2.bin')), 'disk:delete (file, purge): yalnız seçilen büyük dosya silinir');
+    r = await hd.handlers['disk:delete'](null, id, 'file', 1, 'trash');
+    ok(r.ok && trashed[trashed.length - 1] === path.join(delBase, 'big2.bin') && !fs.existsSync(path.join(delBase, 'big2.bin')), 'disk:delete (file, trash): dosya Geri Dönüşüm Kutusu’na gider');
+    ok((await hd.handlers['disk:delete'](null, id, 'dir', idOf('purge'), 'purge')).error === 'gone', 'disk:delete: zaten silinmiş klasör “artık yok” döner');
+    let linkOk = false; const outside = path.join(delBase, 'outside'); fs.mkdirSync(outside); fs.writeFileSync(path.join(outside, 'onemli.txt'), 'x');
+    try { fs.rmSync(path.join(delBase, 'keep'), { recursive: true, force: true }); fs.symlinkSync(outside, path.join(delBase, 'keep'), 'dir'); linkOk = true; } catch (e) { /* izin yok */ }
+    if (linkOk) { const rr = await hd.handlers['disk:delete'](null, id, 'dir', idOf('keep'), 'purge'); ok(rr.error === 'protected' && fs.existsSync(path.join(outside, 'onemli.txt')), 'disk:delete: symlink/junction reddedilir, hedefe dokunulmaz'); } else console.log('ATLA symlink silme testi (baglanti olusturulamadi)');
+    {
+      fs.mkdirSync(path.join(outside, 'alt'), { recursive: true }); fs.writeFileSync(path.join(outside, 'alt', 'x.txt'), 'x');
+      const h2 = D.createDiskHost({ platform: 'linux', yieldMs: 1000, chooseFolder: async () => outside, confirm: async () => true });
+      const c2 = await h2.handlers['disk:choose'](null); const s2 = await h2.handlers['disk:start'](null, { folder: c2.folder.token }); const k2 = (await h2.handlers['disk:children'](null, s2.id, 0)).children; const a2 = k2.find((k) => k.name === 'alt').id;
+      ok((await h2.handlers['disk:delete'](null, s2.id, 'dir', a2, 'trash')).error === 'na' && fs.existsSync(path.join(outside, 'alt')), 'disk:delete (trash): Geri Dönüşüm Kutusu yoksa açık hata, dosya kalır');
+      const h3 = D.createDiskHost({ platform: 'linux', yieldMs: 1000, chooseFolder: async () => outside, confirm: async () => true, trash: async () => { throw new Error('kilitli'); } });
+      const c3 = await h3.handlers['disk:choose'](null); const s3 = await h3.handlers['disk:start'](null, { folder: c3.folder.token }); const k3 = (await h3.handlers['disk:children'](null, s3.id, 0)).children; const a3 = k3.find((k) => k.name === 'alt').id;
+      const r3 = await h3.handlers['disk:delete'](null, s3.id, 'dir', a3, 'trash'); ok(r3.error === 'delete' && /Silinemedi: kilitli/.test(r3.message) && fs.existsSync(path.join(outside, 'alt')), 'disk:delete: silme hatası mesajı döner, dosya kalır');
+      const h4 = D.createDiskHost({ platform: 'linux', yieldMs: 1000, chooseFolder: async () => outside });
+      const c4 = await h4.handlers['disk:choose'](null); const s4 = await h4.handlers['disk:start'](null, { folder: c4.folder.token }); const k4 = (await h4.handlers['disk:children'](null, s4.id, 0)).children; const a4 = k4.find((k) => k.name === 'alt').id;
+      ok((await h4.handlers['disk:delete'](null, s4.id, 'dir', a4, 'purge')).error === 'declined' && fs.existsSync(path.join(outside, 'alt')), 'disk:delete: onay penceresi yoksa silinmez');
+    }
+    fs.rmSync(delBase, { recursive: true, force: true });
+  }
 
   fs.rmSync(base, { recursive: true, force: true });
   console.log(bad ? '\n' + bad + ' HATA' : '\nTÜMÜ GEÇTİ'); process.exit(bad ? 1 : 0);
