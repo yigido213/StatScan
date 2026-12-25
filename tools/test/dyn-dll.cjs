@@ -58,4 +58,39 @@ assert.equal(buildDynamic(trace, {}).findings.some(finding => finding.id === 'dy
 trace.sample.launchError = 'DLL yuklenemedi (Win32 126)';
 assert.equal(buildDynamic(trace, {}).findings.some(finding => finding.id === 'dyn_launch_failed'), true);
 
-console.log('DLL launch plans, staging and reporting passed.');
+// Smart App Control (uygulama denetimi ilkesi): Sandbox imajinda etkin olabilir ve imzasiz ornegi engeller.
+// Toplayici (collector.ps1) ve panel bootstrap'i ilkeyi Sandbox icinde kapatip CiTool ile yeniler; rapor bunu anlar.
+{
+  const collector = fs.readFileSync(path.join(__dirname, '../../app/dyn/collector.ps1'), 'utf8');
+  const bootstrap = fs.readFileSync(path.join(__dirname, '../../app/dyn/sandbox-bootstrap.ps1'), 'utf8');
+  assert.match(collector, /VerifiedAndReputablePolicyState/);
+  assert.match(collector, /CiTool\.exe/);
+  assert.match(collector, /CiTool.*-r|& \$ciTool -r/);
+  assert.match(collector, /function Disable-AppControl/);
+  assert.ok(collector.indexOf('\n    Disable-AppControl') > 0 && collector.indexOf('\n    Disable-AppControl') < collector.indexOf('Start-Process @sp'), 'SAC kapatma ornek baslatmadan once cagrilir');
+  assert.match(collector, /Denetimi ilkesi\|Application Control\|Uygulama Denetimi/, 'baslatma hatasinda uygulama denetimi yakalanir');
+  assert.match(collector, /appControl = @\{ state = \$script:AppControl\.state/);
+  assert.match(collector, /AppControl ilkesi|Smart App Control \(uygulama denetimi ilkesi\) Sandbox icinde kapatildi/);
+  assert.match(bootstrap, /VerifiedAndReputablePolicyState/);
+  assert.match(bootstrap, /CiTool/);
+  assert.match(bootstrap, /app-control/);
+  assert.ok(bootstrap.indexOf('VerifiedAndReputablePolicyState') < bootstrap.indexOf('fakenet.exe'), 'bootstrap araclari baslatmadan once kapatir');
+
+  const acErr = 'Baslatilamadi: This command cannot be run due to the error: Uygulama Denetimi ilkesi bu dosyayı engelledi.';
+  const t0 = sanitizeTrace({ guest: { os: 'Windows 11 Pro', appControl: { state: 1, after: 0, changed: true, error: '' } }, sample: { launchError: acErr }, processes: {} });
+  assert.deepEqual(t0.guest.appControl, { state: 1, after: 0, changed: true, error: '' });
+  const f0 = buildDynamic(t0, {}).findings.find((f) => f.id === 'dyn_launch_failed');
+  assert.match(f0.why, /Smart App Control/); assert.match(f0.why, /kapalı/); assert.match(f0.act, /otomatik kapatır/);
+  const t1 = sanitizeTrace({ guest: { appControl: { state: 1, after: 1, changed: false, error: 'erişim reddedildi' } }, sample: { launchError: acErr }, processes: {} });
+  const f1 = buildDynamic(t1, {}).findings.find((f) => f.id === 'dyn_launch_failed');
+  assert.match(f1.why, /deneyemedi/); assert.match(f1.why, /erişim reddedildi/);
+  const t2 = sanitizeTrace({ sample: { launchError: 'Baslatilamadi: başka bir hata' }, processes: {} });
+  assert.deepEqual(t2.guest.appControl, { state: null, after: null, changed: false, error: '' });
+  assert.equal(buildDynamic(t2, {}).findings.find((f) => f.id === 'dyn_launch_failed').why, 'Baslatilamadi: başka bir hata');
+  const t3 = sanitizeTrace({ guest: { appControl: { state: 0, after: 0, changed: false, error: '' } }, sample: { launchError: '' }, processes: {} });
+  const d3 = buildDynamic(t3, {});
+  assert.equal(d3.findings.some((f) => f.id === 'dyn_launch_failed'), false);
+  assert.deepEqual(d3.info.appControl, undefined);
+}
+
+console.log('DLL launch plans, staging, App Control handling and reporting passed.');

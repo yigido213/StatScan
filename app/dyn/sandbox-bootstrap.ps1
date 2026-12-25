@@ -14,6 +14,21 @@ function Write-ToolStatus([string]$action, [string]$detail) {
     [IO.File]::AppendAllText($events, (($entry | ConvertTo-Json -Compress) + "`r`n"), $utf8)
 }
 
+# Smart App Control (uygulama denetimi ilkesi) Sandbox imajinda etkin olabilir; imzasiz araclari (FakeNet, DLL yukleyicisi) ve ornegi engeller.
+# Sandbox gecici ve cevrimdisidir: ilkeyi burada kapatip CiTool ile yenile (yeniden baslatma gerekmez). collector.ps1 de ayni kontrolu yapar.
+try {
+    $ciKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+    $ciState = $null
+    try { $ciState = [int](Get-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -ErrorAction Stop).VerifiedAndReputablePolicyState } catch { $ciState = $null }
+    if ($null -ne $ciState -and $ciState -ne 0) {
+        Set-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -Value 0 -Type DWord -ErrorAction Stop
+        $ciTool = Join-Path $env:windir 'System32\CiTool.exe'
+        if (Test-Path -LiteralPath $ciTool) { & $ciTool -r 2>&1 | Out-Null }
+        Start-Sleep -Milliseconds 700
+        Write-ToolStatus 'app-control' ('Smart App Control disabled in guest (was state ' + $ciState + ').')
+    }
+} catch { Write-ToolStatus 'app-control-incomplete' $_.Exception.Message }
+
 $relay = $null
 $fake = $null
 $fakeDir = $null

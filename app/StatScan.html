@@ -10339,7 +10339,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
 
   /* ---------- Kovan araclari: Minecraft surum donusturuculeri (beta 0.0.1) ---------- */
-  const KOVAN_VER = '1.5.2';
+  const KOVAN_VER = '1.5.3';
   (function minecraftCreator() {
     const root = $('#app-mccreator');
     const host = window.statscanHost;
@@ -19060,6 +19060,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     if (d.network && ((d.network.dns && d.network.dns.length) || (d.network.connections && d.network.connections.length)) && net === 'Disable') a.push('Ağ kapalıyken bile internete çıkmayı denedi. Listelenen alan adı/adresleri güvenlik duvarında engelle; sunucu yanıtı bekleyen bir yükleyici/RAT olabilir. Gerçek davranışı görmek için ağı açıp tekrar denemek riskli olabilir: yalnızca ayrı/izole bir ağda yap.');
     if (hasF(['dyn_idle_wait', 'dyn_quick_exit'])) a.push('Örnek hiç etkinlik göstermeden bekledi/çıktı. Kullanıcı etkileşimi, belirli tarih/sunucu ya da sanal ortam algılaması olabilir; süreyi uzatıp ağ açık deneyebilirsin.');
     if (hasF(['dyn_missing_dll'])) a.push('Örnek eksik bir DLL yüzünden başlayamadı. Bu zararsız olabilir (temiz Sandbox’ta VC++ bileşenleri yok); sonuç bu yüzden eksik kalmış olabilir.');
+    if (d.sample && d.sample.launchError && /Uygulama Denetimi|Application Control|Denetimi ilkesi|blocked by.*policy/i.test(d.sample.launchError)) a.push('Sandbox içindeki Uygulama Denetimi ilkesi (Smart App Control) örneği başlatmayı engelledi; davranış gözlenemedi. Güncel StatScan bunu Sandbox içinde otomatik kapatır — yine görürsen Sandbox imajını sıfırlayıp tekrar dene.');
     if ((d.files && d.files.dropped && d.files.dropped.length) || (r.children || []).some((c) => c.dropped)) a.push('Diske bırakılan dosyalar var: “İçerik” bölümündeki alt dosyaları ayrıca incele ve hash’lerini kaydet.');
     if (d.defender && d.defender.length) a.push('Sandbox içindeki Defender tespit etti (' + d.defender.slice(0, 3).join(', ') + '). Tespit adı genel/ML ise yanlış alarm olabilir; ikinci bir motorla doğrula.');
     if (d.registry && d.registry.length || (d.tasks && d.tasks.length)) a.push('Kalıcılık girişimi görüldü. Dosya bu bilgisayarda çalıştırıldıysa listelenen kayıt defteri anahtarlarını ve görevleri kontrol edip temizle.');
@@ -19073,7 +19074,7 @@ ${d ? '' : dynHtml(r)}${(r.children || []).filter((c) => c.score > 0 || c.findin
     const d = r.dynamic, sb = d.sandbox || {}, s = d.sample || {};
     const chips = [['Ağ', sb.networking], ['Pano', sb.clipboard], ['Yazıcı', sb.printer], ['Mikrofon', sb.audioInput], ['Kamera', sb.videoInput], ['vGPU', sb.vGPU]].map(([n, v]) => h('span', { class: 'badge' + (v && v !== 'Disable' ? ' part' : '') }, n + ': ' + String(ENL[v] || v || '?').toLowerCase()));
     const out = [h('div', { class: 'sechead' }, 'Dinamik analiz · Windows Sandbox'),
-      h('div', { class: 'badges', style: 'margin:0' }, h('span', { class: 'badge mode' }, 'Sandbox’ta çalıştırıldı'), h('span', { class: 'badge' }, d.elapsedSec + ' sn' + (d.stoppedEarly ? ' · erken bitti' : '')), ...chips, d.settings && d.settings.defender === 'disable' ? h('span', { class: 'badge part' }, 'Sandbox Defender: kapalı') : null, d.lanBlock ? h('span', { class: 'badge' }, 'yerel ağ engeli (en iyi çaba)') : null),
+      h('div', { class: 'badges', style: 'margin:0' }, h('span', { class: 'badge mode' }, 'Sandbox’ta çalıştırıldı'), h('span', { class: 'badge' }, d.elapsedSec + ' sn' + (d.stoppedEarly ? ' · erken bitti' : '')), ...chips, d.settings && d.settings.defender === 'disable' ? h('span', { class: 'badge part' }, 'Sandbox Defender: kapalı') : null, d.appControl && d.appControl.changed ? h('span', { class: 'badge part', title: 'Smart App Control bu geçici Sandbox kopyasında kapatıldı.' }, 'Smart App Control: kapatıldı') : null, d.lanBlock ? h('span', { class: 'badge' }, 'yerel ağ engeli (en iyi çaba)') : null),
       h('div', { class: 'summ' }, h('h3', null, 'Dinamik sonuç özeti'),
         h('p', null, h('b', null, 'Skor: '), r.staticSkipped ? 'yalnızca dinamik: ' + r.score + ' / 100 (statik tarama yapılmadı).' : 'statik ' + r.staticScore + ' · dinamik ' + r.dynScore + ' → birleşik ' + r.score + ' / 100 (yüksek olan + diğerinin yarısı, en çok 100).'),
         h('p', null, h('b', null, 'Ne yapıldı: '), (s.launch ? '“' + s.launch + '” komutuyla ' : '') + (s.launchError ? 'başlatılamadı.' : 'Sandbox içinde başlatıldı' + (s.exitCode != null ? '; çıkış kodu ' + s.exitCode : s.aliveAtEnd ? '; analiz bitiminde hâlâ çalışıyordu' : '') + '.'), ' Ortam: ' + (d.os || 'Windows') + '.'),

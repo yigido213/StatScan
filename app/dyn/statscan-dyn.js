@@ -573,8 +573,9 @@ function sanitizeTrace(raw) {
   if (raw.fatal) { t.fatal = str(raw.fatal, 300); return t; }
   t.ok = true;
   t.plannedSec = num(raw.plannedSec); t.elapsedSec = num(raw.elapsedSec); t.stoppedEarly = bool(raw.stoppedEarly); t.collectorPid = num(raw.collectorPid);
-  const g = isObj(raw.guest) ? raw.guest : {};
-  t.guest = { os: str(g.os, 120), build: str(g.build, 20), networking: str(g.networking, 20), defender: str(g.defender, 20), firewallLanBlock: bool(g.firewallLanBlock) };
+  const g = isObj(raw.guest) ? raw.guest : {}; const acr = isObj(g.appControl) ? g.appControl : {};
+  const acNum = (v) => (v === null || v === undefined || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
+  t.guest = { os: str(g.os, 120), build: str(g.build, 20), networking: str(g.networking, 20), defender: str(g.defender, 20), firewallLanBlock: bool(g.firewallLanBlock), appControl: { state: acNum(acr.state), after: acNum(acr.after), changed: bool(acr.changed), error: str(acr.error, 240) } };
   const s = isObj(raw.sample) ? raw.sample : {};
   t.sample = { name: str(s.name, 120), sha256: str(s.sha256, 64), existedAfterCopy: s.existedAfterCopy !== false, existsAfter: s.existsAfter !== false, launchError: str(s.launchError, 400), program: str(s.program, 300), args: str(s.args, 400), rootPid: num(s.rootPid), exited: bool(s.exited), exitCode: s.exitCode === null || s.exitCode === undefined ? null : num(s.exitCode), aliveAtEnd: bool(s.aliveAtEnd), cpuSec: s.cpuSec === null || s.cpuSec === undefined ? null : num(s.cpuSec) };
   t.sample.dllLoader = bool(s.dllLoader);
@@ -719,8 +720,16 @@ function buildDynamic(trace, ctx) {
     findings.push(F('dyn_defender_removed', 'high', 22, 'Sandbox\'taki Defender örneği anında kaldırdı', 'Örnek Sandbox\'a kopyalandıktan hemen sonra dosya sistemi tarafından silindi/karantinaya alındı; bu yüzden hiç çalıştırılamadı. Bu genellikle imza tabanlı bir tespittir.', 'Davranışı görmek istiyorsan ayarlardan "Sandbox içi Defender: kapalı" seçip yeniden dene (yalnızca izole Sandbox içinde).', [], 'Yanlış pozitif mümkündür; Defender adı varsa yukarıdaki bulguya bak.', 'av'));
   }
   /* --- baslatma / etkinlik yok --- */
+  const APP_CONTROL_ERR = /Uygulama Denetimi|Application Control|Denetimi ilkesi|blocked by (?:your )?(?:system )?(?:administrator|policy)|has been blocked/i;
   if (trace.sample.launchError && trace.sample.existedAfterCopy) {
-    findings.push(F('dyn_launch_failed', 'info', 0, 'Örnek çalıştırılamadı', trace.sample.launchError, 'Dosya türünü, mimariyi (32/64 bit) ve gerekli çalışma zamanlarını (ör. VC++, Java) kontrol et.', [], '', 'dyn'));
+    const ac = trace.guest.appControl || {}; let why = trace.sample.launchError; let act = 'Dosya türünü, mimariyi (32/64 bit) ve gerekli çalışma zamanlarını (ör. VC++, Java) kontrol et.';
+    if (APP_CONTROL_ERR.test(trace.sample.launchError)) {
+      why = 'Sandbox içindeki Uygulama Denetimi ilkesi (Smart App Control) dosyayı engelledi: ' + trace.sample.launchError;
+      if (ac.changed) why += ' Toplayıcı ilkeyi kapatıp yenilemeyi denedi (son durum: ' + (ac.after === 0 ? 'kapalı' : 'doğrulanamadı') + ') ama örnek yine de başlatılamadı.';
+      else why += ' Toplayıcı ilkeyi kapatmayı deneyemedi' + (ac.error ? ': ' + ac.error : (ac.state === 0 ? ' (ilke zaten kapalı görünüyor).' : '.')) + '';
+      act = 'Sandbox imajında Smart App Control etkin olabilir. Güncel StatScan toplayıcısı bunu otomatik kapatır; yine görüyorsan Sandbox imajını sıfırlamayı ya da Sandbox içinde Smart App Control’ü kapatmayı dene.';
+    }
+    findings.push(F('dyn_launch_failed', 'info', 0, 'Örnek çalıştırılamadı', why, act, [], '', 'dyn'));
   }
   const ec = trace.sample.exitCode;
   if (ec === -1073741515 || ec === 3221225781) {
@@ -969,7 +978,7 @@ async function runDynamic(input, depsIn) {
       version: VERSION, jobId, at: new Date().toISOString(), os: pre.os.display,
       sample: { name: input.name, stagedAs: plan.stagedName, kind: plan.kind || 'bilinmiyor', sha256: plan.run.sampleSha256, launch: trace.sample.program ? (trace.sample.program + (trace.sample.args ? ' ' + trace.sample.args : '')) : '', launchError: trace.sample.launchError, exitCode: trace.sample.exitCode, aliveAtEnd: trace.sample.aliveAtEnd, cpuSec: trace.sample.cpuSec, existsAfter: trace.sample.existsAfter },
       settings: { durationSec: cfg.analysis.durationSec, defender: cfg.analysis.defender, stopWhenIdle: cfg.analysis.stopWhenIdle, screenshot: cfg.analysis.screenshot },
-      sandbox: sandboxInfo, elapsedSec: trace.elapsedSec, stoppedEarly: trace.stoppedEarly, lanBlock: trace.guest.firewallLanBlock,
+      sandbox: sandboxInfo, elapsedSec: trace.elapsedSec, stoppedEarly: trace.stoppedEarly, lanBlock: trace.guest.firewallLanBlock, appControl: trace.guest.appControl,
       tree: info.tree, outsiders: info.outsiders, counts: info.counts, bait: info.bait,
       network: { dns: trace.network.dns.slice(0, 60).map((x) => x.name), connections: trace.network.connections.slice(0, 60) },
       files: { created: trace.files.events.filter((e) => e.k === 'Created' && !isNoisePath(e.p)).slice(0, 80).map((e) => e.p), dropped: trace.files.items.map((x) => ({ path: x.path, size: x.size, sha256: x.sha256, pe: x.mz, sameAsSample: x.sameAsSample })).slice(0, 60), eventCap: trace.files.eventCap },

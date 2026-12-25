@@ -55,6 +55,30 @@ function Get-Head([string]$path, [int]$n) {
     } catch { return (New-Object byte[] 0) } finally { if ($fs) { $fs.Dispose() } }
 }
 
+# --- Smart App Control / Uygulama Denetimi ilkesi ---
+# Windows Sandbox imajinda Smart App Control etkin olabilir; imzasiz ornegi (ve DLL yukleyicisini) "Uygulama Denetimi ilkesi bu dosyayi engelledi"
+# hatasiyla engeller. Sandbox gecici ve cevrimdisidir: ilkeyi burada kapatip CiTool ile yenilemek yeterlidir (yeniden baslatma gerekmez).
+$script:AppControl = @{ state = $null; after = $null; changed = $false; error = '' }
+function Disable-AppControl([switch]$Force) {
+    try {
+        $ciKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+        $cur = $null
+        try { $cur = [int](Get-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -ErrorAction Stop).VerifiedAndReputablePolicyState } catch { $cur = $null }
+        if ($null -eq $script:AppControl.state -and $null -ne $cur) { $script:AppControl.state = $cur }
+        if (($null -ne $cur -and $cur -ne 0) -or $Force) {
+            if ($null -ne $cur -and $cur -ne 0) {
+                Set-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -Value 0 -Type DWord -ErrorAction Stop
+                $script:AppControl.changed = $true
+            }
+            $ciTool = Join-Path $env:windir 'System32\CiTool.exe'
+            if (Test-Path -LiteralPath $ciTool) { & $ciTool -r 2>&1 | Out-Null }
+            Start-Sleep -Milliseconds 700
+            try { $script:AppControl.after = [int](Get-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -ErrorAction Stop).VerifiedAndReputablePolicyState } catch { $script:AppControl.after = $null }
+            if ($script:AppControl.changed) { Add-Note 'Smart App Control (uygulama denetimi ilkesi) Sandbox icinde kapatildi.' }
+        }
+    } catch { $script:AppControl.error = [string]$_.Exception.Message; Add-Err 'appcontrol' $_ }
+}
+
 try { New-Item -ItemType Directory -Force -Path $OutDir | Out-Null } catch { }
 try { Write-OutText 'started.flag' 'ok' } catch { }
 
@@ -85,6 +109,9 @@ try {
     if ([string]$Cfg.defender -eq 'disable') {
         try { Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableIOAVProtection $true -DisableScriptScanning $true -ErrorAction Stop } catch { Add-Err 'defender-off' $_; Add-Note 'Defender kapatilamadi (Tamper Protection olabilir).' }
     }
+
+    # --- Smart App Control / uygulama denetimi ilkesi: imzasiz ornegi engellemesin (yalnizca gecici Sandbox icinde) ---
+    Disable-AppControl
 
     # --- Surec olusturma denetimi (komut satiri dahil, kisa omurlu surecleri de yakalar) ---
     try {
@@ -370,7 +397,18 @@ try {
             Set-Status 'launch' 0 $Plan
             if ($Panel -and $BeforeSample) { & $BeforeSample }
             $LaunchAt = Get-Date
-            $rootProc = Start-Process @sp
+            try {
+                $rootProc = Start-Process @sp
+            } catch {
+                $firstLaunchError = $_
+                $lm = [string]$_.Exception.Message
+                if ($lm -match 'Denetimi ilkesi|Application Control|Uygulama Denetimi') {
+                    # Uygulama denetimi ilkesi engelledi: ilkeyi kapatip yenile, bir kez daha dene.
+                    Disable-AppControl -Force
+                    $LaunchAt = Get-Date
+                    $rootProc = Start-Process @sp
+                } else { throw $firstLaunchError }
+            }
             if ($Panel) {
                 $script:PanelRootPid = $rootProc.Id
                 $script:PanelRootStartedAt = $LaunchAt.ToUniversalTime().ToString('o')
@@ -675,7 +713,7 @@ try {
     $result['endedAt'] = (Iso (Get-Date))
     $result['elapsedSec'] = $elapsed
     $result['stoppedEarly'] = [bool]$stoppedEarly
-    $result['guest'] = @{ os = $(if ($os) { [string]$os.Caption } else { '' }); build = $(if ($os) { [string]$os.BuildNumber } else { '' }); networking = [string]$Cfg.networking; defender = [string]$Cfg.defender; firewallLanBlock = [bool]$fwBlock; ps = $PSVersionTable.PSVersion.ToString() }
+    $result['guest'] = @{ os = $(if ($os) { [string]$os.Caption } else { '' }); build = $(if ($os) { [string]$os.BuildNumber } else { '' }); networking = [string]$Cfg.networking; defender = [string]$Cfg.defender; firewallLanBlock = [bool]$fwBlock; ps = $PSVersionTable.PSVersion.ToString(); appControl = @{ state = $script:AppControl.state; after = $script:AppControl.after; changed = [bool]$script:AppControl.changed; error = [string]$script:AppControl.error } }
     $result['sample'] = $sampleInfo
     $result['processes'] = @{ audit = @($audit.ToArray()); poll = @($pollProcs.ToArray()) }
     $result['files'] = @{ events = @($events); items = @($items.ToArray()); eventCap = ($events.Count -ge 6000) }
