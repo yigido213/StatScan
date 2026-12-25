@@ -14,12 +14,12 @@ ok(!/--f-(?:display|body|mono)\s*:/.test(css), 'kategori CSS font ailesi değiş
 
 const CATS = {
   guvenlik: { no: '01', accent: '#d2fb4f', bg: '#060a0c', cards: 8, feature: 'statscan', art: '.gs-wrap', probe: 'imza' },
-  windows: { no: '02', accent: '#58b7ff', bg: '#06101c', cards: 5, feature: 'taskmgr', art: '.win-cpu', probe: 'startup' },
+  windows: { no: '02', accent: '#58b7ff', bg: '#06101c', cards: 6, feature: 'taskmgr', art: '.win-cpu', probe: 'startup' },
   oyun: { no: '03', accent: '#d4b16a', bg: '#061118', cards: 1, feature: 'lolcounter', art: '.hex-svg', probe: 'lolcounter' },
   minecraft: { no: '04', accent: '#5fe08a', bg: '#07130f', cards: 7, feature: 'jarinspect', art: '.mc-art svg', probe: 'texpack' },
   kodlama: { no: '05', accent: '#ffb454', bg: '#080b12', cards: 2, feature: 'compiler', art: '.code-art .cw', probe: 'compiler' },
   belgeler: { no: '06', accent: '#b94e2a', bg: '#f3eee2', cards: 2, feature: 'fotokirp', art: '.ed-art', probe: 'fotokirp' },
-  internet: { no: '07', accent: '#1558d6', bg: '#edf4f9', cards: 1, feature: 'qr', art: '.net-art svg', probe: 'qr' },
+  internet: { no: '07', accent: '#1558d6', bg: '#edf4f9', cards: 2, feature: 'qr', art: '.net-art svg', probe: 'qr' },
   utility: { no: '08', accent: '#ffd23f', bg: '#101113', cards: 3, feature: 'screenshot-archive', art: '.ut-plate', probe: 'screenshot-archive' }
 };
 const b = await chromium.launch({ args: ['--no-sandbox'] });

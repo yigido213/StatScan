@@ -899,6 +899,153 @@ const SYSMOD = (() => {
   return { createSysHost, ipClass, isExternal, beaconScore, scoreProc, flagConn, SUSP_PORTS };
 })();
 
+/* --- Disk Kullanimi (DISKMOD v0.0.1) ---
+ * Salt okunur: yalnizca klasor/dosya adi ve boyutu okunur; hicbir dosya acilmaz, degistirilmez, silinmez, calistirilmaz. Ag yok.
+ * Arayuz dosya yolu GONDEREMEZ: surucu listesi host'tan gelir, klasor host dialoguyla secilir ve belirsiz bir belirtecle (token) taranir.
+ * Simge baglantilar/junction'lar izlenmez (dongu ve cift sayim olmasin); okunamayan klasorler sayilir; tarama iptal edilebilir (kismi sonuc).
+ * Sonuc: klasor agaci (host bellekte tutar; arayuz dugum kimligiyle parca parca ister), en buyuk dosyalar, uzanti dagilimi. */
+const DISKMOD = (() => {
+  const fs = require('fs'); const path = require('path'); const os = require('os');
+  const MAX_NODES = 250000; const TOP_FILES = 100; const TOP_EXTS = 40; const CHILD_LIMIT = 500; const SEARCH_LIMIT = 100;
+  const MAX_TOP_KEEP = 20000; const MAX_TOP_TRIM = 2000; const TOP_MIN = 1048576;
+  const num = (x) => (Number.isFinite(+x) ? +x : 0);
+  const extOf = (name) => { const i = String(name).lastIndexOf('.'); return i > 0 ? String(name).slice(i + 1).toLowerCase().slice(0, 16) : ''; };
+
+  function createDiskHost(deps) {
+    deps = deps || {};
+    const plat = () => deps.platform || process.platform;
+    const now = deps.now || (() => Date.now());
+    const yieldMs = deps.yieldMs === undefined ? 20 : deps.yieldMs;
+    const folders = new Map(); let folderSeq = 0;
+    let current = null; let jobSeq = 0;
+
+    function listDrives() {
+      if (typeof deps.drives === 'function') return deps.drives();
+      const out = [];
+      const add = (root, id, label) => { try { if (!fs.statSync(root).isDirectory()) return; let total = 0, free = 0; try { const s = fs.statfsSync(root); total = num(s.blocks) * num(s.bsize); free = num(s.bavail) * num(s.bsize); } catch (e) { /* boyut okunamadi */ } out.push({ id, label, path: root, total, free }); } catch (e) { /* yok / erisilemez */ } };
+      if (plat() === 'win32') { for (const L of 'CDEFGHIJKLMNOPQRSTUVWXYZ') add(L + ':\\', L + ':', L + ':\\'); }
+      else { add('/', '/', '/'); try { const home = os.homedir(); if (home && home !== '/' && fs.statSync(home).isDirectory()) add(home, 'home', home); } catch (e) { /* yok */ } }
+      return out;
+    }
+    const asNode = (job, v) => { if (v === null || v === '' || typeof v === 'boolean' || typeof v === 'object') return null; const n = Number(v); return Number.isInteger(n) && n >= 0 && n < job.nodes.length ? job.nodes[n] : null; };
+
+    async function scan(job) {
+      const nodes = job.nodes;
+      const root = { id: 0, parent: -1, name: job.rootPath, path: job.rootPath, size: 0, files: 0, dirs: 0, errors: 0, links: 0, children: [] };
+      nodes.push(root);
+      const stack = [{ id: 0, dir: job.rootPath }]; const prog = job.progress; const extMap = job.extMap; const top = job.top;
+      let last = now();
+      while (stack.length) {
+        if (job.cancel) { job.state = 'cancelled'; break; }
+        if (yieldMs >= 0 && now() - last >= yieldMs) { await new Promise((r) => setImmediate(r)); last = now(); if (job.cancel) { job.state = 'cancelled'; break; } }
+        const cur = stack.pop(); const node = nodes[cur.id]; prog.current = cur.dir;
+        let entries; try { entries = fs.readdirSync(cur.dir, { withFileTypes: true }); } catch (e) { node.errors++; prog.errors++; continue; }
+        for (const ent of entries) {
+          const full = path.join(cur.dir, ent.name);
+          if (ent.isSymbolicLink()) { node.links++; prog.links++; continue; }
+          if (ent.isDirectory()) {
+            prog.dirs++;
+            if (nodes.length >= MAX_NODES) { job.truncated = true; prog.truncated = true; continue; }
+            const child = { id: nodes.length, parent: node.id, name: ent.name, path: full, size: 0, files: 0, dirs: 0, errors: 0, links: 0, children: [] };
+            nodes.push(child); node.children.push(child.id); stack.push({ id: child.id, dir: full });
+          } else if (ent.isFile()) {
+            let st; try { st = fs.lstatSync(full); } catch (e) { node.errors++; prog.errors++; continue; }
+            const sz = num(st.size); node.size += sz; node.files++; prog.files++; prog.bytes += sz;
+            const e = extOf(ent.name); let x = extMap.get(e); if (!x) { x = { ext: e, size: 0, files: 0 }; extMap.set(e, x); } x.size += sz; x.files++;
+            if (sz >= TOP_MIN) { top.push({ name: ent.name, path: full, size: sz }); if (top.length > MAX_TOP_KEEP) { top.sort((a, b) => b.size - a.size); top.length = MAX_TOP_TRIM; } }
+          }
+        }
+      }
+      if (job.state === 'running') job.state = 'done';
+      for (let i = nodes.length - 1; i > 0; i--) { const n = nodes[i]; const p = nodes[n.parent]; p.size += n.size; p.files += n.files; p.dirs += n.dirs + 1; p.errors += n.errors; p.links += n.links; }
+      for (const n of nodes) if (n.children.length > 1) n.children.sort((a, b) => nodes[b].size - nodes[a].size || nodes[b].files - nodes[a].files || nodes[b].links - nodes[a].links);
+      top.sort((a, b) => b.size - a.size || a.name.localeCompare(b.name)); job.top = top.slice(0, TOP_FILES);
+      job.exts = [...extMap.values()].sort((a, b) => b.size - a.size || b.files - a.files).slice(0, TOP_EXTS);
+      job.extMap = null; job.finishedAt = now(); prog.elapsed = job.finishedAt - job.startedAt; prog.current = '';
+    }
+
+    async function start(req) {
+      const r = req && typeof req === 'object' ? req : {};
+      if (current && current.state === 'running') return { error: 'busy', message: 'Zaten bir tarama sürüyor.' };
+      let rootPath = null, label = '';
+      if (typeof r.folder === 'string') { rootPath = folders.get(r.folder) || null; if (!rootPath) return { error: 'bad', message: 'Klasör seçimi geçersiz veya süresi dolmuş.' }; label = rootPath; }
+      else if (typeof r.drive === 'string' && r.drive.length <= 8) { const d = listDrives().find((x) => x.id === r.drive); if (!d) return { error: 'bad', message: 'Sürücü bulunamadı.' }; rootPath = d.path || (plat() === 'win32' ? d.id + '\\' : d.id); label = d.label || rootPath; }
+      else return { error: 'bad', message: 'Geçersiz tarama isteği.' };
+      try { if (!fs.statSync(rootPath).isDirectory()) return { error: 'bad', message: 'Hedef bir klasör değil.' }; } catch (e) { return { error: 'gone', message: 'Klasör bulunamadı veya erişilemiyor.' }; }
+      const job = { id: 'd' + (++jobSeq), rootPath, label, state: 'running', cancel: false, truncated: false, startedAt: now(), finishedAt: 0, nodes: [], top: [], exts: [], extMap: new Map(), progress: { files: 0, dirs: 0, bytes: 0, errors: 0, links: 0, current: '', elapsed: 0, truncated: false } };
+      current = job;
+      scan(job).catch((e) => { job.state = 'error'; job.error = String((e && e.message) || e); job.finishedAt = now(); });
+      return { ok: true, id: job.id, label: job.label };
+    }
+    function jobView(id) {
+      if (!current || current.id !== String(id)) return { error: 'gone', message: 'Tarama bulunamadı veya yeni bir taramayla değiştirildi.' };
+      const j = current; const root = j.nodes[0]; const elapsed = (j.finishedAt || now()) - j.startedAt;
+      const out = { id: j.id, state: j.state, label: j.label, elapsed, progress: Object.assign({}, j.progress, { elapsed }) };
+      if (j.state !== 'running' && root) {
+        out.summary = { size: root.size, files: root.files, dirs: root.dirs, errors: root.errors, links: root.links, elapsed: j.finishedAt - j.startedAt, truncated: j.truncated, partial: j.state === 'cancelled' };
+        out.root = { name: root.name, path: root.path }; out.topFiles = j.top; out.exts = j.exts;
+      }
+      if (j.error) out.message = j.error;
+      return out;
+    }
+    function childrenOf(id, nodeId) {
+      if (!current || current.id !== String(id) || !current.nodes.length) return { error: 'gone', message: 'Tarama bulunamadı.' };
+      const n = asNode(current, nodeId); if (!n) return { error: 'bad', message: 'Geçersiz klasör.' };
+      const nodes = current.nodes; const ids = n.children.slice(0, CHILD_LIMIT);
+      return { id: n.id, name: n.name, path: n.path, size: n.size, files: n.files, dirs: n.dirs, errors: n.errors, links: n.links, more: Math.max(0, n.children.length - ids.length),
+        children: ids.map((i) => { const c = nodes[i]; return { id: c.id, name: c.name, path: c.path, size: c.size, files: c.files, dirs: c.dirs, errors: c.errors, links: c.links, hasChildren: c.children.length > 0 }; }) };
+    }
+    function find(id, q) {
+      if (!current || current.id !== String(id) || !current.nodes.length) return { error: 'gone', message: 'Tarama bulunamadı.' };
+      const term = String(q || '').trim().toLocaleLowerCase('tr').slice(0, 80); if (term.length < 2) return { matches: [], total: 0 };
+      const nodes = current.nodes; const hits = [];
+      for (const n of nodes) if (n.id && n.name.toLocaleLowerCase('tr').includes(term)) hits.push(n);
+      hits.sort((a, b) => b.size - a.size);
+      const matches = hits.slice(0, SEARCH_LIMIT).map((n) => { const family = []; let p = n.parent; while (p > 0) { family.push(p); p = nodes[p].parent; } family.reverse(); return { id: n.id, name: n.name, path: n.path, size: n.size, files: n.files, dirs: n.dirs, ancestors: family }; });
+      return { matches, total: hits.length };
+    }
+    function reveal(id, nodeId) {
+      if (!current || current.id !== String(id)) return { error: 'gone', message: 'Tarama bulunamadı.' };
+      const n = asNode(current, nodeId); if (!n) return { error: 'bad', message: 'Geçersiz klasör.' };
+      if (deps.showItemInFolder) { try { deps.showItemInFolder(n.path); } catch (e) { return errObj(e); } }
+      return { ok: true };
+    }
+    function revealFile(id, idx) {
+      if (!current || current.id !== String(id)) return { error: 'gone', message: 'Tarama bulunamadı.' };
+      if (idx === null || idx === '' || typeof idx === 'boolean' || typeof idx === 'object') return { error: 'bad', message: 'Geçersiz dosya.' };
+      const i = Number(idx); const f = Number.isInteger(i) && i >= 0 ? current.top[i] : null; if (!f) return { error: 'bad', message: 'Geçersiz dosya.' };
+      if (deps.showItemInFolder) { try { deps.showItemInFolder(f.path); } catch (e) { return errObj(e); } }
+      return { ok: true };
+    }
+    function cancel(id) { if (!current || current.id !== String(id)) return { error: 'gone', message: 'Tarama bulunamadı.' }; if (current.state === 'running') { current.cancel = true; return { ok: true, cancelling: true }; } return { ok: true, cancelling: false }; }
+
+    return {
+      start, jobView, childrenOf, find, cancel, listDrives,
+      handlers: {
+        'disk:drives': async () => { try { return { drives: listDrives(), platform: plat() }; } catch (e) { return errObj(e); } },
+        'disk:choose': async () => {
+          try {
+            if (!deps.chooseFolder) return { error: 'na', message: 'Klasör seçimi yok.' };
+            const p = await deps.chooseFolder(); if (!p) return { canceled: true };
+            let st; try { st = fs.statSync(p); } catch (e) { return { error: 'gone', message: 'Klasör bulunamadı.' }; }
+            if (!st.isDirectory()) return { error: 'bad', message: 'Seçilen öğe bir klasör değil.' };
+            const token = 'f' + (++folderSeq); folders.set(token, p); if (folders.size > 20) folders.delete(folders.keys().next().value);
+            return { folder: { token, label: p } };
+          } catch (e) { return errObj(e); }
+        },
+        'disk:start': async (_e, req) => { try { return await start(req); } catch (e) { return errObj(e); } },
+        'disk:job': async (_e, id) => { try { return jobView(id); } catch (e) { return errObj(e); } },
+        'disk:cancel': async (_e, id) => { try { return cancel(id); } catch (e) { return errObj(e); } },
+        'disk:children': async (_e, id, node) => { try { return childrenOf(id, node); } catch (e) { return errObj(e); } },
+        'disk:search': async (_e, id, q) => { try { return find(id, q); } catch (e) { return errObj(e); } },
+        'disk:reveal': async (_e, id, node) => { try { return reveal(id, node); } catch (e) { return errObj(e); } },
+        'disk:revealFile': async (_e, id, idx) => { try { return revealFile(id, idx); } catch (e) { return errObj(e); } }
+      }
+    };
+  }
+  return { createDiskHost, extOf };
+})();
+
 /* --- Karsi Secim (Kovan 'lolcounter' v0.0.1) ---
  * League of Legends icin Blitz tarzi "rakibe karsi ne secmeli" araci. Tarayici ACMAZ: veriyi arka planda host cekip onbellege alir.
  * Veri katmanlari (dürüst etiketli): (1) Riot Data Dragon (resmi, herkese acik) -> sampiyon istatistikleri + "rakip ipuclari"; bunlardan TAHMINI avantaj hesaplanir,
@@ -4551,6 +4698,8 @@ function createHost(deps) {
   if (deps.compile !== false) { const ch = COMPMOD.createCompileHost({ downloadsDir: deps.downloadsDir, outputBase: deps.compileOutputBase, env: deps.compileEnv, jdkDirs: deps.compileJdkDirs, onlyJdkDirs: deps.compileOnlyJdkDirs, notify: deps.notify, showItemInFolder: deps.showItemInFolder, toolDirs: deps.compileToolDirs, onlyToolDirs: deps.compileOnlyToolDirs }); Object.assign(handlers, ch.handlers); }
   /* Gorev Yoneticisi + Ag Izleyici (salt okunur; bkz. SYSMOD) */
   if (deps.sys !== false) { const sh = SYSMOD.createSysHost(Object.assign({ confirm: deps.confirm, showItemInFolder: deps.showItemInFolder }, deps.sys || {})); Object.assign(handlers, sh.handlers); }
+  /* Disk Kullanimi (salt okunur tarama; bkz. DISKMOD) */
+  if (deps.disk !== false) { const dh = DISKMOD.createDiskHost(Object.assign({ showItemInFolder: deps.showItemInFolder }, deps.disk || {})); Object.assign(handlers, dh.handlers); }
   /* Baslangic / Kalicilik Denetcisi (salt okunur; bkz. STARTMOD) */
   if (deps.startup !== false) { const st = STARTMOD.createStartupHost(Object.assign({ showItemInFolder: deps.showItemInFolder }, deps.startup || {})); Object.assign(handlers, st.handlers); }
   /* RAM Analizi: kullanicinin kendi Volatility 3 kurulumu (bkz. MEMMOD); dosya secimi + ag onayi host tarafinda */
@@ -4597,4 +4746,4 @@ function createHost(deps) {
   return { handlers, obf, access, closeMcServer: () => mc?.shutdown(), closeAssistant: assistant.close, register(ipcMain) { for (const [k, fn] of Object.entries(handlers)) ipcMain.handle(k, fn); }, svc };
 }
 
-module.exports = { createHost, startupModule: STARTMOD, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD, hesapModule: HESAPMOD };
+module.exports = { createHost, startupModule: STARTMOD, createWatcher, readLnkTarget, updModule: UPDMOD, repoModule: REPOMOD, riskyList, VT_RE, obfModule: OBFMOD, compileModule: COMPMOD, accessModule: ACCESSMOD, sysModule: SYSMOD, diskModule: DISKMOD, memModule: MEMMOD, gameModule: GAMEMOD, lolModule: LOLMOD, flowModule: FLOWMOD, hesapModule: HESAPMOD };
